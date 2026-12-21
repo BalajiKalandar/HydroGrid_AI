@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_version": "HG001-config-v1.0.0",
+  "stage": "L0",
+  "seed": 1001,
+  "provenance": "synthetic_assumed",
+  "files": {
+    "case.json": "cfafe44dd5c1311a314d7e470ace06b24a1cb6f00755530b3fe1fb3e5e121f1d",
+    "geography.json": "310e75f44e0d4a699932b6ddae9e55d1ad1c2eb2e8dd440f5f3abfbc68dfb959",
+    "config/demand.json": "0b7f6e70fd6e359daf2e11b119f3447dbb7d245a18a74811208e8cc1a57c4987",
+    "config/hydrology.json": "43f15d5814943c01eac299b06021a5537973be433961d7ff8e74afb944c0c592",
+    "config/scenarios.json": "a71802aa2cd9889d1c801e001423497638b9d0ace8ea576faae0a0896625a16c",
+    "config/telemetry.json": "7e3d9080975c276a24f0af5ad9966b6d515de08a0316707af806539c5bec61e1",
+    "config/weather.json": "c5e839fdd5b1f0c0dc4f880926566c6dd2327311b535883dc41147541a500272"
+  },
+  "validation": "M0 contracts and reference values; not simulation validation"
+}

@@ -3,7 +3,7 @@ import json, random, math
 from pathlib import Path
 from datetime import date, timedelta
 root = Path(__file__).resolve().parents[1]
-case = json.loads((root / "data/synthetic/case.json").read_text())
+case = json.loads((root / "data/synthetic/legacy/case-v0.json").read_text())
 rng = random.Random(42)
 storage = case["reservoir"]["initialStorageM3"]
 capacity = case["reservoir"]["capacityM3"]
@@ -15,7 +15,7 @@ for day in range(365):
     spill = max(0, storage + inflow - release - capacity)
     storage += inflow - release - spill
     rows.append({"date":str(date(2025,1,1)+timedelta(days=day)), "assetId":"HG-001","scenarioId":"baseline","provenance":"synthetic","rainfallMm":round(rainfall,3),"inflowM3":inflow,"releaseM3":release,"spillM3":spill,"storageM3":storage})
-out = root / "data/generated"
+out = root / "data/generated/legacy"
 out.mkdir(parents=True, exist_ok=True)
 (out / "reservoir.json").write_text(json.dumps(rows, indent=2))
 print(f"Generated {len(rows)} synthetic daily records")

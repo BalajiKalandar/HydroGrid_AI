@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_version": "HG001-assets-draft",
+  "status": "not_generated",
+  "accepted": false,
+  "seed": 1001,
+  "representative_asset_target": [
+    60,
+    100
+  ],
+  "note": "M1 must generate and validate registry before acceptance"
+}

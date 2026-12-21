@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_version": "HG001-fixture-v1.0.0",
+  "case_id": "HG-001",
+  "scenario_id": "SCN-001",
+  "simulation_run_id": "362cf3fd-1b9f-5f7e-8e6c-73c9bce2d313",
+  "asset_id": "e0d969d8-7515-5648-b32b-6c3180707572",
+  "step_index": 0,
+  "timestamp_utc": "2025-01-01T00:00:00Z",
+  "provenance": "calculated",
+  "metric_code": "reservoir.storage",
+  "value": 60000000,
+  "unit": "m3",
+  "quality_flag": "good"
+}

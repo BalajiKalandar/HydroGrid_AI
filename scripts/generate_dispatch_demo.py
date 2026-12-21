@@ -3,7 +3,7 @@ import json, math
 from pathlib import Path
 from datetime import datetime, timedelta, timezone
 ROOT = Path(__file__).resolve().parents[1]
-C = json.loads((ROOT / "data/synthetic/case.json").read_text())
+C = json.loads((ROOT / "data/synthetic/legacy/case-v0.json").read_text())
 DT = C["dispatch"]["stepSeconds"]
 R, W, G = C["reservoir"], C["water"], C["grid"]
 K = 1000 * 9.81 * W["pumpHeadM"] / W["pumpEfficiency"] / 1e6
@@ -49,7 +49,7 @@ def simulate(mode):
         rows.append(dict(timestamp=(datetime(2025,1,1,tzinfo=timezone.utc)+timedelta(hours=h)).isoformat(),scenarioId=mode,assetId="HG-001",provenance="synthetic",solarMW=solar,hydroMW=hydro,pumpMW=pump,gridMW=grid,curtailedMW=curtailed,gridShortfallMW=max(0,demand-grid),returnedWaterM3=returned,upperStorageM3=u,lowerStorageM3=l,inflowM3=inflow,turbineDischargeM3=discharge,upperSpillM3=spill,downstreamM3=downstream,lowerOverflowM3=overflow))
     return rows
 if __name__ == "__main__":
-    out=ROOT/"data/generated"
+    out=ROOT/"data/generated/legacy"
     out.mkdir(parents=True,exist_ok=True)
     results={mode:simulate(mode) for mode in ("water_priority","grid_priority","hybrid","manual")}
     (out/"dispatch.json").write_text(json.dumps(results,indent=2))

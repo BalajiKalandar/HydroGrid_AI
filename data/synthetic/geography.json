@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_version": "HG001-geography-input-v1.0.0",
+  "case_id": "HG-001",
+  "provenance": "synthetic_assumed",
+  "seed": 1001,
+  "anchor_lon_lat": [
+    73.45,
+    18.5
+  ],
+  "horizontal_crs": "EPSG:32643",
+  "exchange_crs": "EPSG:4326",
+  "vertical_datum_id": "HG001-VD-01",
+  "ellipsoid_offset_m": null,
+  "display_timezone": "Asia/Kolkata",
+  "regional_extent_m": [
+    30000,
+    30000
+  ],
+  "engineering_extent_m": [
+    20000,
+    20000
+  ],
+  "dem_resolution_m": 100,
+  "terrain_elevation_range_m": [
+    400,
+    1100
+  ],
+  "land_catchment_area_m2": 150000000,
+  "subcatchment_area_targets_m2": [
+    35000000,
+    30000000,
+    28000000,
+    32000000,
+    25000000
+  ],
+  "uuid_namespace": "7760d429-7d92-5ab8-b5b6-e4d56987625f",
+  "vertical_display_note": "Synthetic elevations are not geoid/ellipsoid calibrated. No external terrain used."
+}

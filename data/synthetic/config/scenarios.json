@@ -1,0 +1,75 @@
+{
+  "schema_version": "1.0.0",
+  "scenarios": [
+    {
+      "scenario_id": "SCN-001",
+      "name": "Normal operation",
+      "mandatory": true,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    },
+    {
+      "scenario_id": "SCN-002",
+      "name": "Monsoon flood",
+      "mandatory": false,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    },
+    {
+      "scenario_id": "SCN-003",
+      "name": "Drought",
+      "mandatory": false,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    },
+    {
+      "scenario_id": "SCN-004",
+      "name": "High solar",
+      "mandatory": true,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    },
+    {
+      "scenario_id": "SCN-005",
+      "name": "Peak electricity",
+      "mandatory": false,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    },
+    {
+      "scenario_id": "SCN-006",
+      "name": "Turbine failure",
+      "mandatory": false,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    },
+    {
+      "scenario_id": "SCN-007",
+      "name": "Pump failure",
+      "mandatory": false,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    },
+    {
+      "scenario_id": "SCN-008",
+      "name": "Transformer overload",
+      "mandatory": false,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    },
+    {
+      "scenario_id": "SCN-009",
+      "name": "Pipeline leakage",
+      "mandatory": true,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    },
+    {
+      "scenario_id": "SCN-010",
+      "name": "Grid outage",
+      "mandatory": false,
+      "implementation_status": "planned",
+      "duration_hours": 48
+    }
+  ]
+}

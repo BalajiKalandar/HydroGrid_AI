@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0.0",
+  "provenance": "synthetic_assumed",
+  "display_timezone": "Asia/Kolkata",
+  "profiles": "daily_cosine_normalized_to_category_average; provisional phase timing",
+  "categories": {
+    "residential": {
+      "average_w": 1800000,
+      "peak_w": 4000000
+    },
+    "commercial": {
+      "average_w": 700000,
+      "peak_w": 1500000
+    },
+    "industrial": {
+      "average_w": 2500000,
+      "peak_w": 5000000
+    },
+    "agricultural": {
+      "average_w": 800000,
+      "peak_w": 2500000
+    },
+    "water_infrastructure": {
+      "average_w": 500000,
+      "peak_w": 1200000
+    },
+    "station_auxiliary": {
+      "average_w": 300000,
+      "peak_w": 500000
+    }
+  }
+}

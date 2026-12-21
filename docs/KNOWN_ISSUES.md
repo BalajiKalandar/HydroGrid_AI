@@ -3,6 +3,16 @@
 Updated 2026-12-21 after the user authorized an all-Docker stack and deferred
 pgvector.
 
+## Implementation update (M0)
+
+Legacy JSON has moved to data/synthetic/legacy; generators write
+data/generated/legacy. Historical root generated files are not current truth.
+Approved L0 case/config and v1 metric/request/config contracts are implemented;
+the baseline reproduction and cross-runtime fixture tests pass. Geography/assets,
+forcing, the authoritative engine and all subsequent milestones remain pending.
+Exact coordinates, lower flood/crest and vertical offset remain unresolved or
+explicit provisional inputs; no generated asset manifest has been accepted yet.
+
 ## Setup limitations
 
 - pgvector is intentionally absent. The database uses cached PostgreSQL 16 /

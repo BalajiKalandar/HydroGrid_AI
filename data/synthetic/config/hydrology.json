@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0.0",
+  "provenance": "synthetic_assumed",
+  "soil_capacity_mm": 150,
+  "infiltration_rate_mm_h": 15,
+  "groundwater_recession_days": 30,
+  "surface_response_hours": 6,
+  "groundwater_percolation_fraction_per_day": 0.1,
+  "deep_loss_fraction_per_day": 0.001,
+  "warmup_min_days": 365
+}

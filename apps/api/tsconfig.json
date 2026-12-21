@@ -9,6 +9,7 @@
     "noEmit": true
   },
   "include": [
-    "src"
+    "src",
+    "../../packages/contracts/src"
   ]
 }

@@ -1,5 +1,22 @@
 ﻿# Development status
 
+## M0 implementation update — 2026-12-21
+
+M0 accepted: approved versioned case and L0 geography/weather/hydrology/demand/
+telemetry/scenario inputs added; canonical Zod/Pydantic configuration, metrics,
+bounded run requests and explicit legacy adapters added in existing locations.
+Legacy fixture moved intact and both generator output hashes match exactly.
+Config manifest records input hashes. Asset registry remains draft for M1.
+
+Verification: Docker baseline 5 tests passed; Docker builds passed; updated API
+and contracts typecheck passed; `pnpm test:contracts` passed 4 tests; Python suite
+passed 9 tests. Final source checks used read-only source mounts into Docker test
+containers (never host node_modules). A first whole-package mount failed to resolve
+Linux dependencies; narrowed source mounts fixed the test harness.
+
+M1 is next. M2–M7 are not implemented. Details in ADR 0005. Historical setup
+snapshot below is retained for context; this milestone update takes precedence.
+
 Updated and verified 2026-12-21. Scope: setup and containerization only.
 
 ## Current result

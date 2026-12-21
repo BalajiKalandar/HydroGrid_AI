@@ -8,6 +8,7 @@ COPY packages/contracts/package.json packages/contracts/package.json
 RUN pnpm install --frozen-lockfile
 COPY apps ./apps
 COPY packages ./packages
+COPY data/synthetic ./data/synthetic
 RUN pnpm build
 
 FROM base AS api

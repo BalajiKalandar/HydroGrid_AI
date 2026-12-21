@@ -1,0 +1,8 @@
+{
+  "schema_version": "0.0.1",
+  "purpose": "Reproducible pre-approved-design fixture only; never new engineering truth",
+  "sha256": {
+    "reservoir.json": "851a4c78553965d43a1d27784f95d0e0b8f71c63f8b7e72b464bcabaf0a5f4ef",
+    "dispatch.json": "59a466538af56b0ab9afcfafbc933366b5af96bb8896c089ef0eb920a02ec2dc"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "provenance": "synthetic_assumed",
+  "station_target": 20,
+  "channel_target": 60,
+  "sampling_interval_s": 3600,
+  "noise_sigma": {
+    "level_m": 0.02,
+    "flow_fraction": 0.01,
+    "power_fraction": 0.005,
+    "pressure_full_scale_fraction": 0.005
+  },
+  "missing_policy": "null_with_missing_quality"
+}
