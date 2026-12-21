@@ -1,0 +1,50 @@
+import { useAsset, useAssets } from '../api.ts';
+import { useApp } from '../store.ts';
+import { PHASE_NAME } from '../lib/gisStyle.ts';
+import { m3, mcm, mw, pct } from '../lib/format.ts';
+import type { Step } from '../lib/types.ts';
+import { Badge, Card, Empty, KeyValues } from './ui.tsx';
+
+/** Live values the engine maps to an asset (solver mapping); other assets show registry data only. */
+function liveValues(code: string, s: Step): [string, string][] {
+  const unit = (prefix: string) => Number(code.slice(-3)) - 1;
+  if (code === 'HG001-P1-RES001') return [['Storage', mcm(s.upper_storage_end_m3)], ['Level', `${s.upper_level_end_m.toFixed(2)} m`], ['Spill', m3(s.upper_spill_m3)]];
+  if (code === 'HG001-P1-RES002') return [['Storage', mcm(s.lower_storage_end_m3)], ['Level', `${s.lower_level_end_m.toFixed(2)} m`], ['Overflow', m3(s.lower_spill_m3)]];
+  if (code === 'HG001-P1-PST001') return [['Turbine flow', `${s.hydro_flow_m3_s.toFixed(2)} m³/s`], ['Net head', s.hydro_net_head_m ? `${s.hydro_net_head_m.toFixed(2)} m` : '—']];
+  if (/HG001-P2-(TRB|GEN)00[12]/.test(code)) { const i = unit('U'); return [['Status', s.hydro_unit_status[i]], ['Power', mw(s.hydro_unit_power_w[i])], ['Flow', `${s.hydro_unit_flow_m3_s[i].toFixed(2)} m³/s`]]; }
+  if (/HG001-P4-PMP00[12]/.test(code)) { const i = unit('P'); return [['Status', s.pump_unit_status[i]], ['Power', mw(s.pump_unit_power_w[i])], ['Head', s.pump_head_m ? `${s.pump_head_m.toFixed(1)} m` : '—']]; }
+  if (code === 'HG001-P4-RPL001') return [['Return flow', `${s.pump_flow_m3_s.toFixed(2)} m³/s`], ['Arrives upper', 'next hour']];
+  if (/HG001-P2-FPV0\d\d/.test(code)) return [['Block AC', mw(s.solar_block_ac_w[unit('F')] ?? 0, 3)], ['Cell temperature', `${s.solar_cell_temperature_c.toFixed(1)} °C`]];
+  if (code === 'HG001-P3-GRD001') return [['Import', mw(s.import_w)], ['Export', mw(s.export_w)]];
+  if (code === 'HG001-P3-TRF001') return [['Loading', pct(s.main_transformer_loading_fraction)]];
+  if (code === 'HG001-P3-TRF002' || code === 'HG001-P3-TRF003') return [['Distribution loading', pct(s.distribution_transformer_loading_fraction)], ['Units available', String(s.distribution_transformers_available)]];
+  if (/HG001-P4-MZN00\d/.test(code)) return [['Delivered (zone share)', m3(s.supply.municipal.delivered_m3 / 4)], ...(code.endsWith('001') ? [['Leakage', m3(s.supply.municipal.leakage_m3)] as [string, string]] : [])];
+  if (code === 'HG001-P4-IND001') return [['Delivered', m3(s.supply.industrial.delivered_m3)], ['Shortfall', m3(s.supply.industrial.shortfall_m3)]];
+  if (code === 'HG001-P1-OUT001') return [['Environmental release', m3(s.supply.environment.delivered_m3)]];
+  return [];
+}
+
+export function AssetPanel({ step }: { step?: Step }) {
+  const { assetId, setAsset } = useApp();
+  const assets = useAssets();
+  const detail = useAsset(assetId);
+  const feature = assets.data?.features.find(f => f.id === assetId);
+  if (!assetId || !feature) return <Card title="Asset"><Empty>Select an asset on the map.</Empty></Card>;
+  const p = feature.properties;
+  const live = step ? liveValues(p.asset_code, step) : [];
+  return (
+    <Card title={<span>{p.asset_code}</span>} actions={<button className="text-xs text-slate-500 hover:underline" onClick={() => setAsset(undefined)}>Clear</button>}>
+      <p className="mb-2 text-sm font-medium">{p.name}</p>
+      <div className="mb-3 flex flex-wrap gap-1"><Badge tone="blue">P{p.phase_id} {PHASE_NAME[p.phase_id]}</Badge><Badge>{p.asset_type}</Badge><Badge>{p.criticality}</Badge><Badge tone="amber">{p.provenance}</Badge></div>
+      {live.length > 0 && <div className="mb-3 rounded-lg bg-slate-50 p-2"><div className="mb-1 text-xs font-semibold text-slate-600">At selected hour</div><KeyValues rows={live} /></div>}
+      <KeyValues rows={[
+        ['Elevation', `${p.elevation_m.toFixed(1)} m (synthetic datum)`],
+        ...Object.entries(p.design_parameters).map(([k, v]) => [k, String(v)] as [string, string]),
+        ['Ports', String(detail.data?.ports.length ?? '…')],
+        ['Connections', String(detail.data?.connections.length ?? '…')],
+        ['Sensors', detail.data ? (detail.data.sensors.map(s => s.metric_code).join(', ') || 'none') : '…'],
+      ]} />
+      <p className="mt-3 text-xs text-slate-500">Equipment 3D views (Three.js) are planned; positions are provisional waypoints, not surveyed.</p>
+    </Card>
+  );
+}

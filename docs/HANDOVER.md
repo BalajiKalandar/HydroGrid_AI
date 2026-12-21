@@ -70,6 +70,12 @@ Schema changes need a new numbered file in apps/api/migrations; never edit an
 applied one (the API refuses to start on checksum drift). Rebuild the api image
 after source changes.
 
+M4 web UI: open http://127.0.0.1:5173. Use **New run** (top right) or Operations →
+**Run comparison**; the timeline at the bottom steps through hours on every screen.
+The first page load pre-bundles Cesium and can take ~20 s. Rebuild the web image
+after source changes (`docker compose up -d --build web`); UI logic tests:
+`docker compose run --rm --no-deps web pnpm test`.
+
 As of M2 the Python suite has 50 tests (19 at M1). Runs are 1–72 h inside 2025,
 hour-aligned UTC; failed physical validation returns HTTP 500 `invalid`, bad
 requests 422. Rebuild the intelligence image after

@@ -10,9 +10,13 @@
     "lib": [
       "ES2022",
       "DOM"
-    ]
+    ],
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src"
+  ],
+  "exclude": [
+    "src/**/*.test.ts"
   ]
 }

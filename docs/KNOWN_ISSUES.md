@@ -14,6 +14,19 @@ Exact coordinates, lower flood/crest and vertical offset remain unresolved or
 explicit provisional inputs. (Superseded: the representative registry was accepted
 at M2; see the M2 section above.)
 
+## Implementation update (M4)
+
+- Not yet visually reviewed in a browser; layout or Cesium rendering issues may
+  remain. Only type-check, build, module compilation and logic tests ran.
+- No basemap or terrain: assets are drawn on a plain globe at small fixed heights.
+  Optional external imagery/terrain needs credentials and an explicit decision.
+- Three.js equipment views (four representative models) are not built yet.
+- Inspection and anomaly-detection tabs are placeholders labelled "Planned · M6";
+  Central AI shows evidence only, with no LLM.
+- Single bundle of ~5.6 MB (Cesium + ECharts); no code-splitting yet.
+- No browser/component test suite; UI logic tests use Node type stripping (not
+  type-checked separately from the main build).
+
 ## Implementation update (M3)
 
 - No authentication or authorization on the API; it is bound to loopback for local

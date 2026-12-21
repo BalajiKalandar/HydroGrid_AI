@@ -1,1 +1,11 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HydroGrid AI</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>HydroGrid AI</title>
+  <!-- Must be set before Cesium loads: workers and assets are served from /cesium/ (see vite.config.ts). -->
+  <script>window.CESIUM_BASE_URL = '/cesium/';</script>
+</head>
+<body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+</html>

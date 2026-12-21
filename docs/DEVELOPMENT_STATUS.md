@@ -1,5 +1,30 @@
 ﻿# Development status
 
+## M4 implementation update — 2026-12-21
+
+M4 implemented (visual review pending). The web app (http://127.0.0.1:5173) has the
+seven approved screens sharing one selected run, hour and asset: Overview (Cesium
+GIS of the 84 registry assets restyled by run state, asset panel, KPIs, storage and
+power charts), P1 Watershed, P2 Generation, P3 Electrical (interactive single-line
+diagram), P4 Water, Operations (mode comparison on identical inputs with KPI table
+and overlay charts) and Central AI (evidence preview; LLM planned). Each phase
+screen has Monitoring, Inspection, Anomalies and Decision Support tabs; inspection
+and anomaly detection are explicitly marked planned (M6), the Anomalies tab lists
+simulated scenario events as ground truth, and Decision Support shows the engine's
+deterministic rule explanations. A shared hour timeline (play/step) drives every
+view. Runs can be started from the UI and are persisted through the API.
+
+GIS uses only local GeoJSON from the API: no basemap, terrain or Cesium ion token.
+Cesium static files are served by a small Vite plugin (no new dependency). The web
+package now imports types from @hydrogrid/contracts (workspace link).
+
+Verification (Docker): web type-check and production build passed; 5 UI-logic
+unit tests passed on real engine step fixtures (series, single-line state, GIS
+overlay styles, reason mapping, IST formatting); dev server compiles every screen
+module and serves Cesium assets; API CORS allows the UI origin. The rendered UI
+was not inspected in a browser by the implementer (no browser tool available);
+manual review is required. M5 (comparison polish and demo reset) is next.
+
 ## M3 implementation update — 2026-12-21
 
 M3 complete. The Express API now owns persistence: versioned SQL migrations

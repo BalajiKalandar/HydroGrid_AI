@@ -1,0 +1,55 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AssetFeature, ComparisonResult, RunDetail, RunListItem, RunRequest, ScenarioDefinition, Step } from './lib/types.ts';
+import type { v1 } from '@hydrogrid/contracts';
+
+const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3001';
+
+export class ApiError extends Error {
+  constructor(public status: number, public body: unknown) { super(`API ${status}`); }
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${BASE}${path}`, { ...init, headers: { 'content-type': 'application/json', ...init?.headers } });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(response.status, body);
+  return body as T;
+}
+
+export function errorText(error: unknown): string {
+  if (error instanceof ApiError) {
+    const body = error.body as { error?: string; message?: string; detail?: unknown; issues?: { message: string }[] } | null;
+    const detail = body?.message ?? body?.issues?.map(i => i.message).join('; ') ?? (typeof body?.detail === 'string' ? body.detail : '');
+    return `${body?.error ?? 'error'} (${error.status})${detail ? `: ${detail}` : ''}`;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+export const useReady = () => useQuery({ queryKey: ['ready'], queryFn: () => api<{ ready: boolean }>('/api/ready'), refetchInterval: 15_000, retry: false });
+export const useScenarios = () => useQuery({ queryKey: ['scenarios'], queryFn: () => api<ScenarioDefinition[]>('/api/scenarios'), staleTime: Infinity });
+export const useAssets = () => useQuery({ queryKey: ['assets'], queryFn: () => api<{ features: AssetFeature[] }>('/api/assets'), staleTime: Infinity });
+export const useAsset = (id?: string) => useQuery({ queryKey: ['asset', id], enabled: !!id, staleTime: Infinity,
+  queryFn: () => api<Record<string, unknown> & { ports: unknown[]; connections: unknown[]; sensors: { metric_code: string; unit: string }[] }>(`/api/assets/${id}`) });
+export const useRuns = () => useQuery({ queryKey: ['runs'], queryFn: () => api<RunListItem[]>('/api/runs?limit=100') });
+export const useRun = (id?: string) => useQuery({ queryKey: ['run', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<RunDetail>(`/api/runs/${id}`) });
+export const stepsQuery = (id?: string) => ({ queryKey: ['steps', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<Step[]>(`/api/runs/${id}/steps`) });
+export const useSteps = (id?: string) => useQuery(stepsQuery(id));
+export const useRunState = (id?: string, step?: number) => useQuery({ queryKey: ['state', id, step], enabled: !!id && step !== undefined,
+  staleTime: Infinity, queryFn: () => api<Record<string, unknown>>(`/api/runs/${id}/state?step=${step}`) });
+export const useComparison = (id?: string) => useQuery({ queryKey: ['comparison', id], enabled: !!id, staleTime: Infinity,
+  queryFn: () => api<ComparisonResult>(`/api/comparisons/${id}`) });
+
+export function useCreateRun() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: RunRequest) => api<{ created: boolean; run: RunDetail }>('/api/runs', { method: 'POST', body: JSON.stringify(request) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['runs'] }),
+  });
+}
+
+export function useCreateComparison() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: v1.ComparisonRequest) => api<ComparisonResult>('/api/comparisons', { method: 'POST', body: JSON.stringify(request) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['runs'] }),
+  });
+}
