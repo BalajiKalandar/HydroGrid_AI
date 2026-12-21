@@ -1,0 +1,48 @@
+# Known issues
+
+Updated 2026-12-21 after the user authorized an all-Docker stack and deferred
+pgvector.
+
+## Setup limitations
+
+- pgvector is intentionally absent. The database uses cached PostgreSQL 16 /
+  PostGIS 3.7 Alpine instead of the previous custom Debian build. The old build's
+  HTTP/archive/certificate problems no longer block current startup. Future
+  pgvector support needs a tested image and migration, not a host installation.
+- Host port 5432 was occupied. HydroGrid PostgreSQL uses 5440; GENGIS uses 5433.
+  HydroGrid API uses 3001, avoiding GENGIS's 3000.
+- MinIO works locally with a cached September 2025 release pinned by digest.
+  The original April 2025 Docker Hub image and its Quay counterpart could not be
+  pulled. Fresh-machine availability of the replacement digest is unverified;
+  transfer it from a trusted source or set an approved MINIO_IMAGE override.
+- Images are for local development. Vite/tsx and dev dependencies are included;
+  production deployment, image support/security review and authentication remain
+  separate work. MQTT is anonymous but published only on loopback.
+- Starlette's test client emits a deprecation warning for httpx. Tests pass.
+  pnpm skips esbuild's install script; installed platform binaries build correctly.
+- No JavaScript unit/browser test suite exists. API build is a TypeScript check.
+  Shared contracts have no independent build command.
+- Health endpoints report scaffold availability, not business/infrastructure
+  readiness. Compose DB health gates startup; that is not feature integration.
+- Existing persistent volumes do not rerun init.sql; use migrations for changes.
+
+## P0 implementation gaps
+
+- Four modes exist only in an illustrative standalone script. No integrated
+  dispatch API/dashboard, persisted scenarios or bounded orchestration exists.
+- Shared output schema requires mode/reasons; generator rows omit those fields.
+  Generated files are illustrative data, not validated API payloads.
+- Only a fixed 48-hour profile is simulated. Pump faults, dedicated drought/heavy
+  rain, downstream-shortfall reporting and comprehensive full/empty/reserve tests
+  remain missing.
+- Return water is booked at step end and affects the next iteration; explicit
+  phase-to-phase delayed-feedback contracts are not implemented.
+- Five passing baseline tests do not establish P0 constraint correctness for all
+  inputs or manual requests. No real-world model accuracy is claimed.
+- Daily output has date fields instead of shared UTC timestamp envelopes, and no
+  GIS assets are generated.
+- Phase models, forecasts, persistence integration, secure uploads, GIS/equipment
+  views, real-data adapters, RAG and LLM orchestration are still planned.
+
+No real infrastructure actuation is permitted. See the approved closed-loop
+requirements before implementing features.

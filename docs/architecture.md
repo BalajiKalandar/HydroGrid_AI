@@ -1,5 +1,5 @@
 # Architecture
-Three application services: React/Vite web (5173), Express API (3000), FastAPI intelligence (8000). Infrastructure: PostgreSQL/PostGIS/pgvector, MinIO, Mosquitto. Local apps run on host; Compose runs infrastructure.
+Three application services: React/Vite web (5173), Express API (3001), FastAPI intelligence (8000). Infrastructure: PostgreSQL/PostGIS, MinIO, Mosquitto. All six services run in Docker Compose for local development by user decision on 2026-12-21. PostgreSQL is exposed on host port 5440 and uses port 5432 internally. pgvector remains planned but is explicitly deferred; no vector extension is currently installed. This changes deployment, not application ownership or phase boundaries.
 API owns operational persistence and validation; Python owns ML, simulation and RAG. Use internal REST and in-process events; MQTT for simulated telemetry. Persist scenario results before publishing events. No Kafka initially.
 ## Phases
 Each phase has collection, inspection, anomaly detection and analysis modules.

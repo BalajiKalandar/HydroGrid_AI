@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel dev",
     "build": "pnpm -r build",
-    "test": "pnpm -r test"
+    "test": "uv run --project services/intelligence python -m pytest services/intelligence/tests",
+    "generate:synthetic": "uv run --project services/intelligence python scripts/generate_demo.py && uv run --project services/intelligence python scripts/generate_dispatch_demo.py"
   }
 }

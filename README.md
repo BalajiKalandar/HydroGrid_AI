@@ -1,13 +1,42 @@
 # HydroGrid AI
 
-AI-powered closed-loop water–energy nexus digital twin. Synthetic-first. Monitoring, simulation and decision support only.
+AI-powered closed-loop water-energy nexus digital twin. Synthetic-first.
+Monitoring, simulation and decision support only. This is a scaffold, not a
+validated engineering system.
 
-## Quick start
-Install Node 22, pnpm 10, Python 3.11, uv and Docker Compose. Copy `.env.example` to `.env` and change credentials. Run `docker compose up -d`, `pnpm install`, then `pnpm dev`. In another terminal run `cd services/intelligence && uv run uvicorn app.main:app --reload --port 8000`. Generate demo data with `python scripts/generate_demo.py`.
+## Docker quick start
 
-Web: http://localhost:5173; API: http://localhost:3000; intelligence: http://localhost:8000/docs.
+Docker Desktop with Linux containers and Docker Compose are the runtime
+prerequisites. Copy .env.example to .env on a new checkout and set unique local
+credentials, keeping DATABASE_URL consistent. An ignored .env already exists on
+the current development machine.
 
-Read AGENTS.md and docs/architecture.md before development. This is a scaffold, not a validated engineering system.
+```powershell
+docker compose up -d --build
+docker compose ps
+```
 
-## Closed-loop MVP
-Four dispatch modes: water priority, grid priority, intelligent hybrid and manual. See [closed-loop design](docs/closed-loop.md). Run `python scripts/generate_dispatch_demo.py` for an illustrative hourly simulation.
+All three applications and all three infrastructure services run in Docker:
+web (5173), API (3001), intelligence (8000), PostgreSQL/PostGIS (5440),
+MinIO (9000/9001) and MQTT (1883). PostgreSQL's internal port remains 5432.
+pgvector is intentionally deferred by user decision.
+
+- Client: http://127.0.0.1:5173
+- API health: http://127.0.0.1:3001/health
+- Intelligence docs: http://127.0.0.1:8000/docs
+- MinIO console: http://127.0.0.1:9001
+
+```powershell
+docker compose exec intelligence python -m pytest
+docker compose exec intelligence python /workspace/scripts/generate_demo.py
+docker compose exec intelligence python /workspace/scripts/generate_dispatch_demo.py
+```
+
+Generated files appear in ignored data/generated. The Node image build runs
+TypeScript checks and the web production build. Containers serve a development
+scaffold, not a hardened production deployment.
+
+Read AGENTS.md, [architecture](docs/architecture.md),
+[closed-loop design](docs/closed-loop.md), [handover](docs/HANDOVER.md),
+[development status](docs/DEVELOPMENT_STATUS.md) and
+[known issues](docs/KNOWN_ISSUES.md) before feature development.

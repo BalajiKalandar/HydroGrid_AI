@@ -1,0 +1,65 @@
+﻿# Development status
+
+Updated and verified 2026-12-21. Scope: setup and containerization only.
+
+## Current result
+
+The user requested all services in Docker and explicitly deferred pgvector.
+All six services now run through Docker Compose, with three application services
+(web, api, intelligence) and three infrastructure services (db, minio, mqtt).
+No host PostgreSQL installation was performed. Existing host application
+processes were stopped by verified identity during the switch to containers.
+
+| Service | Host address | Verification |
+| --- | --- | --- |
+| Web | http://127.0.0.1:5173 | HTTP 200; container healthy |
+| API | http://127.0.0.1:3001/health | HTTP 200; phases endpoint reports planned; container healthy |
+| Intelligence | http://127.0.0.1:8000/docs | HTTP 200; health passes; container healthy |
+| PostgreSQL/PostGIS | localhost:5440 | Container healthy; authenticated SQL, extensions, assets table and spatial query pass |
+| MinIO | http://127.0.0.1:9000 and :9001 | Health/console HTTP 200; authenticated S3 listBuckets passes |
+| MQTT | mqtt://127.0.0.1:1883 | Container running; synthetic publish/subscribe round trip passes |
+
+PostgreSQL uses its own HydroGrid volume and the cached PostgreSQL 16/PostGIS 3.7
+Alpine image pinned by digest. Port 5432 was occupied, so host access uses 5440;
+containers use db:5432. Installed extensions are plpgsql, postgis 3.7.0 and
+postgis_topology 3.7.0. vector is not installed. MinIO retains its verified cached
+September 2025 image and dedicated HydroGrid object volume. GENGIS was not changed.
+
+## Checks completed
+
+- `docker compose up -d --build --wait --wait-timeout 120` completed successfully.
+- Node images built using Node 22.24.0 and pnpm 10.11.0; API TypeScript checks and
+  web TypeScript/production build passed.
+- Intelligence image uses Python 3.11.18 and uv 0.11.16 with the existing lockfile.
+- Five pytest cases passed inside the Linux intelligence container: health plus
+  four independent upper/lower reservoir and electricity baseline balance checks.
+- Both generators ran inside Docker and wrote 365 daily and 192 hourly synthetic
+  records into the ignored host data/generated bind mount.
+- API-container authenticated DB and MinIO connections and HTTP communication to
+  intelligence passed as setup smoke checks. No application persistence feature
+  was implemented by these checks.
+- Host HTTP checks passed for all exposed application/storage endpoints.
+- MQTT synthetic round trip passed.
+- Root .env remains ignored; Docker build contexts exclude environment files,
+  host dependencies, generated data and git metadata.
+
+## Remaining work
+
+pgvector and vector-backed RAG are deliberately deferred, not setup blockers.
+Fresh-machine retrieval of the pinned cached MinIO image remains unverified.
+Images are local development images, not hardened production deployments.
+Starlette emits a non-failing httpx deprecation warning.
+
+The web still shows planned phase cards. API and intelligence are scaffolds.
+Phase engines, persisted scenarios, dispatch API/dashboard integration, GIS and
+equipment views, forecasts, secure uploads, RAG and orchestration remain planned.
+Baseline tests do not satisfy the complete P0 fault/boundary acceptance matrix.
+
+All repository source/configuration/design files were reviewed in the initial
+setup. The approved three-service and four-phase boundaries remain intact.
+The deployment change and deferred vector extension are recorded in
+[ADR 0004](adr/0004-compose-stack-and-deferred-pgvector.md), superseding earlier
+host-runtime choices. This setup snapshot is being committed for handover.
+No full feature implementation or deployment outside the local machine was performed.
+
+See [handover](HANDOVER.md) and [known issues](KNOWN_ISSUES.md).
