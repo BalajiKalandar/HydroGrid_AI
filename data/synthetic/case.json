@@ -5,7 +5,9 @@
   "reservoir": {
     "capacityM3": 100000000,
     "initialStorageM3": 60000000,
-    "nominalHeadM": 50
+    "nominalHeadM": 50,
+    "minStorageM3": 10000000,
+    "pumpingCutoffFraction": 0.95
   },
   "hydro": {
     "efficiency": 0.85,
@@ -15,10 +17,23 @@
     "capacityMWp": 10
   },
   "grid": {
-    "transformerCapacityMVA": 30
+    "transformerCapacityMVA": 30,
+    "maxExportMW": 25
   },
   "water": {
     "lowerStorageCapacityM3": 10000000,
-    "pumpEfficiency": 0.8
+    "pumpEfficiency": 0.8,
+    "initialLowerStorageM3": 5000000,
+    "minLowerStorageM3": 1000000,
+    "maxPumpPowerMW": 10,
+    "maxPumpFlowM3s": 20,
+    "pumpHeadM": 50,
+    "essentialDemandM3s": 1
+  },
+  "dispatch": {
+    "stepSeconds": 3600,
+    "defaultMode": "hybrid",
+    "manualPumpFraction": 0.5,
+    "assumptions": "Constant head, lumped efficiencies, zero auxiliary/electrical losses in baseline; illustrative only"
   }
 }

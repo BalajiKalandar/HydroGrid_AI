@@ -16,3 +16,6 @@ CesiumJS 2D/3D GIS; separate Three.js equipment view sharing selected asset stat
 Multer validation, private MinIO storage, metadata in PostgreSQL, Python parsing and embedding. CSV/JSON/GeoJSON/PDF/images first. Size limits, MIME/content validation and authorization required before enabling uploads.
 ## Data
 HG-001 fictional reservoir. Synthetic/real/hybrid adapters share schema and provenance. Real data requires calibration and licensing review. No claims of real-world accuracy.
+
+## Closed-loop dispatch (P0)
+See [closed-loop design](closed-loop.md). Phase 2 allocation routes power to Phase 3 grid and Phase 4 pumps; Phase 4 returns water to controlled upper storage in Phase 1 at the next step. Central intelligence coordinates bounded hourly scenarios. All four modes share the same constraints. No new service or phase.
