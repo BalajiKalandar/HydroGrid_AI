@@ -14,6 +14,20 @@ Exact coordinates, lower flood/crest and vertical offset remain unresolved or
 explicit provisional inputs. (Superseded: the representative registry was accepted
 at M2; see the M2 section above.)
 
+## Implementation update (M3)
+
+- No authentication or authorization on the API; it is bound to loopback for local
+  development only. Uploads remain disabled.
+- MQTT publication has no outbox or background retry; unpublished runs need
+  `POST /api/runs/:id/publish`. MQTT carries run-completed events, not telemetry
+  replay yet.
+- Operational tables are not partitioned; per-step records are JSONB alongside
+  typed columns (Parquet truth datasets are future work).
+- A POST /api/runs always asks the engine to recompute before the idempotent insert
+  (about 0.2–0.9 s per 48 h run); results are deduplicated, not cached ahead.
+- Integration tests need the Compose services and create/drop `hydrogrid_m3_test`
+  using the database superuser from .env.
+
 ## Implementation update (M2)
 
 - Electrical network is a simplified active-power balance with a 2% loss surrogate;

@@ -27,7 +27,7 @@ services. Stop/start preserves database and object-store volumes. Do not use
 | Service | Host endpoint | Internal endpoint |
 | --- | --- | --- |
 | Web | http://127.0.0.1:5173 | web:5173 |
-| API | http://127.0.0.1:3001/health, /api/phases | api:3001 |
+| API | http://127.0.0.1:3001/health, /api/ready, /api/runs | api:3001 |
 | Intelligence | http://127.0.0.1:8000/health, /docs | intelligence:8000 |
 | PostgreSQL/PostGIS | localhost:5440 | db:5432 |
 | MinIO S3 | http://127.0.0.1:9000 | minio:9000 |
@@ -37,7 +37,7 @@ services. Stop/start preserves database and object-store volumes. Do not use
 DB name/user default to hydrogrid; password is POSTGRES_PASSWORD in root .env.
 MinIO login uses MINIO_ROOT_USER and MINIO_ROOT_PASSWORD from that file. Compose
 injects internal service addresses into the API; the host DATABASE_URL uses 5440.
-The API still exposes scaffold endpoints, not persistence features.
+Since M3 the API persists the registry, runs and comparisons (see below).
 
 ## Verify and generate synthetic data
 
@@ -55,6 +55,20 @@ curl http://127.0.0.1:8000/simulation/scenarios
 curl -X POST "http://127.0.0.1:8000/simulation/runs?include_metrics=true" -H "Content-Type: application/json" \
   -d '{"schema_version":"1.0.0","scenario_id":"SCN-004","dispatch_mode":"water_priority","duration_hours":48,"start_utc":"2025-04-17T00:00:00Z"}'
 ```
+
+M3 API (persists runs; migrations run automatically at API startup):
+
+```powershell
+curl http://127.0.0.1:3001/api/ready
+curl -X POST http://127.0.0.1:3001/api/comparisons -H "Content-Type: application/json" `
+  -d '{"schema_version":"1.0.0","scenario_id":"SCN-004","start_utc":"2025-04-17T00:00:00Z","duration_hours":48,"modes":["water_priority","grid_priority"]}'
+docker compose run --rm --no-deps api pnpm test      # integration tests (throwaway DB hydrogrid_m3_test)
+docker compose run --rm --no-deps api pnpm migrate   # apply migrations manually
+```
+
+Schema changes need a new numbered file in apps/api/migrations; never edit an
+applied one (the API refuses to start on checksum drift). Rebuild the api image
+after source changes.
 
 As of M2 the Python suite has 50 tests (19 at M1). Runs are 1–72 h inside 2025,
 hour-aligned UTC; failed physical validation returns HTTP 500 `invalid`, bad

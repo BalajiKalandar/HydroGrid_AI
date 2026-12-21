@@ -309,3 +309,6 @@ def test_api_runs_scenarios_and_rejects_invalid_requests():
     assert body['status'] == 'valid' and len(body['steps']) == 24 and body['metric_records']
     assert client.post('/simulation/runs', json={**request('SCN-001', 'manual'), 'manual_pump_fraction': None}).status_code == 422
     assert client.post('/simulation/runs', json=request('SCN-001', 'hybrid', start='2025-12-31T12:00:00Z')).status_code == 422
+    reg = client.get('/registry').json()
+    manifest = read_config('assets/registry-manifest.json')
+    assert reg['identity_sha256'] == manifest['identity_sha256'] and len(reg['assets']) == manifest['counts']['assets']

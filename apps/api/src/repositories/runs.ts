@@ -1,0 +1,135 @@
+import type pg from "pg";
+import type { v1 } from "@hydrogrid/contracts";
+import { insertRows, transaction } from "../db/sql.js";
+
+const json = (value: unknown) => JSON.stringify(value);
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+
+/** Comparison KPIs (spec 05): net export/import, pump energy, returned water, recoverable energy, storage, demand fulfilment. */
+export function runKpis(result: v1.SimulationResult) {
+  const e = result.summary.energy_wh as Record<string, number>;
+  const w = result.summary.water_m3 as Record<string, number | Record<string, number>>;
+  const delivered = w.delivered as Record<string, number>;
+  const shortfall = w.shortfall as Record<string, number>;
+  const electricalDemandWh = sum(result.steps.map(s => sum(Object.values(s.load_demand_w)))) * result.step_seconds / 3600;
+  const waterTarget = sum(Object.keys(delivered).map(k => delivered[k] + shortfall[k]));
+  return {
+    import_wh: e.import, export_wh: e.export, net_export_wh: e.net_export,
+    hydro_generation_wh: e.hydro_generation, solar_generation_wh: e.solar_generation,
+    return_pump_consumption_wh: e.return_pump_consumption,
+    pumped_from_lower_m3: w.pumped_from_lower as number,
+    returned_to_upper_m3: w.returned_to_upper as number, in_transit_to_upper_m3: w.in_transit_to_upper_at_end as number,
+    recoverable_from_pumped_water_wh: e.recoverable_from_pumped_water_estimate,
+    upper_final_m3: result.summary.storage_m3.upper_final, lower_final_m3: result.summary.storage_m3.lower_final,
+    unserved_electricity_wh: e.unserved_total,
+    electrical_demand_fulfilment: electricalDemandWh > 0 ? 1 - e.unserved_total / electricalDemandWh : 1,
+    water_shortfall_m3: sum(Object.values(shortfall)),
+    water_demand_fulfilment: waterTarget > 0 ? sum(Object.values(delivered)) / waterTarget : 1,
+    upper_spill_m3: w.upper_spill as number, lower_spill_downstream_m3: w.lower_spill_downstream as number,
+  };
+}
+export type RunKpis = ReturnType<typeof runKpis>;
+
+/**
+ * Persist run, steps and metric records atomically. Run IDs are deterministic (request + inputs + code),
+ * so re-submitting an identical request returns the stored run instead of duplicating it.
+ */
+export async function persistRun(pool: pg.Pool, result: v1.SimulationResult): Promise<{ created: boolean }> {
+  return transaction(pool, async client => {
+    const inserted = await client.query(
+      `INSERT INTO simulation_runs (simulation_run_id, case_id, dataset_version, scenario_id, scenario_name, dispatch_mode,
+         manual_pump_fraction, start_utc, end_utc, duration_hours, step_seconds, status, provenance, engine_version, code_sha256,
+         input_hashes, forcing_ref, solvers, request, initial_state, final_state, summary, kpis, validation, limitations)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+       ON CONFLICT (simulation_run_id) DO NOTHING RETURNING simulation_run_id`,
+      [result.simulation_run_id, result.case_id, result.dataset_version, result.scenario_id, result.scenario_name, result.dispatch_mode,
+        result.manual_pump_fraction, result.start_utc, result.end_utc, result.duration_hours, result.step_seconds, result.status,
+        result.provenance, result.engine_version, result.code_sha256, json(result.input_hashes), result.forcing_ref, json(result.solvers),
+        json(result.request), json(result.initial_state), json(result.final_state), json(result.summary), json(runKpis(result)),
+        json(result.validation), json(result.limitations)]);
+    if (!inserted.rowCount) return { created: false };
+    await insertRows(client, "simulation_steps",
+      ["simulation_run_id", "step_index", "timestamp_utc", "interval_end_utc", "upper_storage_end_m3", "lower_storage_end_m3",
+        "hydro_power_w", "solar_ac_w", "pump_power_w", "import_w", "export_w", "unserved_w", "record"],
+      result.steps.map(s => [result.simulation_run_id, s.step_index, s.timestamp_utc, s.interval_end_utc, s.upper_storage_end_m3,
+        s.lower_storage_end_m3, s.hydro_power_w, s.solar_ac_w, s.pump_power_w, s.import_w, s.export_w,
+        sum(Object.values(s.load_unserved_w)), json(s)]));
+    const metrics = result.metric_records ?? [];
+    if (metrics.length) {
+      await insertRows(client, "metric_records",
+        ["simulation_run_id", "asset_id", "step_index", "timestamp_utc", "metric_code", "value", "unit", "quality_flag", "provenance",
+          "case_id", "scenario_id", "dataset_version", "schema_version"],
+        metrics.map(m => [m.simulation_run_id, m.asset_id, m.step_index, m.timestamp_utc, m.metric_code, m.value, m.unit, m.quality_flag,
+          m.provenance, m.case_id, m.scenario_id, m.dataset_version, m.schema_version]));
+    }
+    return { created: true };
+  });
+}
+
+export async function markPublished(pool: pg.Pool, runId: string) {
+  await pool.query("UPDATE simulation_runs SET event_published_at = now() WHERE simulation_run_id = $1", [runId]);
+}
+
+const RUN_COLUMNS = `simulation_run_id, scenario_id, scenario_name, dispatch_mode, manual_pump_fraction, start_utc, end_utc,
+  duration_hours, status, provenance, engine_version, dataset_version, created_at, event_published_at`;
+
+export async function listRuns(pool: pg.Pool, filter: { scenario_id?: string; dispatch_mode?: string; limit: number }) {
+  const { rows } = await pool.query(
+    `SELECT ${RUN_COLUMNS}, kpis FROM simulation_runs
+      WHERE ($1::text IS NULL OR scenario_id = $1) AND ($2::text IS NULL OR dispatch_mode = $2)
+      ORDER BY created_at DESC LIMIT $3`, [filter.scenario_id ?? null, filter.dispatch_mode ?? null, filter.limit]);
+  return rows;
+}
+
+export async function getRun(pool: pg.Pool, runId: string) {
+  const { rows } = await pool.query(
+    `SELECT ${RUN_COLUMNS}, code_sha256, input_hashes, forcing_ref, solvers, request, initial_state, final_state, summary, kpis,
+            validation, limitations FROM simulation_runs WHERE simulation_run_id = $1`, [runId]);
+  return rows[0] ?? null;
+}
+
+export async function getSteps(pool: pg.Pool, runId: string, from = 0, to = 71) {
+  const { rows } = await pool.query(
+    "SELECT record FROM simulation_steps WHERE simulation_run_id = $1 AND step_index BETWEEN $2 AND $3 ORDER BY step_index",
+    [runId, from, to]);
+  return rows.map(r => r.record);
+}
+
+/** Compact system state at the end of a step (boundary state) for dashboards and AI evidence tools. */
+export async function getState(pool: pg.Pool, runId: string, step?: number) {
+  const { rows } = step === undefined
+    ? await pool.query("SELECT record FROM simulation_steps WHERE simulation_run_id = $1 ORDER BY step_index DESC LIMIT 1", [runId])
+    : await pool.query("SELECT record FROM simulation_steps WHERE simulation_run_id = $1 AND step_index = $2", [runId, step]);
+  const s = rows[0]?.record;
+  if (!s) return null;
+  return {
+    simulation_run_id: runId, step_index: s.step_index, timestamp_utc: s.interval_end_utc, state_basis: "end_of_interval",
+    reservoirs: {
+      upper: { storage_m3: s.upper_storage_end_m3, level_m: s.upper_level_end_m, recycled_m3: s.upper_recycled_end_m3 },
+      lower: { storage_m3: s.lower_storage_end_m3, level_m: s.lower_level_end_m },
+    },
+    transit_m3: { to_upper: s.transit_to_upper_end_m3, to_lower: s.transit_to_lower_end_m3 },
+    hydro: { status: s.hydro_unit_status, power_w: s.hydro_power_w, flow_m3_s: s.hydro_flow_m3_s, net_head_m: s.hydro_net_head_m },
+    pumps: { status: s.pump_unit_status, power_w: s.pump_power_w, flow_m3_s: s.pump_flow_m3_s, head_m: s.pump_head_m },
+    solar: { ac_w: s.solar_ac_w, clipped_w: s.solar_clipped_w },
+    grid: { import_w: s.import_w, export_w: s.export_w, losses_w: s.losses_w, unserved_w: s.load_unserved_w,
+      main_transformer_loading_fraction: s.main_transformer_loading_fraction,
+      distribution_transformer_loading_fraction: s.distribution_transformer_loading_fraction },
+    water: { supply: s.supply, wastewater: s.wastewater },
+    active_events: s.active_events, reasons: s.reasons, flags: s.flags,
+    units: { storage: "m3", level: "m (HG001-VD-01 synthetic datum)", power: "W", flow: "m3/s" },
+  };
+}
+
+export async function getMetrics(pool: pg.Pool, runId: string, filter: { asset_id?: string; metric_code?: string }) {
+  const { rows } = await pool.query(
+    `SELECT asset_id, step_index, timestamp_utc, metric_code, value, unit, quality_flag, provenance FROM metric_records
+      WHERE simulation_run_id = $1 AND ($2::uuid IS NULL OR asset_id = $2) AND ($3::text IS NULL OR metric_code = $3)
+      ORDER BY asset_id, metric_code, step_index`, [runId, filter.asset_id ?? null, filter.metric_code ?? null]);
+  return rows;
+}
+
+export async function countRuns(pool: pg.Pool): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>("SELECT count(*) AS n FROM simulation_runs");
+  return Number(rows[0].n);
+}

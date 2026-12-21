@@ -1,14 +1,37 @@
-import express from "express";
-import cors from "cors";
-import { config } from "dotenv";
-config({path:"../../.env"});
-const app=express();
-app.use(cors({origin:["http://localhost:5173","http://127.0.0.1:5173"]}));
-app.use(express.json({limit:"1mb"}));
-app.get("/health",(_req,res)=>res.json({status:"ok",service:"api",mode:"synthetic"}));
-app.get("/api/phases",(_req,res)=>res.json(["watershed","energy","grid","water"].map(name=>({name,status:"planned"}))));
-const port = Number(process.env.API_PORT ?? 3001);
-if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error("API_PORT must be an integer between 1 and 65535");
+import pg from "pg";
+import pino from "pino";
+import { config as loadEnv } from "dotenv";
+import { createApp } from "./app.js";
+import { intelligenceClient } from "./clients/intelligence.js";
+import { loadConfig } from "./config.js";
+import { migrate } from "./db/migrate.js";
+import { mqttPublisher } from "./events.js";
+import { ensureRegistry } from "./services/simulation.js";
+
+loadEnv({ path: "../../.env" });
+const config = loadConfig();
+const log = pino({ name: "hydrogrid-api" });
+const pool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 10 });
+const deps = {
+  pool, log,
+  intelligence: intelligenceClient(config.INTELLIGENCE_URL, config.INTELLIGENCE_TIMEOUT_MS),
+  events: mqttPublisher(config.MQTT_URL, config.MQTT_TIMEOUT_MS),
+};
+
+// Schema first: the API refuses to serve on a drifted or failed migration.
+const migration = await migrate(pool);
+log.info(migration, "database migrations current");
+try {
+  log.info(await ensureRegistry(deps), "registry checked");
+} catch (error) {
+  log.warn({ err: error }, "registry not loaded yet; POST /api/registry/sync once intelligence is available");
 }
-app.listen(port,process.env.API_HOST ?? "127.0.0.1",()=>console.log(`API on ${port}`));
+
+const server = createApp(deps).listen(config.API_PORT, config.API_HOST, () => log.info(`API on ${config.API_PORT}`));
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => server.close(async () => {
+    await deps.events.close().catch(() => undefined);
+    await pool.end();
+    process.exit(0);
+  }));
+}

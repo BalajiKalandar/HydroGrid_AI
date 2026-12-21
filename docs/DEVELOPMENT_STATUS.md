@@ -1,5 +1,26 @@
 ﻿# Development status
 
+## M3 implementation update — 2026-12-21
+
+M3 complete. The Express API now owns persistence: versioned SQL migrations
+(apps/api/migrations, checksum-verified, applied at startup), PostGIS registry
+(84 assets in EPSG:32643 with ports, 124 connections, 60 sensors) loaded from the
+intelligence `/registry` endpoint, and atomic storage of validated simulation runs,
+steps and canonical metric records. Endpoints: /api/ready, /api/scenarios,
+/api/registry/sync, /api/assets[/:id] (GeoJSON 4326), POST/GET /api/runs,
+/api/runs/:id/{steps,state,metrics,publish}, POST/GET /api/comparisons. MQTT events
+are published only after commit; broker failure is recorded and retryable.
+Decisions in [ADR 0007](adr/0007-m3-api-persistence-and-migrations.md).
+
+Verification (Docker): API integration suite 9 passed against real PostGIS,
+intelligence and Mosquitto on a throwaway database (migration idempotence and drift
+refusal, legacy table rename, registry idempotence and SRID, persist-before-publish
+proved by the subscriber reading the committed row, idempotent replay, read
+endpoints, rejected requests persist nothing, rollback on failed insert,
+comparison with identical inputs, MQTT outage then retry). Contract tests 6
+passed; Python 50 passed; API/web builds passed. The development database was
+migrated to version 1 and the registry loaded. M4 (shared UI and GIS) is next.
+
 ## M2 implementation update — 2026-12-21
 
 M2 complete. One deterministic hourly engine in services/intelligence/app/simulation

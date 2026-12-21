@@ -43,3 +43,71 @@ export const connection = z.object({
   directionality:z.enum(["directed","bidirectional"]),design_parameters:z.record(z.union([z.number().finite(),z.string(),z.boolean()])),provenance:origin,
 }).strict().refine(v=>!v.connection_type.endsWith("_connects") || !!(v.source_port_id && v.target_port_id), "Physical connections require ports");
 export type Connection = z.infer<typeof connection>;
+
+// ---- M3: registry exchange, simulation results and comparisons (Python intelligence -> API persistence)
+const finite = z.number().finite();
+const nonNegative = finite.nonnegative();
+const sha256 = z.string().regex(/^[0-9a-f]{64}$/);
+export const sensor = z.object({
+  sensor_id:z.string().uuid(),station_asset_id:z.string().uuid(),monitored_asset_id:z.string().uuid(),
+  metric_code:z.string().min(1),unit,sampling_interval_s:z.number().int().positive(),provenance:origin,schema_version:schemaVersion,
+}).strict();
+export type Sensor = z.infer<typeof sensor>;
+export const registryPayload = z.object({
+  dataset_version:z.string().min(1),identity_sha256:sha256,accepted:z.boolean(),
+  assets:z.array(asset).min(1),connections:z.array(connection),sensors:z.array(sensor),
+}).strict();
+export type RegistryPayload = z.infer<typeof registryPayload>;
+
+const unitStatus = z.enum(["running","standby","faulted"]);
+/** Core per-step fields are typed; the engine's remaining diagnostic fields pass through unchanged. */
+export const simulationStep = z.object({
+  step_index:z.number().int().nonnegative(),timestamp_utc:utc,interval_end_utc:utc,
+  upper_storage_start_m3:nonNegative,upper_storage_end_m3:nonNegative,lower_storage_start_m3:nonNegative,lower_storage_end_m3:nonNegative,
+  transit_to_upper_end_m3:nonNegative,transit_to_lower_end_m3:nonNegative,
+  turbine_release_m3:nonNegative,pump_withdrawal_m3:nonNegative,upper_spill_m3:nonNegative,lower_spill_m3:nonNegative,supply_withdrawal_m3:nonNegative,
+  hydro_power_w:nonNegative,solar_ac_w:nonNegative,pump_power_w:nonNegative,import_w:nonNegative,export_w:nonNegative,losses_w:nonNegative,
+  load_demand_w:z.record(nonNegative),load_served_w:z.record(nonNegative),load_unserved_w:z.record(nonNegative),
+  hydro_unit_status:z.array(unitStatus),pump_unit_status:z.array(unitStatus),reasons:z.array(z.string()),flags:z.array(z.string()),
+  residual_upper_m3:finite,residual_lower_m3:finite,residual_system_m3:finite,residual_electricity_w:finite,
+}).passthrough().refine(s=>!(s.import_w>0 && s.export_w>0),"Simultaneous import and export");
+export type SimulationStep = z.infer<typeof simulationStep>;
+const ledger = z.record(z.union([finite,z.record(finite)]));
+export const simulationSummary = z.object({
+  energy_wh:ledger,water_m3:ledger,storage_m3:z.record(finite),
+  steps_with_unserved_load:z.number().int().nonnegative(),steps_with_water_shortfall:z.number().int().nonnegative(),
+  flags:z.array(z.string()),reasons:z.array(z.string()),
+}).strict();
+export const simulationResult = z.object({
+  schema_version:schemaVersion,case_id:z.literal("HG-001"),dataset_version:z.string().min(1),simulation_run_id:z.string().uuid(),
+  status:z.literal("valid"),provenance:z.literal("calculated"),scenario_id:scenarioId,scenario_name:z.string().min(1),dispatch_mode:mode,
+  manual_pump_fraction:z.number().min(0).max(1).nullable(),start_utc:utc,end_utc:utc,duration_hours:z.number().int().min(1).max(72),
+  step_seconds:z.literal(3600),request:z.record(z.unknown()),engine_version:z.string().min(1),code_sha256:sha256,
+  input_hashes:z.record(sha256),forcing_ref:z.string().min(1),solvers:z.record(z.string()),
+  initial_state:z.record(finite),final_state:z.record(finite),steps:z.array(simulationStep).min(1).max(72),
+  summary:simulationSummary,validation:z.object({passed:z.literal(true)}).passthrough(),limitations:z.array(z.string()).min(1),
+  metric_records:z.array(metricRecord).optional(),
+}).strict()
+  .refine(v=>v.steps.length===v.duration_hours,"Step count must equal duration_hours")
+  .refine(v=>v.steps.every((s,i)=>s.step_index===i),"Steps must be contiguous from 0");
+export type SimulationResult = z.infer<typeof simulationResult>;
+
+export const physicalEvent = z.object({
+  event_type:z.enum(["turbine_trip","pump_trip","grid_outage","transformer_outage","pipeline_leak"]),
+  target_asset_code:z.string().regex(/^HG001-P[1-4]-[A-Z]{3}\d{3}$/),start_offset_h:z.number().int().nonnegative(),
+  duration_h:z.number().int().positive(),parameters:z.record(finite),
+}).strict();
+export const scenarioDefinition = z.object({
+  scenario_id:scenarioId,name:z.string().min(1),mandatory:z.boolean(),implementation_status:z.string().min(1),
+  duration_hours:z.number().int().min(1).max(72),default_start_utc:utc,initial_state:z.record(finite.nullable()),
+  demand_overrides:z.record(z.unknown()),physical_events:z.array(physicalEvent),sensor_events:z.array(z.record(z.unknown())),
+  expected_behaviour:z.string().min(1),
+}).strict();
+export type ScenarioDefinition = z.infer<typeof scenarioDefinition>;
+
+export const comparisonRequest = z.object({
+  schema_version:schemaVersion,scenario_id:scenarioId,start_utc:utc,duration_hours:z.number().int().min(1).max(72),
+  modes:z.array(mode).min(2).max(4).refine(m=>new Set(m).size===m.length,"Modes must be unique"),
+  manual_pump_fraction:z.number().min(0).max(1).optional(),
+}).strict().refine(v=>!v.modes.includes("manual") || v.manual_pump_fraction!==undefined,"Manual mode requires pump fraction");
+export type ComparisonRequest = z.infer<typeof comparisonRequest>;

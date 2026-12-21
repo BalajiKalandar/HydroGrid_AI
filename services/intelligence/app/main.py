@@ -1,5 +1,7 @@
 from fastapi import FastAPI, HTTPException
+from .config import read_config
 from .contracts import RunRequest
+from .registry import registry, identity_digest, VERSION
 from .simulation import run_simulation, SimulationValidationError
 from .simulation.mapping import metric_records
 from .simulation.settings import scenarios
@@ -10,6 +12,15 @@ app = FastAPI(title="HydroGrid Intelligence")
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "intelligence", "mode": "synthetic"}
+
+
+@app.get("/registry")
+def get_registry():
+    """Deterministic representative registry (UTM EPSG:32643 geometry) for the API to persist."""
+    assets, connections, sensors = registry()
+    manifest = read_config('assets/registry-manifest.json')
+    return {'dataset_version': VERSION, 'identity_sha256': identity_digest(assets, connections, sensors),
+            'accepted': manifest['accepted'], 'assets': assets, 'connections': connections, 'sensors': sensors}
 
 
 @app.get("/simulation/scenarios")
