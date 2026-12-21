@@ -26,8 +26,11 @@ at M2; see the M2 section above.)
 
 ## Implementation update (M4)
 
-- Not yet visually reviewed in a browser; layout or Cesium rendering issues may
-  remain. Only type-check, build, module compilation and logic tests ran.
+- Visually reviewed since M5 with the standalone headless check
+  (tools/visual-check): all seven screens render, Cesium draws, no console/network
+  errors. It found and fixed: a ~1e-9 W unserved-load round-off in the engine
+  (shown as red "100.0%"), overlapping chart labels, indistinguishable mode colours,
+  map labels colliding, and single-line bus labels crossed by wires.
 - No basemap or terrain: assets are drawn on a plain globe at small fixed heights.
   Optional external imagery/terrain needs credentials and an explicit decision.
 - Three.js equipment views (four representative models) are not built yet.

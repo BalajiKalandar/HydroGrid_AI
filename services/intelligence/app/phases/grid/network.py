@@ -7,6 +7,7 @@ import math
 
 SOLVER = 'simplified_active_power_balance_fallback'
 CONSUMER_CATEGORIES = ('residential', 'commercial', 'industrial', 'agricultural')
+NUMERICAL_NOISE_W = 1e-6
 
 
 def _shape(hour, peak_hour, exponent):
@@ -70,7 +71,9 @@ def balance(*, solar_w, hydro_w, loads_w, shed_order, import_limit_w, export_lim
         needed = load / keep - gen
         imported = min(import_limit_w, needed)
         shortfall = load - (gen + imported) * keep
-        remainder = shed(shortfall, shed_order)
+        # When import exactly covers the deficit, round-off leaves ~1e-9 W; that is not unserved load.
+        # The step's electricity residual (tolerance 0.01 W) still accounts for it explicitly.
+        remainder = shed(shortfall, shed_order) if shortfall > NUMERICAL_NOISE_W else 0.0
         if remainder > 1e-6:
             raise ValueError('Load shedding exhausted without closing the balance')
         used = gen

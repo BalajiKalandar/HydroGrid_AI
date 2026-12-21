@@ -56,7 +56,8 @@ export function GisMap({ features, step, selectedId, onSelect, height = 560 }: {
         entity = v.entities.add({ ...common, position: Cesium.Cartesian3.fromDegrees(...centroid(g.coordinates[0]), h + 30),
           polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(ring), height: h, outline: true } });
       } else if (g.type === 'LineString') {
-        const mid = g.coordinates[Math.floor(g.coordinates.length / 2)];
+        // Label at the mean vertex so it sits mid-route, away from the endpoint reservoir labels.
+        const mid = [0, 1].map(i => g.coordinates.reduce((a, c) => a + c[i], 0) / g.coordinates.length);
         entity = v.entities.add({ ...common, position: Cesium.Cartesian3.fromDegrees(mid[0], mid[1], 60),
           polyline: { positions: Cesium.Cartesian3.fromDegreesArrayHeights(g.coordinates.flatMap(([lon, lat]) => [lon, lat, 40])) } });
       } else {
@@ -65,7 +66,8 @@ export function GisMap({ features, step, selectedId, onSelect, height = 560 }: {
       }
       entities.current.set(f.id, { entity, feature: f });
     }
-    void v.zoomTo(v.entities);
+    const focus = [...entities.current.values()].filter(e => e.feature.properties.asset_type !== 'catchment').map(e => e.entity);
+    void v.zoomTo(focus.length ? focus : v.entities);
   }, [features]);
 
   useEffect(() => {

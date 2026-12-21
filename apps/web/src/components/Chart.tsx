@@ -12,10 +12,10 @@ export function TimeChart({ labels, series, step, yName, y2Name, height = 240, t
 }) {
   const option = useMemo<echarts.EChartsOption>(() => ({
     animation: false,
-    grid: { left: 56, right: y2Name ? 56 : 16, top: 36, bottom: 48 },
+    grid: { left: 56, right: y2Name ? 56 : 16, top: 36, bottom: 52 },
     legend: { top: 0, type: 'scroll', textStyle: { fontSize: 11 } },
     tooltip: { trigger: 'axis', valueFormatter: v => (typeof v === 'number' ? v.toFixed(3) : String(v)) },
-    xAxis: { type: 'category', data: labels, axisLabel: { fontSize: 10, interval: Math.max(0, Math.floor(labels.length / 8) - 1) } },
+    xAxis: { type: 'category', data: labels, name: 'IST', nameLocation: 'middle', nameGap: 26, nameTextStyle: { fontSize: 10 }, axisLabel: { fontSize: 10, interval: 'auto', hideOverlap: true } },
     yAxis: [
       { type: 'value', name: yName, nameTextStyle: { fontSize: 11 }, scale: true },
       ...(y2Name ? [{ type: 'value' as const, name: y2Name, nameTextStyle: { fontSize: 11 }, scale: true, splitLine: { show: false } }] : []),

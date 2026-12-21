@@ -31,7 +31,7 @@ export function Overview() {
           <Stat label="Return pumping" value={mwh(k.return_pump_consumption_wh)} hint={`recoverable ≈ ${mwh(k.recoverable_from_pumped_water_wh)}`} />
           <Stat label="Water pumped up" value={m3(k.pumped_from_lower_m3)} />
           <Stat label="Upper / lower final" value={`${mcm(k.upper_final_m3, 1)}`} hint={mcm(k.lower_final_m3)} />
-          <Stat label="Electricity served" value={pct(k.electrical_demand_fulfilment)} tone={k.unserved_electricity_wh > 0 ? 'bad' : 'good'} hint={k.unserved_electricity_wh > 0 ? `${mwh(k.unserved_electricity_wh)} unserved` : undefined} />
+          <Stat label="Electricity served" value={pct(k.electrical_demand_fulfilment)} tone={k.unserved_electricity_wh > 0.5 ? 'bad' : 'good'} hint={k.unserved_electricity_wh > 0.5 ? `${mwh(k.unserved_electricity_wh)} unserved` : undefined} />
           <Stat label="Water demand met" value={pct(k.water_demand_fulfilment)} tone={k.water_shortfall_m3 > 0 ? 'bad' : 'good'} />
         </div>
       )}

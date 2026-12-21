@@ -150,6 +150,14 @@ def test_modes_share_forcing_and_initial_state_and_differ_in_allocation():
     assert water['energy_wh']['return_pump_consumption'] > water['energy_wh']['recoverable_from_pumped_water_estimate']
 
 
+def test_no_numerical_unserved_load_when_import_covers_deficit():
+    for mode in MODES:
+        for scenario_id in ['SCN-001', 'SCN-004', 'SCN-009']:
+            r = run(scenario_id, mode)
+            assert r['summary']['energy_wh']['unserved_total'] == 0, (scenario_id, mode)
+            assert all(v == 0 for s in r['steps'] for v in s['load_unserved_w'].values())
+
+
 def test_reproducible_and_identified_runs():
     a = run_simulation(request('SCN-001', 'hybrid'))
     b = run_simulation(request('SCN-001', 'hybrid'))

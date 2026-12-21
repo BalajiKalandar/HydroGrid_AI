@@ -1,0 +1,16 @@
+# Standalone visual check. Deliberately NOT part of the application stack (../../docker-compose.yml):
+# separate project name, no shared networks, volumes or services. It only reaches the app through the
+# ports the app stack already publishes on the host (5173 web, 3001 API).
+#
+# Run from the repository root:
+#   docker compose -f tools/visual-check/compose.yaml run --rm --build browser
+name: hydrogrid-visual-check
+services:
+  browser:
+    build: .
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      TARGET_HOST: host.docker.internal
+    shm_size: "1gb"
+    volumes:
+      - ./output:/check/output

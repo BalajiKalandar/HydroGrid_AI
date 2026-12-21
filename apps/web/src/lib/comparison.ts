@@ -30,7 +30,7 @@ export function comparisonNarrative(runs: ModeResult[]): string[] {
     lines.push(`${label(wettest)} ends with ${mcm(wettest.kpis.upper_final_m3 - driest.kpis.upper_final_m3)} more water in the upper reservoir than ${label(driest)}.`);
   }
   for (const r of runs) {
-    if (r.kpis.unserved_electricity_wh > 0) lines.push(`${label(r)} left ${mwh(r.kpis.unserved_electricity_wh)} of electrical load unserved.`);
+    if (r.kpis.unserved_electricity_wh > 0.5) lines.push(`${label(r)} left ${mwh(r.kpis.unserved_electricity_wh)} of electrical load unserved.`);
     if (r.kpis.water_shortfall_m3 > 0) lines.push(`${label(r)} recorded a water supply shortfall of ${m3(r.kpis.water_shortfall_m3)}.`);
     if (r.kpis.upper_spill_m3 + r.kpis.lower_spill_downstream_m3 > 0) {
       lines.push(`${label(r)} spilled ${m3(r.kpis.upper_spill_m3 + r.kpis.lower_spill_downstream_m3)} (upper to lower, plus lower overflow downstream).`);

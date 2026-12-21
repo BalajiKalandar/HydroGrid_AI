@@ -10,7 +10,7 @@ import { comparisonNarrative } from '../lib/comparison.ts';
 import type { Kpis, Mode } from '../lib/types.ts';
 
 const MODES: Mode[] = ['water_priority', 'grid_priority', 'hybrid', 'manual'];
-const MODE_COLOR: Record<Mode, string> = { water_priority: '#0d9488', grid_priority: '#059669', hybrid: '#7c3aed', manual: '#ea580c' };
+const MODE_COLOR: Record<Mode, string> = { water_priority: '#0284c7', grid_priority: '#d97706', hybrid: '#7c3aed', manual: '#db2777' };
 const signed = (format: (v: number) => string) => (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${format(Math.abs(v))}`;
 type Row = { label: string; value: (k: Kpis) => number; format: (v: number) => string; deltaFormat: (v: number) => string };
 const row = (label: string, value: (k: Kpis) => number, format: (v: number) => string, deltaFormat = signed(format)): Row => ({ label, value, format, deltaFormat });

@@ -76,7 +76,9 @@ The first page load pre-bundles Cesium and can take ~20 s.
 Before a demo: Operations → **Prepare demo** (or `POST /api/demo/seed`). To start
 clean: Operations → **Reset demo…**, type `RESET HG-001 DEMO` (deletes all
 persisted runs/comparisons, keeps the registry, then re-prepares the demo set).
-Reset is enabled only because docker-compose.yml sets ALLOW_DEMO_RESET=true. Rebuild the web image
+Reset is enabled only because docker-compose.yml sets ALLOW_DEMO_RESET=true.
+Visual smoke check (separate Compose project, see tools/visual-check/README.md):
+`docker compose -f tools/visual-check/compose.yaml run --rm --build browser`. Rebuild the web image
 after source changes (`docker compose up -d --build web`); UI logic tests:
 `docker compose run --rm --no-deps web pnpm test`.
 

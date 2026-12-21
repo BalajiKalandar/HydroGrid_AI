@@ -2,6 +2,8 @@
 const IST = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 
 export const istLabel = (utc: string) => `${IST.format(new Date(utc))} IST`;
+/** Compact axis label; the chart axis states the IST time zone once. */
+export const istShort = (utc: string) => IST.format(new Date(utc)).replace(',', '');
 const fixed = (v: number, digits: number) => (Number.isFinite(v) ? v.toFixed(digits) : '—');
 export const mw = (w: number, digits = 2) => `${fixed(w / 1e6, digits)} MW`;
 export const mwh = (wh: number, digits = 1) => `${fixed(wh / 1e6, digits)} MWh`;

@@ -1,0 +1,79 @@
+// Headless smoke check of the HydroGrid web UI: visits every screen, captures screenshots and fails on
+// console errors, page errors, failed requests, HTTP >= 400 or a Cesium WebGL error panel.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { startProxy } from './proxy.mjs';
+
+const OUT = '/check/output';
+const BASE = 'http://localhost:5173';
+const SCREENS = ['Overview', 'P1 Watershed', 'P2 Generation', 'P3 Electrical', 'P4 Water', 'Operations', 'Central AI'];
+const RUN_LABEL = process.env.RUN_LABEL ?? 'SCN-004 · Water priority';
+const HOUR = Number(process.env.HOUR ?? 8); // 1-based hour on the timeline
+
+mkdirSync(OUT, { recursive: true });
+await startProxy([5173, 3001], process.env.TARGET_HOST ?? 'host.docker.internal');
+// SwiftShader gives Cesium a software WebGL context in a GPU-less container.
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1600, height: 2300 } });
+const issues = [];
+let screen = 'startup';
+page.on('console', m => { if (m.type() === 'error') issues.push({ screen, kind: 'console', text: m.text().slice(0, 400) }); });
+page.on('pageerror', e => issues.push({ screen, kind: 'pageerror', text: String(e).slice(0, 400) }));
+page.on('requestfailed', r => issues.push({ screen, kind: 'requestfailed', text: `${r.url()} ${r.failure()?.errorText}` }));
+page.on('response', r => { if (r.status() >= 400) issues.push({ screen, kind: 'http', text: `${r.status()} ${r.url()}` }); });
+
+const settle = async (ms = 2500) => { await page.waitForLoadState('networkidle', { timeout: 30_000 }).catch(() => {}); await page.waitForTimeout(ms); };
+const shots = [];
+const shoot = async name => { const file = `${String(shots.length + 1).padStart(2, '0')}-${name}.png`; await page.screenshot({ path: `${OUT}/${file}` }); shots.push(file); };
+
+try {
+  await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+  await page.getByText('API ready').waitFor({ timeout: 120_000 });
+  const runSelect = page.locator('select[aria-label="Simulation run"]');
+  await runSelect.locator('option').first().waitFor({ state: 'attached', timeout: 60_000 });
+  const value = await runSelect.evaluate((el, label) => [...el.options].find(o => o.text.includes(label))?.value, RUN_LABEL);
+  if (value) await runSelect.selectOption(value); else issues.push({ screen, kind: 'setup', text: `run "${RUN_LABEL}" not found` });
+  await settle();
+  const slider = page.locator('input[aria-label="Simulation hour"]');
+  await slider.focus();
+  for (let i = 1; i < HOUR; i++) await slider.press('ArrowRight');
+
+  for (const name of SCREENS) {
+    screen = name;
+    await page.getByRole('button', { name, exact: true }).click();
+    await settle(name === 'Overview' ? 6000 : 2500);
+    if (name === 'Overview') {
+      const cesium = await page.evaluate(() => ({
+        canvases: document.querySelectorAll('.cesium-widget canvas').length,
+        errorPanel: !!document.querySelector('.cesium-widget-errorPanel'),
+      }));
+      if (!cesium.canvases || cesium.errorPanel) issues.push({ screen, kind: 'cesium', text: JSON.stringify(cesium) });
+    }
+    if (name === 'Operations') {
+      const picker = page.locator('label:has-text("Saved comparisons") select');
+      const id = await picker.evaluate(el => [...el.options].find(o => o.text.startsWith('SCN-004'))?.value).catch(() => undefined);
+      if (id) { await picker.selectOption(id); await settle(4000); } else issues.push({ screen, kind: 'setup', text: 'no saved SCN-004 comparison' });
+    }
+    await shoot(name.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+  }
+  // Cross-screen selection: pick the main transformer on the single-line diagram, then view it on the map.
+  screen = 'selection';
+  await page.getByRole('button', { name: 'P3 Electrical', exact: true }).click();
+  await settle();
+  await page.locator('svg[aria-label="Single-line diagram"] text', { hasText: 'Main TRF 30 MVA' }).click();
+  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await settle(5000);
+  const panel = await page.getByText('HG001-P3-TRF001').count();
+  if (!panel) issues.push({ screen, kind: 'selection', text: 'asset selected on single-line diagram not shown on Overview' });
+  await shoot('overview-selected-asset');
+} catch (error) {
+  issues.push({ screen, kind: 'exception', text: String(error).slice(0, 600) });
+  await shoot('failure').catch(() => {});
+} finally {
+  await browser.close();
+}
+
+writeFileSync(`${OUT}/report.json`, JSON.stringify({ checked_at_utc: new Date().toISOString(), run: RUN_LABEL, hour: HOUR, screenshots: shots, issues }, null, 2));
+console.log(`screenshots: ${shots.length}, issues: ${issues.length}`);
+for (const i of issues) console.log(`  [${i.screen}] ${i.kind}: ${i.text}`);
+process.exit(issues.length ? 1 : 0);

@@ -1,0 +1,9 @@
+{
+  "name": "hydrogrid-visual-check",
+  "private": true,
+  "type": "module",
+  "description": "Standalone headless-browser smoke check and screenshots of the HydroGrid web UI (not part of the pnpm workspace or app stack).",
+  "dependencies": {
+    "playwright": "1.49.1"
+  }
+}

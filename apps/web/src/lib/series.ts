@@ -1,5 +1,5 @@
 import type { Step } from './types.ts';
-import { istLabel } from './format.ts';
+import { istShort } from './format.ts';
 
 const MW = 1e6;
 const MCM = 1e6;
@@ -9,7 +9,7 @@ const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 export function stepSeries(steps: Step[]) {
   const col = (f: (s: Step) => number) => steps.map(f);
   return {
-    labels: steps.map(s => istLabel(s.timestamp_utc)),
+    labels: steps.map(s => istShort(s.timestamp_utc)),
     upperMcm: col(s => s.upper_storage_end_m3 / MCM),
     lowerMcm: col(s => s.lower_storage_end_m3 / MCM),
     naturalInflowM3: col(s => s.natural_inflow_m3),
