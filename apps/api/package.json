@@ -1,0 +1,30 @@
+{
+  "name": "@hydrogrid/api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.0",
+    "zod": "^3.24.0",
+    "@hydrogrid/contracts": "workspace:*",
+    "socket.io": "^4.8.0",
+    "multer": "^2.0.2",
+    "minio": "^8.0.0",
+    "pg": "^8.13.0",
+    "drizzle-orm": "^0.44.0",
+    "mqtt": "^5.10.0",
+    "pino": "^9.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "tsx": "^4.19.0",
+    "@types/node": "^22.0.0",
+    "@types/express": "^4.17.0",
+    "@types/cors": "^2.8.0"
+  }
+}

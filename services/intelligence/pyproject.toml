@@ -1,0 +1,10 @@
+[project]
+name = "hydrogrid-intelligence"
+version = "0.1.0"
+requires-python = ">=3.11,<3.13"
+dependencies = ["fastapi>=0.115,<1", "uvicorn>=0.34,<1", "pydantic>=2,<3", "numpy>=1.26,<3"]
+[project.optional-dependencies]
+engineering = ["scikit-learn", "xgboost", "scipy", "pvlib", "pandapower", "wntr", "rasterio", "geopandas", "ortools"]
+ai = ["langchain", "langgraph", "langchain-postgres", "pypdf"]
+[dependency-groups]
+dev = ["pytest", "ruff", "httpx"]

@@ -1,0 +1,18 @@
+# Architecture
+Three application services: React/Vite web (5173), Express API (3000), FastAPI intelligence (8000). Infrastructure: PostgreSQL/PostGIS/pgvector, MinIO, Mosquitto. Local apps run on host; Compose runs infrastructure.
+API owns operational persistence and validation; Python owns ML, simulation and RAG. Use internal REST and in-process events; MQTT for simulated telemetry. Persist scenario results before publishing events. No Kafka initially.
+## Phases
+Each phase has collection, inspection, anomaly detection and analysis modules.
+1 Watershed: rainfall, runoff, storage, surface area and permissible release.
+2 Energy: hydro P=rho*g*Q*H*eta, pvlib solar, generation and released water.
+3 Grid: pandapower, simulated SCADA, asset health and available pumping power.
+4 Water: WNTR/EPANET, leak detection, allocation and pumped storage.
+P1 -> P2/P4; P2 -> P3/P4; P3 -> P2/P4; P4 -> P1/P3. Feedback applies to next timestep, not an unbounded recursive event loop. Use explicit scenario and time identifiers. Pumping consumes more energy than recoverable generation.
+## AI
+LangChain RAG with pgvector and document citations; structured telemetry via validated tools; LangGraph for bounded scenario orchestration. LLM provider undecided. Human review for all operational recommendations.
+## Visualization
+CesiumJS 2D/3D GIS; separate Three.js equipment view sharing selected asset state. Use local GeoJSON first; external terrain/imagery credentials optional.
+## Uploads
+Multer validation, private MinIO storage, metadata in PostgreSQL, Python parsing and embedding. CSV/JSON/GeoJSON/PDF/images first. Size limits, MIME/content validation and authorization required before enabling uploads.
+## Data
+HG-001 fictional reservoir. Synthetic/real/hybrid adapters share schema and provenance. Real data requires calibration and licensing review. No claims of real-world accuracy.

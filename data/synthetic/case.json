@@ -1,0 +1,24 @@
+{
+  "id": "HG-001",
+  "provenance": "synthetic",
+  "description": "Fictional integrated reservoir; capacities illustrative, not surveyed",
+  "reservoir": {
+    "capacityM3": 100000000,
+    "initialStorageM3": 60000000,
+    "nominalHeadM": 50
+  },
+  "hydro": {
+    "efficiency": 0.85,
+    "maxDischargeM3s": 30
+  },
+  "solar": {
+    "capacityMWp": 10
+  },
+  "grid": {
+    "transformerCapacityMVA": 30
+  },
+  "water": {
+    "lowerStorageCapacityM3": 10000000,
+    "pumpEfficiency": 0.8
+  }
+}

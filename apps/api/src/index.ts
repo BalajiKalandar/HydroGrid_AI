@@ -1,0 +1,10 @@
+import express from "express";
+import cors from "cors";
+import { config } from "dotenv";
+config({path:"../../.env"});
+const app=express();
+app.use(cors({origin:"http://localhost:5173"}));
+app.use(express.json({limit:"1mb"}));
+app.get("/health",(_req,res)=>res.json({status:"ok",service:"api",mode:"synthetic"}));
+app.get("/api/phases",(_req,res)=>res.json(["watershed","energy","grid","water"].map(name=>({name,status:"planned"}))));
+app.listen(3000,"127.0.0.1",()=>console.log("API on 3000"));
