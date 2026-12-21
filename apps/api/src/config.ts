@@ -8,6 +8,8 @@ const env = z.object({
   MQTT_URL: z.string().url().default("mqtt://localhost:1883"),
   INTELLIGENCE_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
   MQTT_TIMEOUT_MS: z.coerce.number().int().positive().default(3_000),
+  // Destructive demo reset (deletes persisted simulation runs) is opt-in; local Compose enables it.
+  ALLOW_DEMO_RESET: z.enum(["true", "false"]).default("false").transform(v => v === "true"),
 });
 
 export type ApiConfig = z.infer<typeof env>;

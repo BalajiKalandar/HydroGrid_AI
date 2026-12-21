@@ -14,6 +14,16 @@ Exact coordinates, lower flood/crest and vertical offset remain unresolved or
 explicit provisional inputs. (Superseded: the representative registry was accepted
 at M2; see the M2 section above.)
 
+## Implementation update (M5)
+
+- Demo reset deletes all persisted runs and comparisons, including any created
+  manually; there is no per-user scoping or undo (runs are deterministic and can be
+  regenerated). It is disabled unless ALLOW_DEMO_RESET=true and has no
+  authentication beyond the confirmation phrase and loopback binding.
+- Comparison explanations are deterministic templates over KPIs; they do not
+  rank modes or recommend actions.
+- The demo set uses fixed 48 h windows from the 2025 synthetic forcing year.
+
 ## Implementation update (M4)
 
 - Not yet visually reviewed in a browser; layout or Cesium rendering issues may

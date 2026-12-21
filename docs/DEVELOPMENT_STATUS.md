@@ -1,5 +1,31 @@
 ﻿# Development status
 
+## M5 implementation update — 2026-12-21
+
+M5 complete (UI visual review pending). Comparisons have deterministic UUIDv5 IDs
+(byte-compatible with Python, verified against registry IDs), keep the requested
+mode order (first mode = baseline) and are listed via GET /api/comparisons.
+POST /api/demo/seed prepares the fixed demo set: comparisons for high-solar
+export vs recirculation (water vs grid), normal day (water/grid/hybrid) and
+evening peak (water vs grid), plus single runs for the mandatory leak, drought and
+heavy rainfall (10 runs, idempotent). Drought and heavy rainfall are not mode
+comparisons because their safety rules override every mode (identical results);
+on the high-solar day hybrid equals grid priority (April storage far above the
+seasonal target). A test now fails if any demo comparison has two modes with
+identical results.
+POST /api/demo/reset deletes persisted simulation runs and comparisons only
+(registry and schema untouched), requires the phrase `RESET HG-001 DEMO`, is off
+unless ALLOW_DEMO_RESET=true (local Compose enables it), publishes an MQTT reset
+event after commit and can reseed. The Operations screen adds demo prepare/reset
+controls, a saved-comparison picker, Δ-versus-baseline columns and a deterministic
+explanation computed only from KPIs (no LLM).
+
+Verification (Docker): API integration 12 passed (adds UUIDv5 compatibility,
+deterministic/ordered/listed comparisons, guarded reset with MQTT-after-commit and
+idempotent reseed); web unit 6 passed; contracts 6 passed; web build passed. Live:
+demo set prepared in 5.3 s; reset with a wrong phrase rejected (the live database
+was not reset). M6 (leak/anomaly detection, inspection, AI evidence tools) is next.
+
 ## M4 implementation update — 2026-12-21
 
 M4 implemented (visual review pending). The web app (http://127.0.0.1:5173) has the

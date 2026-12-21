@@ -67,3 +67,21 @@ test('engine reasons map to owning phases', () => {
   assert.deepEqual(reasonsForPhase(shed.reasons, 3).map(r => r.code).sort(),
     shed.reasons.filter(r => ['distribution_transformer_capacity_load_shed', 'transformer_loading_warning_at_or_above_80_percent', 'unserved_electrical_load_recorded'].includes(r)).sort());
 });
+
+test('comparison narrative is computed only from KPIs', async () => {
+  const { comparisonNarrative } = await import('./comparison.ts');
+  const base = { import_wh: 0, export_wh: 0, hydro_generation_wh: 0, solar_generation_wh: 0, returned_to_upper_m3: 0, in_transit_to_upper_m3: 0,
+    lower_final_m3: 5e6, electrical_demand_fulfilment: 1, water_demand_fulfilment: 1, upper_spill_m3: 0, lower_spill_downstream_m3: 0,
+    unserved_electricity_wh: 0, water_shortfall_m3: 0 };
+  const water = { dispatch_mode: 'water_priority' as const, kpis: { ...base, net_export_wh: -325.2e6, return_pump_consumption_wh: 95.9e6,
+    pumped_from_lower_m3: 550_173, recoverable_from_pumped_water_wh: 63.8e6, upper_final_m3: 60.53e6 } };
+  const grid = { dispatch_mode: 'grid_priority' as const, kpis: { ...base, net_export_wh: 252.8e6, return_pump_consumption_wh: 0,
+    pumped_from_lower_m3: 0, recoverable_from_pumped_water_wh: 0, upper_final_m3: 55.38e6, water_shortfall_m3: 10 } };
+  const lines = comparisonNarrative([water, grid]);
+  assert.match(lines[0], /^Water priority pumped 5,50,173 m³ uphill using 95\.9 MWh; .* 63\.8 MWh \(67% of the energy used\)\.$/);
+  assert.ok(lines.includes('Grid priority has the strongest grid position (+252.8 MWh net), 578.0 MWh better than Water priority (−325.2 MWh).'));
+  assert.ok(lines.includes('Water priority ends with 5.15 MCM more water in the upper reservoir than Grid priority.'));
+  assert.ok(lines.some(l => l.startsWith('Grid priority recorded a water supply shortfall')));
+  assert.match(lines.at(-1)!, /not free energy/);
+  assert.deepEqual(comparisonNarrative([water]), []);
+});

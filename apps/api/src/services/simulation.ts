@@ -5,6 +5,7 @@ import type { IntelligenceClient } from "../clients/intelligence.js";
 import { runTopic, type EventPublisher } from "../events.js";
 import { registryLoaded, syncRegistry } from "../repositories/registry.js";
 import { markPublished, persistRun, runKpis } from "../repositories/runs.js";
+import { identicalInputs, persistComparison } from "../repositories/comparisons.js";
 
 export type Deps = { pool: pg.Pool; intelligence: IntelligenceClient; events: EventPublisher; log: Logger };
 
@@ -23,6 +24,19 @@ export async function runAndPersist(deps: Deps, request: v1.RunRequest) {
   const { created } = await persistRun(deps.pool, result);
   const event_published = created ? await publishRun(deps, result) : undefined;
   return { result, created, event_published };
+}
+
+/** Run each requested mode through the same persisted path, then record the comparison. */
+export async function runComparison(deps: Deps, request: v1.ComparisonRequest) {
+  const outcomes = [];
+  for (const mode of request.modes) {
+    outcomes.push(await runAndPersist(deps, {
+      schema_version: "1.0.0", scenario_id: request.scenario_id, dispatch_mode: mode, duration_hours: request.duration_hours,
+      start_utc: request.start_utc, ...(mode === "manual" ? { manual_pump_fraction: request.manual_pump_fraction } : {}),
+    }));
+  }
+  const identical = identicalInputs(outcomes.map(o => o.result));
+  return persistComparison(deps.pool, request, outcomes.map(o => ({ mode: o.result.dispatch_mode, runId: o.result.simulation_run_id })), identical);
 }
 
 export async function publishRun(deps: Deps, result: Pick<v1.SimulationResult, "simulation_run_id" | "scenario_id" | "dispatch_mode" | "start_utc" | "end_utc">

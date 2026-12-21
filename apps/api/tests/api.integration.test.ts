@@ -17,6 +17,8 @@ import { migrate } from "../src/db/migrate.js";
 import { mqttPublisher, type EventPublisher } from "../src/events.js";
 import { persistRun } from "../src/repositories/runs.js";
 import type { Deps } from "../src/services/simulation.js";
+import { uuidv5 } from "../src/lib/ids.js";
+import { DEMO_COMPARISONS, RESET_PHRASE } from "../src/services/demo.js";
 
 const config = loadConfig();
 const TEST_DB = "hydrogrid_m3_test";
@@ -31,6 +33,7 @@ let deps: Deps;
 let subscriber: mqtt.MqttClient;
 const received: { topic: string; payload: any; persistedAtReceipt: boolean }[] = [];
 const pending: Promise<void>[] = [];
+const resetEvents: { payload: any; runsAtReceipt: number }[] = [];
 const intelligence = intelligenceClient(config.INTELLIGENCE_URL, 120_000);
 const JAN = "2025-01-15T00:00:00Z";
 const APR = "2025-04-17T00:00:00Z";
@@ -51,9 +54,13 @@ before(async () => {
   await pool.query("CREATE EXTENSION IF NOT EXISTS postgis");
   await pool.query("CREATE TABLE assets (id text PRIMARY KEY, kind text NOT NULL, name text NOT NULL, geom geometry(Geometry,4326), provenance text NOT NULL)");
   subscriber = await mqtt.connectAsync(config.MQTT_URL);
-  await subscriber.subscribeAsync("hydrogrid/HG-001/simulation/runs/+", { qos: 1 });
+  await subscriber.subscribeAsync(["hydrogrid/HG-001/simulation/runs/+", "hydrogrid/HG-001/demo/reset"], { qos: 1 });
   subscriber.on("message", (topic, message) => {
     const payload = JSON.parse(message.toString());
+    if (topic.endsWith("/demo/reset")) {
+      pending.push(pool.query("SELECT count(*) AS n FROM simulation_runs").then(r => { resetEvents.push({ payload, runsAtReceipt: Number(r.rows[0].n) }); }));
+      return;
+    }
     pending.push(pool.query("SELECT 1 FROM simulation_runs WHERE simulation_run_id = $1", [payload.simulation_run_id])
       .then(r => { received.push({ topic, payload, persistedAtReceipt: r.rowCount === 1 }); }));
   });
@@ -200,4 +207,61 @@ test("MQTT outage never loses a persisted run; publication can be retried", asyn
   const retry = await http("POST", `/api/runs/${body.run.simulation_run_id}/publish`);
   assert.equal(retry.status, 200);
   assert.ok((await http("GET", `/api/runs/${body.run.simulation_run_id}`)).body.event_published_at);
+});
+
+test("UUIDv5 is byte-compatible with the Python registry identities", async () => {
+  const { rows } = await pool.query("SELECT asset_code, asset_id FROM registry_assets ORDER BY asset_code LIMIT 5");
+  for (const r of rows) assert.equal(uuidv5(`HG-001/${r.asset_code}`), r.asset_id);
+});
+
+test("comparison IDs are deterministic, keep the requested mode order and are listed", async () => {
+  const request = { schema_version: "1.0.0", scenario_id: "SCN-004", start_utc: APR, duration_hours: 24, modes: ["grid_priority", "water_priority"] };
+  const first = await http("POST", "/api/comparisons", request);
+  const again = await http("POST", "/api/comparisons", request);
+  assert.equal(first.body.comparison_id, again.body.comparison_id);
+  assert.deepEqual(first.body.runs.map((r: any) => r.dispatch_mode), ["grid_priority", "water_priority"], "first mode is the baseline");
+  const listed = await http("GET", "/api/comparisons?limit=10");
+  assert.equal(listed.body.filter((c: any) => c.comparison_id === first.body.comparison_id).length, 1);
+  assert.deepEqual(listed.body.find((c: any) => c.comparison_id === first.body.comparison_id).modes, ["grid_priority", "water_priority"]);
+});
+
+test("demo reset is opt-in, phrase-guarded, deletes only simulation data and reseeds idempotently", async () => {
+  assert.equal((await http("POST", "/api/demo/reset", { confirm: RESET_PHRASE })).status, 403, "disabled by default");
+  const demo = createApp(deps, { allowDemoReset: true }).listen(0);
+  await new Promise(resolve => demo.once("listening", resolve));
+  const url = `http://127.0.0.1:${(demo.address() as AddressInfo).port}`;
+  const call = async (path: string, body?: unknown) => {
+    const r = await fetch(`${url}${path}`, { method: body ? "POST" : "GET", headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: await r.json() as any };
+  };
+  try {
+    assert.equal((await call("/api/demo")).body.reset_enabled, true);
+    assert.equal((await call("/api/demo/reset", { confirm: "yes" })).status, 400);
+    assert.ok(await count("simulation_runs") > 0);
+    const reset = await call("/api/demo/reset", { confirm: RESET_PHRASE });
+    assert.equal(reset.status, 200);
+    assert.ok(reset.body.deleted.simulation_runs > 0 && reset.body.event_published);
+    for (const table of ["simulation_runs", "simulation_steps", "metric_records", "comparisons", "comparison_runs"]) assert.equal(await count(table), 0, table);
+    assert.equal(await count("registry_assets"), 84, "registry untouched");
+    assert.equal(await count("schema_migrations"), 1, "schema untouched");
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await Promise.all(pending);
+    assert.equal(resetEvents.at(-1)?.runsAtReceipt, 0, "reset event published after the delete committed");
+
+    const seeded = await call("/api/demo/reset", { confirm: RESET_PHRASE, reseed: true });
+    assert.equal(seeded.body.seeded.comparisons.length, DEMO_COMPARISONS.length);
+    const runs = await count("simulation_runs");
+    assert.equal(runs, 10, "7 comparison runs + leak, drought and heavy-rainfall runs");
+    for (const c of seeded.body.seeded.comparisons) {
+      const detail = (await call(`/api/comparisons/${c.comparison_id}`)).body;
+      const signatures = detail.runs.map((r: any) => JSON.stringify(r.kpis));
+      assert.equal(new Set(signatures).size, signatures.length, `${c.key}: every compared mode must produce a different result`);
+    }
+    const reseed = await call("/api/demo/seed", {});
+    assert.deepEqual(reseed.body.comparisons.map((c: any) => c.comparison_id), seeded.body.seeded.comparisons.map((c: any) => c.comparison_id));
+    assert.equal(await count("simulation_runs"), runs, "seeding twice changes nothing");
+    assert.equal(await count("comparisons"), DEMO_COMPARISONS.length);
+  } finally {
+    demo.close();
+  }
 });

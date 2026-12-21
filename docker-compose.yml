@@ -30,6 +30,8 @@ services:
       MINIO_PORT: 9000
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      # Local synthetic demo only: allows POST /api/demo/reset to delete persisted simulation runs.
+      ALLOW_DEMO_RESET: "true"
     ports: ["127.0.0.1:3001:3001"]
     depends_on:
       db:

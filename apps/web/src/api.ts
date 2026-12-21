@@ -46,10 +46,32 @@ export function useCreateRun() {
   });
 }
 
+export interface ComparisonListItem { comparison_id: string; scenario_id: string; modes: string[]; duration_hours: number; start_utc: string; identical_inputs: boolean; created_at: string }
+export interface DemoInfo { reset_enabled: boolean; reset_phrase: string; comparisons: { key: string; title: string; request: v1.ComparisonRequest }[]; runs: { key: string; title: string }[] }
+export interface SeedResult { comparisons: { key: string; title: string; comparison_id: string }[]; runs: { key: string; title: string; simulation_run_id: string }[] }
+
+export const useComparisons = () => useQuery({ queryKey: ['comparisons'], queryFn: () => api<ComparisonListItem[]>('/api/comparisons?limit=50') });
+export const useDemo = () => useQuery({ queryKey: ['demo'], queryFn: () => api<DemoInfo>('/api/demo'), staleTime: Infinity });
+
+export function useSeedDemo() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: () => api<SeedResult>('/api/demo/seed', { method: 'POST', body: '{}' }), onSuccess: () => client.invalidateQueries() });
+}
+
+export function useResetDemo() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { confirm: string; reseed: boolean }) =>
+      api<{ deleted: Record<string, number>; seeded: SeedResult | null }>('/api/demo/reset', { method: 'POST', body: JSON.stringify(body) }),
+    // Deleted runs must disappear from every cache, not just the run list.
+    onSuccess: () => client.resetQueries(),
+  });
+}
+
 export function useCreateComparison() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (request: v1.ComparisonRequest) => api<ComparisonResult>('/api/comparisons', { method: 'POST', body: JSON.stringify(request) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['runs'] }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['runs'] }), client.invalidateQueries({ queryKey: ['comparisons'] })]),
   });
 }

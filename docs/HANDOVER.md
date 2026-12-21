@@ -72,7 +72,11 @@ after source changes.
 
 M4 web UI: open http://127.0.0.1:5173. Use **New run** (top right) or Operations →
 **Run comparison**; the timeline at the bottom steps through hours on every screen.
-The first page load pre-bundles Cesium and can take ~20 s. Rebuild the web image
+The first page load pre-bundles Cesium and can take ~20 s.
+Before a demo: Operations → **Prepare demo** (or `POST /api/demo/seed`). To start
+clean: Operations → **Reset demo…**, type `RESET HG-001 DEMO` (deletes all
+persisted runs/comparisons, keeps the registry, then re-prepares the demo set).
+Reset is enabled only because docker-compose.yml sets ALLOW_DEMO_RESET=true. Rebuild the web image
 after source changes (`docker compose up -d --build web`); UI logic tests:
 `docker compose run --rm --no-deps web pnpm test`.
 

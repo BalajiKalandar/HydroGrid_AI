@@ -5,16 +5,19 @@ import { v1 } from "@hydrogrid/contracts";
 import { UpstreamError } from "./clients/intelligence.js";
 import { ConflictError, assetDetail, assetsGeoJson, syncRegistry } from "./repositories/registry.js";
 import { getMetrics, getRun, getState, getSteps, listRuns } from "./repositories/runs.js";
-import { getComparison, identicalInputs, persistComparison } from "./repositories/comparisons.js";
-import { publishRun, runAndPersist, type Deps } from "./services/simulation.js";
+import { getComparison, listComparisons } from "./repositories/comparisons.js";
+import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
+import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
 
+export type AppOptions = { allowDemoReset: boolean };
 class NotFound extends Error {}
+class Forbidden extends Error {}
 const uuid = z.string().uuid();
 const route = (handler: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => handler(req, res).catch(next);
 const found = <T>(value: T | null, what: string): T => { if (value === null) throw new NotFound(`${what} not found`); return value; };
 
-export function createApp(deps: Deps) {
+export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: false }) {
   const { pool, intelligence } = deps;
   const app = express();
   app.use(cors({ origin: ["http://localhost:5173", "http://127.0.0.1:5173"] }));
@@ -77,27 +80,36 @@ export function createApp(deps: Deps) {
     res.status(published ? 200 : 503).json({ event_published: published });
   }));
 
-  // Mode comparison on identical inputs (export vs recirculation)
+  // Mode comparison on identical inputs (export vs recirculation); IDs are deterministic.
   app.post("/api/comparisons", route(async (req, res) => {
-    const request = v1.comparisonRequest.parse(req.body);
-    const outcomes = [];
-    for (const mode of request.modes) {
-      outcomes.push(await runAndPersist(deps, {
-        schema_version: "1.0.0", scenario_id: request.scenario_id, dispatch_mode: mode, duration_hours: request.duration_hours,
-        start_utc: request.start_utc, ...(mode === "manual" ? { manual_pump_fraction: request.manual_pump_fraction } : {}),
-      }));
-    }
-    const identical = identicalInputs(outcomes.map(o => o.result));
-    const comparisonId = await persistComparison(pool, request,
-      outcomes.map(o => ({ mode: o.result.dispatch_mode, runId: o.result.simulation_run_id })), identical);
-    res.status(201).json(await getComparison(pool, comparisonId));
+    const id = await runComparison(deps, v1.comparisonRequest.parse(req.body));
+    res.status(201).json(await getComparison(pool, id));
+  }));
+  app.get("/api/comparisons", route(async (req, res) => {
+    const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }).parse(req.query);
+    res.json(await listComparisons(pool, limit));
   }));
   app.get("/api/comparisons/:comparisonId", route(async (req, res) =>
     res.json(found(await getComparison(pool, uuid.parse(req.params.comparisonId)), "Comparison"))));
 
+  // Demo preparation and reset (synthetic data only; registry and schema are never touched)
+  app.get("/api/demo", (_req, res) => res.json({
+    reset_enabled: options.allowDemoReset, reset_phrase: RESET_PHRASE,
+    comparisons: DEMO_COMPARISONS.map(({ key, title, request }) => ({ key, title, request })),
+    runs: DEMO_RUNS.map(({ key, title, request }) => ({ key, title, request })),
+  }));
+  app.post("/api/demo/seed", route(async (_req, res) => res.json(await seedDemo(deps))));
+  app.post("/api/demo/reset", route(async (req, res) => {
+    if (!options.allowDemoReset) throw new Forbidden("Demo reset is disabled (set ALLOW_DEMO_RESET=true for local demos)");
+    const body = z.object({ confirm: z.literal(RESET_PHRASE), reseed: z.boolean().default(false) }).strict().parse(req.body);
+    const reset = await resetDemo(deps);
+    res.json({ ...reset, seeded: body.reseed ? await seedDemo(deps) : null });
+  }));
+
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof ZodError) return res.status(400).json({ error: "invalid_request", issues: error.issues });
     if (error instanceof NotFound) return res.status(404).json({ error: "not_found", message: error.message });
+    if (error instanceof Forbidden) return res.status(403).json({ error: "forbidden", message: error.message });
     if (error instanceof ConflictError) return res.status(409).json({ error: "conflict", message: error.message });
     if (error instanceof UpstreamError) {
       if (error.status === 422) return res.status(422).json({ error: "simulation_rejected_request", detail: error.detail });
