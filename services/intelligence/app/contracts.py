@@ -62,6 +62,66 @@ class RunRequest(Contract):
             raise ValueError('Manual mode requires pump fraction')
         return self
 
+class PointGeometry(Contract):
+    type: Literal['Point']
+    coordinates: tuple[FiniteFloat,FiniteFloat]
+
+class LineGeometry(Contract):
+    type: Literal['LineString']
+    coordinates: list[tuple[FiniteFloat,FiniteFloat]] = Field(min_length=2)
+
+class PolygonGeometry(Contract):
+    type: Literal['Polygon']
+    coordinates: list[list[tuple[FiniteFloat,FiniteFloat]]] = Field(min_length=1)
+
+    @model_validator(mode='after')
+    def rings(self):
+        if any(len(r)<4 or r[0]!=r[-1] for r in self.coordinates):
+            raise ValueError('Polygon rings must be closed with at least four positions')
+        return self
+
+class Port(Contract):
+    port_id: str = Field(min_length=1)
+    domain: Literal['hydraulic','electrical','mechanical','monitoring']
+
+class Asset(Contract):
+    asset_id: UUID
+    asset_code: str = Field(pattern=r'^HG001-P[1-4]-[A-Z]{3}\d{3}$')
+    case_id: Literal['HG-001']
+    phase_id: int = Field(ge=1,le=4,strict=True)
+    parent_asset_id: UUID | None
+    asset_type: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    geometry: PointGeometry | LineGeometry | PolygonGeometry
+    horizontal_crs: Literal['EPSG:32643']
+    elevation_m: FiniteFloat
+    vertical_datum_id: Literal['HG001-VD-01']
+    design_parameters: dict[str,FiniteFloat|str|bool]
+    criticality: Literal['low','medium','high','critical']
+    model_ref: str | None
+    simulation_ref: str | None
+    provenance: Provenance
+    schema_version: Literal['1.0.0']
+    dataset_version: str = Field(min_length=1)
+    ports: list[Port]
+
+class Connection(Contract):
+    connection_id: UUID
+    source_asset_id: UUID
+    source_port_id: str | None
+    target_asset_id: UUID
+    target_port_id: str | None
+    connection_type: Literal['contains','hydraulic_connects','electrical_connects','mechanical_connects','monitors','serves','depends_on','located_on']
+    directionality: Literal['directed','bidirectional']
+    design_parameters: dict[str,FiniteFloat|str|bool]
+    provenance: Provenance
+
+    @model_validator(mode='after')
+    def physical_ports(self):
+        if self.connection_type.endswith('_connects') and not (self.source_port_id and self.target_port_id):
+            raise ValueError('Physical connections require ports')
+        return self
+
 def adapt_legacy_watershed(value: dict, *, asset_id: str, simulation_run_id: str, scenario_id: str):
     if value.get('provenance') != 'synthetic':
         raise ValueError('Only the synthetic legacy fixture is supported')

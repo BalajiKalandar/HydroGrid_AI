@@ -46,10 +46,18 @@ docker compose exec intelligence python -m pytest
 docker compose exec intelligence python /workspace/scripts/generate_demo.py
 docker compose exec intelligence python /workspace/scripts/generate_dispatch_demo.py
 docker compose exec db psql -U hydrogrid -d hydrogrid -c '\dx'
+# M1 geography/registry/forcing (writes data/generated/HG001-<hash>/ and current.json)
+docker compose run --rm --no-deps intelligence python -m app.generate
+# TypeScript contract tests
+docker compose run --rm --no-deps -w /workspace api pnpm test:contracts
 ```
 
-The test suite has five cases: health plus four baseline conservation checks.
-Generation writes 365 daily and 192 hourly synthetic rows into the host
+As of M1 the Python suite has 19 tests. Rebuild the intelligence image after
+changing data/synthetic, app or tests (they are copied, not mounted). From Git
+Bash, prefix commands that pass `-w /workspace` with `MSYS_NO_PATHCONV=1`.
+
+Before M0 the suite had five cases (health plus four baseline conservation
+checks); see the M1 count above. Legacy generation writes 365 daily and 192 hourly synthetic rows into the host
 data/generated bind mount. No real measurements or calibrated accuracy are claimed.
 PostGIS should be installed; vector should not. Adjust psql user/database if
 changed in .env. Database initialization runs only on a fresh volume; later schema

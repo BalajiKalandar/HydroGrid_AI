@@ -25,7 +25,7 @@ export type RunRequest = z.infer<typeof runRequest>;
 export const geometry = z.discriminatedUnion("type", [
   z.object({type:z.literal("Point"),coordinates:z.array(z.number().finite()).length(2)}).strict(),
   z.object({type:z.literal("LineString"),coordinates:z.array(z.array(z.number().finite()).length(2)).min(2)}).strict(),
-  z.object({type:z.literal("Polygon"),coordinates:z.array(z.array(z.array(z.number().finite()).length(2)).min(4)).min(1)}).strict(),
+  z.object({type:z.literal("Polygon"),coordinates:z.array(z.array(z.array(z.number().finite()).length(2)).min(4).refine(r=>r[0][0]===r.at(-1)![0] && r[0][1]===r.at(-1)![1],"Polygon ring must close")).min(1)}).strict(),
 ]);
 export const port = z.object({port_id:z.string().min(1),domain:z.enum(["hydraulic","electrical","mechanical","monitoring"])}).strict();
 export const asset = z.object({

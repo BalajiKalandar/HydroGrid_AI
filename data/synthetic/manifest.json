@@ -5,13 +5,14 @@
   "seed": 1001,
   "provenance": "synthetic_assumed",
   "files": {
-    "case.json": "cfafe44dd5c1311a314d7e470ace06b24a1cb6f00755530b3fe1fb3e5e121f1d",
-    "geography.json": "310e75f44e0d4a699932b6ddae9e55d1ad1c2eb2e8dd440f5f3abfbc68dfb959",
-    "config/demand.json": "0b7f6e70fd6e359daf2e11b119f3447dbb7d245a18a74811208e8cc1a57c4987",
-    "config/hydrology.json": "43f15d5814943c01eac299b06021a5537973be433961d7ff8e74afb944c0c592",
-    "config/scenarios.json": "a71802aa2cd9889d1c801e001423497638b9d0ace8ea576faae0a0896625a16c",
-    "config/telemetry.json": "7e3d9080975c276a24f0af5ad9966b6d515de08a0316707af806539c5bec61e1",
-    "config/weather.json": "c5e839fdd5b1f0c0dc4f880926566c6dd2327311b535883dc41147541a500272"
+    "case.json": "dc9b411646d94a8fc6ba24521b7862402950fb620309d8fd349258f67ff3acd9",
+    "geography.json": "c7d50bdf35e1d363ca2db4c72d6dda33ad1ce2dce619f52f9d0477a89c90435a",
+    "config/demand.json": "1205b8526dacdc6c4b2abd8ec9491da91537ba17141fe67260c57eb7bb76ebb9",
+    "config/hydrology.json": "b69f896ab7caedfc15ee595c3190b5f70db1a9a050fd737f916aa366b8b07740",
+    "config/scenarios.json": "b95dd64a39fe289161db2ded206b3fe45ad79488bb6e95a339c0367e7df1abac",
+    "config/telemetry.json": "717c905e46fac66826895af95fd83a7b58bf081c11c2d2c5fbdfb7f610eed6c1",
+    "config/weather.json": "d04aa916e1453cb4d814579d312ef1e7fc828e8351e276f9cac8105da477c784"
   },
-  "validation": "M0 contracts and reference values; not simulation validation"
+  "validation": "M0 contracts and reference values; not simulation validation",
+  "hash_encoding": "UTF-8 canonical JSON (sorted keys, compact separators, non-ASCII unescaped); verified by tests"
 }

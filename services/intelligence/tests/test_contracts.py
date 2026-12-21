@@ -6,7 +6,7 @@ from copy import deepcopy
 from pathlib import Path
 import pytest
 from pydantic import ValidationError
-from app.config import ROOT, read_config, load_case, stage_m
+from app.config import ROOT, read_config, load_case, stage_m, canonical_sha256
 from app.config_contract import CaseConfig
 from app.contracts import MetricRecord, RunRequest
 
@@ -34,6 +34,13 @@ def test_manual_request():
     with pytest.raises(ValidationError): RunRequest.model_validate(r)
     with pytest.raises(ValidationError): RunRequest.model_validate({**r,'manual_pump_fraction':1.1})
     RunRequest.model_validate({**r,'manual_pump_fraction':.5})
+
+def test_input_manifest_hashes_match_canonical_config():
+    manifest=read_config('manifest.json')
+    assert manifest['hash_encoding'].startswith('UTF-8 canonical JSON')
+    assert len(manifest['files'])==7
+    for name,digest in manifest['files'].items():
+        assert canonical_sha256(read_config(name))==digest, f'{name} changed without updating data/synthetic/manifest.json'
 
 def test_legacy_output_bytes_preserved():
     expected=read_config('legacy/manifest.json')['sha256']

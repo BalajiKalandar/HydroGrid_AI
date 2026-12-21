@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 from .config_contract import CaseConfig
@@ -7,6 +8,11 @@ DATA = ROOT / 'data' / 'synthetic'
 
 def read_config(name='case.json'):
     return json.loads((DATA / name).read_text(encoding='utf-8'))
+
+def canonical_sha256(value):
+    """SHA-256 of UTF-8 canonical JSON (sorted keys, compact separators); see manifest hash_encoding."""
+    text = json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()
 
 def load_case():
     return CaseConfig.model_validate(read_config()).model_dump()

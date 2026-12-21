@@ -13,6 +13,23 @@ forcing, the authoritative engine and all subsequent milestones remain pending.
 Exact coordinates, lower flood/crest and vertical offset remain unresolved or
 explicit provisional inputs; no generated asset manifest has been accepted yet.
 
+## Implementation update (M1)
+
+- Hydrology deep loss (0.04/day of groundwater, ~820 mm/year, ~33% of rain) is a
+  screening calibration closure, not a measured aquifer loss. The model has no
+  interception or groundwater-fed ET, so actual ET (~650 mm) is well below the
+  1200 mm reference. Revisit if those processes are added; only the normal year
+  is screened (drought/wet runoff not yet tested).
+- Subcatchments are prescribed radial partitions verified by D8 reachability,
+  not delineated from the DEM. Lower local catchment remains zero.
+- Registry is an 84-asset representative subset; positions and routes are
+  provisional waypoints. Acceptance awaits M2 solver mapping. Registry and
+  geometry hashes depend on locked pyproj/shapely versions; tests check the
+  float-free identity hash only.
+- Generator runs only inside Docker (GIS wheels need native libraries). Failed
+  runs leave `.staging-*` folders with `failed-*.json` reports for diagnosis;
+  delete them once reviewed.
+
 ## Setup limitations
 
 - pgvector is intentionally absent. The database uses cached PostgreSQL 16 /

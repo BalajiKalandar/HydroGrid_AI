@@ -1,5 +1,34 @@
 ﻿# Development status
 
+## M1 implementation update — 2026-12-21
+
+M1 complete (registry acceptance still gated on M2 solver mapping). Deterministic
+procedural terrain (100 m regional/engineering, 5 m basin DEMs), five prescribed
+subcatchments verified by conditioned-D8 reachability (149.96 km², each within
+0.2%), terrain-derived reservoir curves (max storage error 0.57%, area 1.1%),
+84-asset representative registry (20 stations, 60 sensors, 124 typed edges with
+domain-matched ports), 2024 warmup plus 2025 hourly pvlib weather and per-
+subcatchment hydrology. `python -m app.generate` stages, validates and atomically
+publishes data/generated/HG001-<input hash>/ with SHA-256 file manifest and
+`current.json` pointer; reruns verify cached checksums.
+
+Decisions (provisional, documented): `deep_loss_fraction_per_day` 0.001 → 0.04
+so the normal year gives 41.4% runoff (155.1 MCM; approved band 30–55%, 40%
+screening reference). Soil-limited dry-season ET caps actual ET near 650 mm of
+1200 mm reference, so the spec's groundwater deep-loss term Ld closes the gap;
+it is not calibrated to real data. Config manifest now uses verified canonical
+JSON hashes (the case.json entry was stale). Registry manifest records counts and
+a float-free identity hash.
+
+Fixes: generator crashed writing failed-hydrology.json (NumPy bool); forcing now
+returns native types and write_json converts NumPy values.
+
+Verification (Docker, locked deps): Python suite 19 passed (adds manifest hash,
+registry manifest, annual runoff screening with independent m³ water-balance
+closure, NumPy failure-report tests); `pnpm test:contracts` 4 passed; API/web
+image build (`pnpm build`) passed; full generation published and cached rerun
+verified. M2–M7 are not implemented; M2 (shared engine) is next.
+
 ## M0 implementation update — 2026-12-21
 
 M0 accepted: approved versioned case and L0 geography/weather/hydrology/demand/

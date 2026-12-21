@@ -31,6 +31,6 @@
     0.8
   ],
   "annual_reference_et_mm": 1200,
-  "solar_model": "explicit_clear_sky_surrogate_pending_pvlib",
+  "solar_model": "pvlib_Ineichen_ERBS_isotropic_POA",
   "warmup_years": 1
 }

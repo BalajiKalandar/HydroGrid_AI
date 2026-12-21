@@ -1,12 +1,48 @@
 {
   "schema_version": "1.0.0",
-  "dataset_version": "HG001-assets-draft",
-  "status": "not_generated",
+  "dataset_version": "HG001-assets-v1.0.0",
+  "status": "generated_representative_validated",
   "accepted": false,
+  "acceptance_pending": [
+    "solver_mapping (M2 engine)",
+    "surveyed coordinates and vertical ellipsoid offset (open design item)"
+  ],
   "seed": 1001,
+  "uuid_namespace": "7760d429-7d92-5ab8-b5b6-e4d56987625f",
+  "generator": "services/intelligence/app/registry.py",
   "representative_asset_target": [
     60,
     100
   ],
-  "note": "M1 must generate and validate registry before acceptance"
+  "counts": {
+    "assets": 84,
+    "connections": 124,
+    "sensors": 60,
+    "monitoring_stations": 20,
+    "assets_by_phase": {
+      "1": 20,
+      "2": 21,
+      "3": 15,
+      "4": 28
+    },
+    "connections_by_type": {
+      "contains": 24,
+      "electrical_connects": 36,
+      "hydraulic_connects": 42,
+      "mechanical_connects": 2,
+      "monitors": 20
+    }
+  },
+  "identity_sha256": "0bdd738469d56bf1070abeb32f9913396cf2f4c39b4880a1cdf4b56b56b56c48",
+  "identity_hash_scope": "Sorted asset IDs/codes/parents/types, connection IDs/endpoints/ports/types and sensor IDs/targets/metrics; geometry excluded",
+  "gates_passed": [
+    "identity (UUIDv5 from namespace and asset code, unique codes)",
+    "inventory (60-100 representative assets, 20 stations, 60 sensors)",
+    "spatial (valid EPSG:32643 geometry; FPV inside permanent upper inundation)",
+    "hierarchy (acyclic parents)",
+    "connectivity (physical edges have domain-matched ports)",
+    "engineering (12 MW hydro, 10 MW pumps, 10 MWp FPV totals)",
+    "reproducibility (identical output across runs; identity hash test)"
+  ],
+  "note": "Representative MVP subset of the provisional 609-asset inventory; positions and routes are provisional waypoints, not construction design. Generated files are written to data/generated, not git."
 }
