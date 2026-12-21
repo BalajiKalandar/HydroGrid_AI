@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.0.0",
+  "provenance": "synthetic_assumed",
+  "status": "provisional_m2_policy",
+  "pump_energy_source": "floating_solar_allocation",
+  "pump_energy_source_note": "Return-pump power never exceeds current floating-PV AC output and never needs hydro release or import beyond the PCC limit, so pumping cannot cause unserved load. Hydro-to-pump cycling is never requested. The bus is fungible: local load may be served by import while solar is allocated to pumping.",
+  "mode_rules": {
+    "water_priority": "Conserve upper storage: import first, hydro only beyond the import limit; all FPV output allocated to pumping.",
+    "grid_priority": "Maximum feasible hydro for export; pump only FPV output the grid cannot accept.",
+    "hybrid": "Storage position vs seasonal target: at/below target conserve and pump FPV fraction rising from pump_fraction_at_target to 1; above target release hydro for export in proportion and do not pump.",
+    "manual": "Requested fraction of rated pump power, capped by FPV allocation and import headroom; hydro conserves while a pump fraction above zero is requested, otherwise follows the hybrid rule."
+  },
+  "hybrid": {
+    "storage_band_m3": 10000000,
+    "pump_fraction_at_target": 0.5
+  },
+  "demand_peak_hour_ist": {
+    "residential": 20,
+    "commercial": 14,
+    "industrial": 13,
+    "agricultural": 6,
+    "water_infrastructure": 7,
+    "station_auxiliary": 14
+  },
+  "load_shed_order": [
+    "return_pump",
+    "agricultural",
+    "commercial",
+    "industrial",
+    "residential",
+    "water_infrastructure",
+    "station_auxiliary"
+  ],
+  "fpv_cell_temperature_model": "pvlib_faiman_default_coefficients",
+  "agricultural_water_profile": "uniform_hourly",
+  "head_evaluation": "start_of_step_explicit",
+  "lookahead_hours": 0,
+  "lookahead_note": "24 h deterministic forecast lookahead is specified but deferred; M2 modes are rule-based (ROADMAP: rule-based hybrid first)."
+}

@@ -50,9 +50,15 @@ docker compose exec db psql -U hydrogrid -d hydrogrid -c '\dx'
 docker compose run --rm --no-deps intelligence python -m app.generate
 # TypeScript contract tests
 docker compose run --rm --no-deps -w /workspace api pnpm test:contracts
+# M2 engine (intelligence service; results are not persisted until M3)
+curl http://127.0.0.1:8000/simulation/scenarios
+curl -X POST "http://127.0.0.1:8000/simulation/runs?include_metrics=true" -H "Content-Type: application/json" \
+  -d '{"schema_version":"1.0.0","scenario_id":"SCN-004","dispatch_mode":"water_priority","duration_hours":48,"start_utc":"2025-04-17T00:00:00Z"}'
 ```
 
-As of M1 the Python suite has 19 tests. Rebuild the intelligence image after
+As of M2 the Python suite has 50 tests (19 at M1). Runs are 1–72 h inside 2025,
+hour-aligned UTC; failed physical validation returns HTTP 500 `invalid`, bad
+requests 422. Rebuild the intelligence image after
 changing data/synthetic, app or tests (they are copied, not mounted). From Git
 Bash, prefix commands that pass `-w /workspace` with `MSYS_NO_PATHCONV=1`.
 

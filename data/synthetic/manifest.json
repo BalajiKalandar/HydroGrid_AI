@@ -8,8 +8,9 @@
     "case.json": "dc9b411646d94a8fc6ba24521b7862402950fb620309d8fd349258f67ff3acd9",
     "geography.json": "c7d50bdf35e1d363ca2db4c72d6dda33ad1ce2dce619f52f9d0477a89c90435a",
     "config/demand.json": "1205b8526dacdc6c4b2abd8ec9491da91537ba17141fe67260c57eb7bb76ebb9",
+    "config/dispatch.json": "d7dbb3b9c617a95b7bc98031964e072a23e1b4bb331d6bc28d8f3636710eb995",
     "config/hydrology.json": "b69f896ab7caedfc15ee595c3190b5f70db1a9a050fd737f916aa366b8b07740",
-    "config/scenarios.json": "b95dd64a39fe289161db2ded206b3fe45ad79488bb6e95a339c0367e7df1abac",
+    "config/scenarios.json": "6c0babfc4fb5b49c773a18c8c3ebb2a052620613baed2d74423235f6db521413",
     "config/telemetry.json": "717c905e46fac66826895af95fd83a7b58bf081c11c2d2c5fbdfb7f610eed6c1",
     "config/weather.json": "d04aa916e1453cb4d814579d312ef1e7fc828e8351e276f9cac8105da477c784"
   },

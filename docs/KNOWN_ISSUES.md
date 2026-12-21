@@ -11,7 +11,26 @@ Approved L0 case/config and v1 metric/request/config contracts are implemented;
 the baseline reproduction and cross-runtime fixture tests pass. Geography/assets,
 forcing, the authoritative engine and all subsequent milestones remain pending.
 Exact coordinates, lower flood/crest and vertical offset remain unresolved or
-explicit provisional inputs; no generated asset manifest has been accepted yet.
+explicit provisional inputs. (Superseded: the representative registry was accepted
+at M2; see the M2 section above.)
+
+## Implementation update (M2)
+
+- Electrical network is a simplified active-power balance with a 2% loss surrogate;
+  no voltages, reactive power or line flows (pandapower not installed). Transformer
+  loading uses the 0.95 power-factor target.
+- Water network is a mass balance; no pressures, service tanks or EPANET leak
+  hydraulics (WNTR not installed). Wastewater is same-step, reuse disabled. Leakage
+  scales with served fraction; municipal delivery is split evenly across four zones.
+- Dispatch is rule-based; the 24 h lookahead and candidate scoring are deferred.
+  Pump policy (FPV allocation capped by import headroom) is provisional (ADR 0006).
+- Head is start-of-step explicit; analytic reservoir curves are used (M1 terrain
+  curves agree within tolerance). Initial transit is zero at run start.
+- Demand profiles are provisional daily raised-cosine shapes (no weekly/seasonal
+  variation); agricultural water is uniform hourly.
+- Drought is represented by low initial storage only; forcing is the 2025 normal
+  year. Runs must lie within 2025 (forcing year).
+- Results are not persisted and MQTT is not published until M3.
 
 ## Implementation update (M1)
 
@@ -54,6 +73,11 @@ explicit provisional inputs; no generated asset manifest has been accepted yet.
 - Existing persistent volumes do not rerun init.sql; use migrations for changes.
 
 ## P0 implementation gaps
+
+Historical (pre-M2). The integrated engine, four modes, faults, boundary tests,
+delayed transit and UTC envelopes are now implemented; remaining gaps are the
+dispatch API/dashboard integration, persistence, scenario comparison UI, GIS and
+AI orchestration (M3–M7). Items below describe the legacy illustrative script.
 
 - Four modes exist only in an illustrative standalone script. No integrated
   dispatch API/dashboard, persisted scenarios or bounded orchestration exists.

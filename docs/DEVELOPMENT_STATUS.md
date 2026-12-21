@@ -1,5 +1,32 @@
 ﻿# Development status
 
+## M2 implementation update — 2026-12-21
+
+M2 complete. One deterministic hourly engine in services/intelligence/app/simulation
+coordinates phase physics in app/phases (P1 reservoirs, P2 hydro/FPV and mode
+allocation, P3 demand profiles and electrical balance, P4 supply, wastewater and
+return pumps). Explicit transit ledger: pumped water reaches upper, turbine/spill
+water reaches lower, one step later. Four modes are rule-based with shared safety
+thresholds and caps; manual requests cannot bypass them. All ten scenarios have
+configured events (turbine/pump trip, grid outage, transformer outage, leak) and
+initial states; all pass in all four modes. FastAPI exposes
+GET /simulation/scenarios and POST /simulation/runs (optional metric records);
+nothing is persisted (M3). Registry accepted as representative MVP after solver
+mapping. Decisions in [ADR 0006](adr/0006-m2-engine-dispatch-policy-and-fallback-solvers.md).
+
+Key 48 h results (SCN-004 high solar): water_priority pumps 550,000 m³ using
+95.9 MWh FPV output (recoverable ~63.8 MWh) with 325 MWh import; grid_priority
+exports 253 MWh and pumps nothing. Nominal 177.2 MWh/MCM pumping, 113.0 MWh/MCM
+generation, 63.8% round trip are tested.
+
+Verification (Docker): Python suite 50 passed, adding 31 engine tests (physics
+references, independent per-step water/electricity re-checks, transit continuity,
+whole-run balance, modes, faults, outage, overload, leak, full/empty boundaries,
+manual bounds, reproducibility, tamper rejection, metric contract, API); live
+endpoint returns a validated 48 h run in ~0.9 s; M1 generation republished.
+Electrical and water networks are labelled simplified fallbacks, not pandapower or
+WNTR. M3 (API persistence, migrations, run/scenario endpoints) is next.
+
 ## M1 implementation update — 2026-12-21
 
 M1 complete (registry acceptance still gated on M2 solver mapping). Deterministic

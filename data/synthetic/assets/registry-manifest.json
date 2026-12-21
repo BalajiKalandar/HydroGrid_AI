@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0.0",
   "dataset_version": "HG001-assets-v1.0.0",
-  "status": "generated_representative_validated",
-  "accepted": false,
-  "acceptance_pending": [
-    "solver_mapping (M2 engine)",
-    "surveyed coordinates and vertical ellipsoid offset (open design item)"
+  "status": "accepted_representative_mvp",
+  "accepted": true,
+  "acceptance_scope": "Representative MVP registry for synthetic simulation; all spec 02 gates pass in tests. Not a surveyed or construction inventory.",
+  "open_design_items": [
+    "surveyed coordinates and vertical ellipsoid offset (positions remain provisional waypoints)"
   ],
   "seed": 1001,
   "uuid_namespace": "7760d429-7d92-5ab8-b5b6-e4d56987625f",
@@ -42,7 +42,10 @@
     "hierarchy (acyclic parents)",
     "connectivity (physical edges have domain-matched ports)",
     "engineering (12 MW hydro, 10 MW pumps, 10 MWp FPV totals)",
-    "reproducibility (identical output across runs; identity hash test)"
+    "reproducibility (identical output across runs; identity hash test)",
+    "aggregation (aggregation-only facilities CAT001/HPS001/SPP001/RPS001 never carry engine flows)",
+    "solver mapping (services/intelligence/app/simulation/mapping.py; every mapped code exists)",
+    "monitoring (20 stations, 60 sensors, every station and target resolves)"
   ],
   "note": "Representative MVP subset of the provisional 609-asset inventory; positions and routes are provisional waypoints, not construction design. Generated files are written to data/generated, not git."
 }

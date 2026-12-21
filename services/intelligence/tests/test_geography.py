@@ -66,7 +66,7 @@ def test_weather_monthly_conservation_and_night():
 def test_registry_matches_committed_manifest():
     assets,edges,sensors=registry()
     manifest=read_config('assets/registry-manifest.json')
-    assert manifest['accepted'] is False  # solver mapping remains an M2 gate
+    assert manifest['accepted'] is True and manifest['status'] == 'accepted_representative_mvp'
     assert summary(assets,edges,sensors)==manifest['counts']
     assert identity_digest(assets,edges,sensors)==manifest['identity_sha256']
 
