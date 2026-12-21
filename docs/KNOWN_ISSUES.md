@@ -46,3 +46,6 @@ pgvector.
 
 No real infrastructure actuation is permitted. See the approved closed-loop
 requirements before implementing features.
+
+## Engineering implementation risks
+Legacy case/config/contracts require migration; exact asset coordinates, lower flood/crest, spill capacity, intake/pipe/line parameters, equipment maps, transit times, exposed basin/lower catchment accounting, demand profiles, reuse and solver tolerances remain provisional. Specialist solver and AI dependencies/credentials unverified. See [implementation plan](specifications/07-implementation-plan.md). Do not claim fallback results are specialist solver results.

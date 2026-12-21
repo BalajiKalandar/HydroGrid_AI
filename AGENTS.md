@@ -3,3 +3,6 @@ Use Node 22, TypeScript, pnpm, Python 3.11 and uv. Keep three application servic
 
 ## P0 closed-loop requirement
 Read docs/closed-loop.md. Implement four dispatch modes with deterministic constraints before LLM orchestration. Phase 2 owns allocation; Phase 4 owns pumping; Phase 1 receives return water at the next timestep; Phase 3 supplies demand and export limits. Never imply perpetual energy or unrestricted catchment discharge. Test both reservoir balances and electricity balance, shortages, spill, pump faults and full/empty storage. No additional service. Manual requests cannot bypass limits.
+
+## Approved HG-001 specifications
+Read docs/specifications/01-case-study.md through 07-implementation-plan.md before feature work. These govern engineering and MVP scope; preserve existing ADRs and service boundaries. Migrate legacy config/contracts in M0, not in this documentation change. Document provisional parameters and medium-level decisions; escalate architecture/capacity changes. Update status/issues and test each milestone. No hidden solver fallback or AI actuation.

@@ -6,3 +6,6 @@ P0: one measurable end-to-end use case per phase. P1: uploads, telemetry, equipm
 
 ## Jury enhancement (P0, supersedes conflicting priorities above)
 Day 1: upper/lower reservoir and hourly synthetic demand/solar profiles, shared dispatch contracts, conservation tests. Day 2: integrate four modes and phase feedback; dashboard allocation and scenario comparison. Day 3: explain decisions with AI, animate flows if time permits, validate demo. Prioritize closed-loop integration over advanced inspection or CFD. Rule-based hybrid first; constrained predictive optimization later.
+
+## Approved hackathon execution order
+The [MVP scope](docs/specifications/06-mvp-scope.md) and [milestones M0–M7](docs/specifications/07-implementation-plan.md) govern delivery and supersede conflicting earlier feature priorities. Preserve full design capacities; defer full dataset and advanced AI work.

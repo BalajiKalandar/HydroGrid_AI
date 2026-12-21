@@ -63,3 +63,6 @@ host-runtime choices. This setup snapshot is being committed for handover.
 No full feature implementation or deployment outside the local machine was performed.
 
 See [handover](HANDOVER.md) and [known issues](KNOWN_ISSUES.md).
+
+## Approved design milestone
+Steps 02–08 design approved; specifications consolidated in docs/specifications. Application implementation and engineering validation remain pending. No runtime tests rerun in this documentation-only change.

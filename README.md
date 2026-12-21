@@ -40,3 +40,6 @@ Read AGENTS.md, [architecture](docs/architecture.md),
 [closed-loop design](docs/closed-loop.md), [handover](docs/HANDOVER.md),
 [development status](docs/DEVELOPMENT_STATUS.md) and
 [known issues](docs/KNOWN_ISSUES.md) before feature development.
+
+## Approved engineering design
+See [implementation plan](docs/specifications/07-implementation-plan.md) and [MVP scope](docs/specifications/06-mvp-scope.md); the numbered specifications cover the case, registry, data, simulation and AI. Design approval is not implementation completion.

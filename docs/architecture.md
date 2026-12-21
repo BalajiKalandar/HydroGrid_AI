@@ -19,3 +19,6 @@ HG-001 fictional reservoir. Synthetic/real/hybrid adapters share schema and prov
 
 ## Closed-loop dispatch (P0)
 See [closed-loop design](closed-loop.md). Phase 2 allocation routes power to Phase 3 grid and Phase 4 pumps; Phase 4 returns water to controlled upper storage in Phase 1 at the next step. Central intelligence coordinates bounded hourly scenarios. All four modes share the same constraints. No new service or phase.
+
+## Detailed engineering specifications
+See [case study](specifications/01-case-study.md), [registry](specifications/02-asset-registry.md), [data](specifications/03-data-architecture.md), [simulation](specifications/04-simulation-engine.md), [AI](specifications/05-ai-and-scenarios.md) and [MVP](specifications/06-mvp-scope.md). These refine the existing architecture; pgvector remains deferred.

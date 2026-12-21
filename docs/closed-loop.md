@@ -12,3 +12,6 @@ At each hourly step, account for inflow, turbine discharge, spill, essential dow
 Compare identical initial conditions across modes: solar surplus, evening peak, drought, heavy rainfall. Show allocation MW/MWh, returned volume, upper/lower storage, grid shortfall, spill and reasons. CesiumJS maps water routes; Three.js equipment views optional. LangGraph coordinates validated tools; LLM explains results only. No real actuation.
 ## Ownership
 Phase 1 storage/forecast; Phase 2 generation/dispatch; Phase 3 demand/export constraints; Phase 4 downstream supply/pumping; central AI scenario orchestration. Persist scenario ID, timestamp, units, provenance and decisions. Implement API/dashboard integration locally with Codex.
+
+## Approved integrated model
+[Simulation specification](specifications/04-simulation-engine.md) and [case study](specifications/01-case-study.md) supersede constant-head screening assumptions for new runs. Keep next-step return transit, dynamic head, losses, explicit shortages and independent balances. Legacy baseline remains a fixture until migration.
