@@ -74,3 +74,6 @@ Manual mode cannot bypass constraints. Full feature implementation has not begun
 
 See [status](DEVELOPMENT_STATUS.md), [known issues](KNOWN_ISSUES.md) and
 [deployment decision](adr/0004-compose-stack-and-deferred-pgvector.md).
+
+## Engineering implementation handover
+After reviewing this Docker setup, follow [M0–M7](specifications/07-implementation-plan.md) and [MVP acceptance](specifications/06-mvp-scope.md). Existing commands and service boundaries remain unchanged.
