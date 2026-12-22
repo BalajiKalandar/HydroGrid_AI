@@ -2,7 +2,7 @@ import os
 import urllib.error
 from uuid import UUID
 from fastapi import FastAPI, HTTPException
-from pydantic import Field
+from pydantic import Field, field_validator
 from .config import read_config
 from .contracts import AiAssessment, Contract, RunRequest
 from .ai.orchestrator import assess
@@ -15,6 +15,7 @@ from .monitoring import monitoring
 from .inspection import catalog
 from .forecast_contracts import ForecastInput, ForecastResult
 from .forecasting import forecast
+from .rag.service import corpus_delta, embed_queries
 
 app = FastAPI(title="HydroGrid Intelligence")
 
@@ -56,6 +57,33 @@ def assistant_assess(request: AssessRequest):
     except urllib.error.URLError as error:
         raise HTTPException(status_code=503, detail=f'Evidence source unreachable: {error.reason}')
     return AiAssessment.model_validate(result).model_dump(mode='json')
+
+
+class CorpusRequest(Contract):
+    known: dict[str, str] = Field(default_factory=dict, max_length=2000)
+
+
+class EmbedRequest(Contract):
+    texts: list[str] = Field(min_length=1, max_length=8)
+
+    @field_validator('texts')
+    @classmethod
+    def bounded(cls, texts):
+        if any(not t.strip() or len(t) > 2000 for t in texts):
+            raise ValueError('Each text must be 1..2000 characters')
+        return texts
+
+
+@app.post("/knowledge/corpus")
+def knowledge_corpus(request: CorpusRequest):
+    """B4: allowlisted, secret-screened documents whose index key changed, with chunk embeddings."""
+    return corpus_delta(request.known)
+
+
+@app.post("/knowledge/embed")
+def knowledge_embed(request: EmbedRequest):
+    """B4: query embeddings for the API's pgvector search (same local model as the corpus)."""
+    return embed_queries(request.texts)
 
 
 @app.get("/simulation/scenarios")

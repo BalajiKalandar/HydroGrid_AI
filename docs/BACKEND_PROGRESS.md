@@ -456,9 +456,69 @@ changed.
 - The frontend's single-line diagram sums only `water_infrastructure` for the plant 11 kV auxiliaries.
   It needs the two new keys; see BACKEND_API.md.
 
+## B4 — engineering knowledge RAG in pgvector (2026-12-22, branch `feature/advanced-central-intelligence`)
+
+Design: [ADR 0011](adr/0011-rag-in-pgvector-with-local-embeddings.md). API contract: BACKEND_API.md "B4".
+
+**Implementation**
+- `services/intelligence/app/rag/`:
+  - `sources.json` is the allowlist, with source types, statuses, section overrides and deny globs.
+  - `corpus.py` handles discovery, the secret screen, section-aware chunking and stable IDs.
+  - `embedding.py` holds the `fastembed` (bge-small-en-v1.5, local ONNX) and `hashing` providers.
+  - `retrieval.py` is the in-memory hybrid index.
+  - `service.py` produces the incremental delta and query embeddings.
+  - Internal endpoints: `POST /knowledge/corpus` and `POST /knowledge/embed`.
+- API:
+  - Migration `0004_knowledge_index.sql` (documents, chunks with `vector(384)` + HNSW + generated
+    `tsvector` + GIN, index runs).
+  - `repositories/knowledge.ts`: transactional apply, and hybrid search in SQL by reciprocal-rank fusion
+    with a status weight.
+  - `services/knowledge.ts`: serialised re-index, and a lazy first index.
+  - Four `/api/knowledge/*` routes. Contracts are in `packages/contracts` (additive).
+- Docker:
+  - The intelligence image installs the `rag` extra and downloads the model at build time. The runtime is
+    offline (`HF_HUB_OFFLINE=1`).
+  - The image copies `docs/`, `AGENTS.md`, `README.md` and `ROADMAP.md` read-only for ingestion.
+  - Image size is about 3.0 GB.
+
+**Measured (test stack, laptop CPU)**
+- Corpus: 31 documents and 236 chunks (64 / 629 / 1 244 characters min / median / max); 0 rejected.
+- First index: 31 added, 236 chunks written, in about 30–37 s. A repeat re-index: 31 unchanged, 0 written.
+- Vector similarity is 0.7–0.8 for in-domain questions and 0.44 for an unrelated one ("capital of
+  France"). These are single observations, not a calibrated threshold.
+- "What happens to water supply during a grid outage" returns the DR-001 handoff section, SCN-010 and
+  DR-001 §9 as labelled citations.
+- Known miss: a question about the PCC export limit ranks the dense spec 04 paragraph below broader
+  sections. This is tracked in B8.
+
+**Tests**
+- `tests/test_rag.py`, 11 tests:
+  - allowlist;
+  - secret screen and deny rules, with no echoed values;
+  - chunk sizes and table headers;
+  - deterministic IDs;
+  - status labelling, including ADR 0003 historical and the DR-001 supersession;
+  - scenario sections;
+  - incremental keys;
+  - filters and superseded handling;
+  - an injected instruction returned as data;
+  - endpoint validation;
+  - semantic separation.
+- An API integration test covers:
+  - lazy index and idempotent re-index;
+  - no `.env` documents;
+  - stable citation resolution;
+  - superseded excluded by default and labelled with `superseded_by` when included;
+  - filters, 400s and 404s.
+- Fix made while testing: the original status weights (down to 0.6) multiplied reciprocal-rank scores so
+  hard that an explicitly requested superseded section could not reach the top 20. Weights are now
+  tie-breakers (1.0 to 0.88).
+- Suites: Python 219 passed; API 19/19; contracts 12/12; build OK; web 15/15.
+
 ## Next milestones
 
 - B1: complete; live Anthropic inference verified 2026-12-22 (`claude-sonnet-5-5`).
 - B2: complete 2026-12-22 (fixed-mode advisory ranking; no optimal hourly schedule).
 - B3a: AC load-flow verification complete 2026-12-22 (opt-in, reports breaches, no re-dispatch).
+- B4: engineering knowledge RAG complete 2026-12-22 (pgvector, local embeddings, hybrid search).
 - B3b: hydraulic verification complete 2026-12-22 (opt-in, reports breaches, pumping-energy gap escalated).

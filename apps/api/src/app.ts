@@ -10,6 +10,8 @@ import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
 import { projectForecastHistory } from "./services/forecast.js";
+import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js";
+import { getChunk, listDocuments, searchKnowledge, UNTRUSTED_NOTE } from "./repositories/knowledge.js";
 
 export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[] };
 class NotFound extends Error {}
@@ -152,6 +154,19 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     res.json(assessment);
   }));
   app.get("/api/runs/:runId/assessments", route(async (req, res) => res.json(await listAssessments(pool, uuid.parse(req.params.runId)))));
+
+  // B4 knowledge index (RAG): allowlisted engineering documents in pgvector; retrieved text is untrusted data.
+  app.post("/api/knowledge/reindex", route(async (_req, res) => res.json(await reindexKnowledge(deps))));
+  app.get("/api/knowledge/documents", route(async (_req, res) => res.json(await listDocuments(pool))));
+  app.get("/api/knowledge/chunks/:chunkId", route(async (req, res) =>
+    res.json({ ...found(await getChunk(pool, uuid.parse(req.params.chunkId)), "Chunk"), untrusted_content: true })));
+  app.get("/api/knowledge/search", route(async (req, res) => {
+    const query = v1.knowledgeSearchQuery.parse(req.query);
+    await ensureKnowledgeIndex(deps);
+    const { model, vector } = await intelligence.embedQuery(query.q);
+    const results = await searchKnowledge(pool, query, vector, model);
+    res.json(v1.knowledgeSearchResult.parse({ query: query.q, embedding_model: model, results, untrusted_content: true, note: UNTRUSTED_NOTE }));
+  }));
 
   // Demo preparation and reset (synthetic data only; registry and schema are never touched)
   app.get("/api/demo", (_req, res) => res.json({

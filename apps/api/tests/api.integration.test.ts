@@ -78,7 +78,7 @@ after(async () => {
 });
 
 test("migrations apply once, keep the legacy table, and refuse drift", async () => {
-  assert.deepEqual((await migrate(pool)).applied, [1, 2, 3]);
+  assert.deepEqual((await migrate(pool)).applied, [1, 2, 3, 4]);
   assert.deepEqual((await migrate(pool)).applied, []);
   // 0003: pgvector is installed alongside PostGIS and usable (distance operator and HNSW index).
   const ext = (await pool.query("SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'vector') ORDER BY 1")).rows.map(r => r.extname);
@@ -252,7 +252,7 @@ test("demo reset is opt-in, phrase-guarded, deletes only simulation data and res
     assert.ok(reset.body.deleted.simulation_runs > 0 && reset.body.event_published);
     for (const table of ["simulation_runs", "simulation_steps", "metric_records", "comparisons", "comparison_runs"]) assert.equal(await count(table), 0, table);
     assert.equal(await count("registry_assets"), 84, "registry untouched");
-    assert.equal(await count("schema_migrations"), 3, "schema untouched");
+    assert.equal(await count("schema_migrations"), 4, "schema untouched");
     await new Promise(resolve => setTimeout(resolve, 300));
     await Promise.all(pending);
     assert.equal(resetEvents.at(-1)?.runsAtReceipt, 0, "reset event published after the delete committed");
@@ -430,4 +430,41 @@ test("opt-in hydraulic network persists verification results without changing th
   });
   assert.ok(steps.body[13].hydraulic.service.MZN001.leak_m3_s > 0, "leak event active from hour 12");
   assert.equal((await http("POST", "/api/runs", runRequest("SCN-001", "hybrid", APR, 2, { hydraulic_network: "yes" }))).status, 400);
+});
+
+test("knowledge index: idempotent incremental re-index and labelled hybrid search with stable citations", async () => {
+  const lazy = await http("GET", "/api/knowledge/search?q=grid%20outage%20water%20supply&k=3");
+  assert.equal(lazy.status, 200, "first search builds the index on demand");
+  const again = await http("POST", "/api/knowledge/reindex");
+  assert.equal(again.status, 200);
+  assert.equal(again.body.chunks_written, 0, "unchanged corpus writes nothing");
+  assert.equal(again.body.added + again.body.updated, 0);
+  assert.equal(again.body.unchanged, again.body.documents_current);
+  assert.deepEqual(again.body.rejected, []);
+  const docs = await http("GET", "/api/knowledge/documents");
+  assert.ok(docs.body.length >= 25 && docs.body.every((d: any) => !d.path.includes(".env")));
+  assert.ok(docs.body.some((d: any) => d.path === "docs/adr/0003-reproducible-local-setup.md" && d.status === "historical"));
+
+  const search = await http("GET", "/api/knowledge/search?q=which%20scenario%20injects%20a%20pipeline%20leak&k=4");
+  assert.equal(search.status, 200);
+  assert.equal(search.body.untrusted_content, true);
+  assert.ok(search.body.results.some((r: any) => r.section === "SCN-009 Pipeline leakage" && r.status === "current_approved"));
+  const cite = search.body.results[0];
+  const chunk = await http("GET", `/api/knowledge/chunks/${cite.chunk_id}`);
+  assert.equal(chunk.status, 200);
+  assert.equal(chunk.body.text, cite.text, "citation resolves to the same text");
+  assert.equal(chunk.body.revision, cite.revision);
+
+  const q = "q=30%20m%20surrogate%20provisional%20network%20findings&k=20&path_prefix=docs/BACKEND_PROGRESS.md";
+  const current = await http("GET", `/api/knowledge/search?${q}`);
+  assert.ok(current.body.results.every((r: any) => r.status !== "superseded"), "superseded excluded by default");
+  const withOld = await http("GET", `/api/knowledge/search?${q}&include_superseded=true`);
+  const old = withOld.body.results.filter((r: any) => r.status === "superseded");
+  assert.ok(old.length > 0 && old.every((r: any) => r.superseded_by.endsWith("DR-001-distribution-pumping-energy.md")));
+
+  const scenarios = await http("GET", "/api/knowledge/search?q=transformer&source_types=scenario&k=5");
+  assert.ok(scenarios.body.results.length > 0 && scenarios.body.results.every((r: any) => r.source_type === "scenario"));
+  assert.equal((await http("GET", "/api/knowledge/search?q=x")).status, 400);
+  assert.equal((await http("GET", "/api/knowledge/search?q=pumping&statuses=approved")).status, 400);
+  assert.equal((await http("GET", "/api/knowledge/chunks/00000000-0000-4000-8000-000000000000")).status, 404);
 });

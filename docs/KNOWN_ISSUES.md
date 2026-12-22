@@ -3,6 +3,17 @@
 Updated 2026-12-21 after the user authorized an all-Docker stack and deferred
 pgvector.
 
+## B4 engineering knowledge RAG — 2026-12-22 (branch `feature/advanced-central-intelligence`)
+
+- Retrieval quality is measured in B8, not assumed. A dense paragraph that mixes several limits can rank
+  below broader sections, because chunks are up to 1 200 characters.
+- Status labels come from document status lines and manifest overrides. A document that becomes
+  superseded without stating it needs a manifest entry.
+- The first index build takes about 30–40 s on CPU, triggered by the first search. The intelligence image
+  is about 3.0 GB.
+- The secret screen is pattern-based: deny globs plus key shapes. It is a guard, not a guarantee. Restricted
+  datasets must stay out of the allowlisted paths.
+
 ## DR-001 pumping energy — 2026-12-22 (branch `fix/dr-001-pumping-energy`, not merged)
 
 Pumping energy is now computed from the dynamic lift, and pumped deliveries are limited by the pumping

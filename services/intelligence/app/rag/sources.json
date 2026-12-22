@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "manifest_version": "hg001-knowledge-1",
+  "note": "Allowlist of the B4 knowledge base. Only these files are ingested; deny patterns and the secret screen apply on top. Status vocabulary: current_approved (approved specification, accepted ADR, decided DR, safety policy), current (maintained engineering record), proposed (open decision), historical (kept for context, not current), superseded (replaced; cite superseded_by).",
+  "deny_globs": [".env", ".env.*", "**/.env", "**/.env.*", "**/*secret*", "**/*credential*", "**/*.key", "**/*.pem", "**/id_rsa*", "**/node_modules/**", "**/.git/**"],
+  "sources": [
+    {"glob": "docs/specifications/*.md", "source_type": "specification", "status": "current_approved"},
+    {"glob": "docs/closed-loop.md", "source_type": "safety_constraints", "status": "current_approved"},
+    {"glob": "AGENTS.md", "source_type": "safety_constraints", "status": "current_approved"},
+    {"glob": "docs/architecture.md", "source_type": "architecture", "status": "current"},
+    {"glob": "docs/adr/*.md", "source_type": "adr", "status": "from_document"},
+    {"glob": "docs/decisions/*.md", "source_type": "decision", "status": "from_document"},
+    {"glob": "docs/BACKEND_API.md", "source_type": "api", "status": "current"},
+    {"glob": "docs/KNOWN_ISSUES.md", "source_type": "known_issues", "status": "current"},
+    {"glob": "docs/BACKEND_PROGRESS.md", "source_type": "progress", "status": "current"},
+    {"glob": "docs/DEVELOPMENT_STATUS.md", "source_type": "progress", "status": "current"},
+    {"glob": "docs/ACCEPTANCE.md", "source_type": "acceptance", "status": "current"},
+    {"glob": "docs/phases/README.md", "source_type": "architecture", "status": "current"},
+    {"glob": "docs/ai-models/README.md", "source_type": "architecture", "status": "current"},
+    {"glob": "README.md", "source_type": "architecture", "status": "current"},
+    {"glob": "ROADMAP.md", "source_type": "plan", "status": "historical"},
+    {"generated": "scenarios", "path": "data/synthetic/config/scenarios.json", "source_type": "scenario", "status": "current_approved"}
+  ],
+  "section_overrides": [
+    {"path": "docs/BACKEND_PROGRESS.md", "heading_contains": "Findings on the provisional network", "status": "superseded",
+     "superseded_by": "docs/decisions/DR-001-distribution-pumping-energy.md", "note": "Pre-DR-001 findings: the 30 m pumping surrogate is no longer used by the engine."},
+    {"path": "docs/decisions/DR-001-distribution-pumping-energy.md", "heading_regex": "^[2-7]\\. ", "status": "historical",
+     "note": "Problem analysis and options written before the decision; section 8 records the decision."},
+    {"path": "docs/decisions/DR-001-distribution-pumping-energy.md", "heading_regex": "^(1|8|9)\\. ", "status": "current_approved"},
+    {"path": "docs/adr/0004-compose-stack-and-deferred-pgvector.md", "heading_contains": "", "status": "superseded",
+     "superseded_by": "docs/adr/0009-enable-pgvector-extension.md", "note": "The pgvector deferral was superseded by ADR 0009; the compose-stack decisions stand.", "match": "pgvector"}
+  ]
+}
