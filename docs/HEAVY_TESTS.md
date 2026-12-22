@@ -40,3 +40,4 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
 - 2026-12-22 Ask Central AI deep links, printable run report: web node:test (27) and type-check only.
 - 2026-12-22 assistant distinctive-term coverage guard: test_central, test_evaluation, live check of 5 questions; B8 evaluation not re-run.
 - 2026-12-22 DR-002 service tanks (engine 1.2.0): full pytest, contracts and type-checks run; acceptance, visual check and B8 not re-run.
+- 2026-12-22 tank levels in asset panel and run report: web type-check and node:test (27) only.

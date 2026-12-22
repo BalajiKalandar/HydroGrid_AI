@@ -24,6 +24,16 @@ export function liveValues(code: string, s: Step): [string, string][] {
   if (code === 'HG001-P3-TRF002' || code === 'HG001-P3-TRF003') return [['Distribution loading', pct(s.distribution_transformer_loading_fraction)], ['Units available', String(s.distribution_transformers_available)]];
   if (/HG001-P4-MZN00\d/.test(code)) return [['Delivered (zone share)', m3(s.supply.municipal.delivered_m3 / 4)], ...(code.endsWith('001') ? [['Leakage', m3(s.supply.municipal.leakage_m3)] as [string, string]] : [])];
   if (code === 'HG001-P4-IND001') return [['Delivered', m3(s.supply.industrial.delivered_m3)], ['Shortfall', m3(s.supply.industrial.shortfall_m3)]];
+  if (/HG001-P4-SRV00\d/.test(code)) {
+    // DR-002: tanks are modelled per service; a municipal tank shows its equal share of the aggregate (provisional).
+    const svc = code.endsWith('005') ? 'industrial' : 'municipal';
+    const t = (s as { service_storage?: Record<string, { end_m3: number; capacity_m3: number; release_m3: number; refill_m3: number }> }).service_storage?.[svc];
+    if (!t) return [['Tank level', 'not simulated (run before DR-002)']];
+    const share = svc === 'municipal' ? 4 : 1;
+    return [['Tank level', `${m3(t.end_m3 / share)} (${pct(t.end_m3 / t.capacity_m3)})`],
+      ['Flow', t.release_m3 > 0 ? `releasing ${m3(t.release_m3 / share)}` : t.refill_m3 > 0 ? `refilling ${m3(t.refill_m3 / share)}` : 'steady'],
+      ...(share > 1 ? [['Basis', 'equal share of municipal aggregate'] as [string, string]] : [])];
+  }
   if (code === 'HG001-P1-OUT001') return [['Environmental release', m3(s.supply.environment.delivered_m3)]];
   return [];
 }

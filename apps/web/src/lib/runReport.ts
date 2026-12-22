@@ -22,6 +22,8 @@ export interface ReportRun {
   duration_hours: number; engine_version: string; kpis: object; limitations: string[];
   validation?: { passed?: boolean; max_abs_residual?: Record<string, number> };
   summary?: { steps_with_unserved_load?: number; steps_with_water_shortfall?: number; flags?: string[] };
+  /** DR-002: lowest service-tank level per service over the run and total released (absent before DR-002). */
+  tanks?: { service: string; lowest_m3: number; capacity_m3: number; released_m3: number }[];
   detection_evaluation?: { precision: number | null; recall: number | null; false_positive_detections: number; missed_events: number } | null;
 }
 export interface ReportAlarm { category: string; asset_code: string; severity: string; detected_utc: string; onset_utc?: string }
@@ -46,6 +48,7 @@ table{border-collapse:collapse;width:100%}td,th{padding:2px 6px;border-bottom:1p
 <h2>Conservation checks</h2><p>Validation: <b>${run.validation?.passed ? 'passed' : 'not passed'}</b> (every hour checked for water, energy and pumping balance).</p>
 <table><tr><th>max |residual|</th><th class="n">value</th></tr>${residuals}</table>
 <h2>Service</h2><p>Hours with unserved electricity: ${esc(run.summary?.steps_with_unserved_load ?? 'n/a')} · hours with water shortfall: ${esc(run.summary?.steps_with_water_shortfall ?? 'n/a')}</p>
+${run.tanks?.length ? `<h2>Service tanks (DR-002, provisional)</h2><p>${run.tanks.map(t => `${esc(t.service)}: lowest ${num(t.lowest_m3, 0)} of ${num(t.capacity_m3, 0)} m³, released ${num(t.released_m3, 0)} m³`).join(' · ')}</p>` : ''}
 <h2>Detection (synthetic ground truth)</h2><p>${d ? `precision ${pctOrNa(d.precision)} · recall ${pctOrNa(d.recall)} · false alarms ${esc(d.false_positive_detections)} · missed ${esc(d.missed_events)}` : 'No injected events to evaluate.'}</p>
 </div></div>
 <h2>Detector alarms</h2><table><tr><th>Alarm</th><th>Asset</th><th>Severity</th><th>Raised (UTC)</th></tr>${alarmRows}</table>
