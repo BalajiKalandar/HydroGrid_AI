@@ -1,2 +1,75 @@
 @import "tailwindcss";
-body { margin:0; background:#f4f7fa; color:#183044; font-family:system-ui,sans-serif; }
+
+/*
+ * HydroGrid industrial digital-twin theme (dark control-room).
+ * Surfaces and inks are semantic tokens; series colours live in lib/palette.ts and were validated
+ * (dataviz validator, dark mode) against the panel surface #111b26.
+ */
+@theme {
+  --color-canvas: #0a1018;
+  --color-panel: #111b26;
+  --color-panel-2: #172331;
+  --color-panel-3: #1e2c3c;
+  --color-line: #233243;
+  --color-line-strong: #33475c;
+  --color-ink: #e6edf3;
+  --color-ink-2: #a3b3c3;
+  --color-ink-3: #6f8296;
+  --color-accent: #38bdf8;
+  --color-accent-strong: #0ea5e9;
+  --color-ok: #22c55e;
+  --color-warn: #fbb315;
+  --color-serious: #f18a59;
+  --color-crit: #ef4444;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+}
+
+:root { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Thin, quiet scrollbars that match the panels. */
+* { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 8px; }
+
+/* Native form controls in the dark theme. */
+select, input[type="text"], input:not([type]), input[type="number"], textarea {
+  background: var(--color-panel-2);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line-strong);
+  border-radius: 6px;
+}
+select:focus, input:focus, textarea:focus, button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+option { background: var(--color-panel-2); color: var(--color-ink); }
+input[type="range"] { accent-color: var(--color-accent); }
+input[type="checkbox"] { accent-color: var(--color-accent); }
+
+/* Subtle engineering grid behind the workspace. */
+.workspace-grid {
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.025) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+/* Live indicator pulse (used sparingly: alarms and "playing"). */
+@keyframes hg-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.hg-pulse { animation: hg-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hg-pulse { animation: none; } }
+
+/* Cesium chrome in the dark theme. */
+.cesium-viewer-toolbar { top: 8px; right: 8px; }
+.cesium-button { background: var(--color-panel-2); border-color: var(--color-line-strong); color: var(--color-ink); }
+.cesium-button:hover { background: var(--color-panel-3); border-color: var(--color-accent); box-shadow: none; }

@@ -9,23 +9,32 @@ interface AppState {
   step: number;
   assetId?: string;
   playing: boolean;
+  /** Playback speed multiplier (1 = one simulated hour per 600 ms). */
+  speed: number;
   comparisonId?: string;
+  navCollapsed: boolean;
   setScreen: (screen: ScreenId) => void;
   setRun: (runId?: string) => void;
   setStep: (step: number) => void;
   setAsset: (assetId?: string) => void;
   setPlaying: (playing: boolean) => void;
+  setSpeed: (speed: number) => void;
   setComparison: (comparisonId?: string) => void;
+  toggleNav: () => void;
 }
 
 export const useApp = create<AppState>(set => ({
   screen: 'overview',
   step: 0,
   playing: false,
+  speed: 1,
+  navCollapsed: false,
   setScreen: screen => set({ screen }),
   setRun: runId => set({ runId, step: 0, playing: false }),
-  setStep: step => set({ step }),
+  setStep: step => set({ step: Math.max(0, step) }),
   setAsset: assetId => set({ assetId }),
   setPlaying: playing => set({ playing }),
+  setSpeed: speed => set({ speed }),
   setComparison: comparisonId => set({ comparisonId }),
+  toggleNav: () => set(s => ({ navCollapsed: !s.navCollapsed })),
 }));

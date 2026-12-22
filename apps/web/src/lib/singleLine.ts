@@ -51,5 +51,5 @@ export function singleLineState(step: Step) {
 export type SingleLineState = ReturnType<typeof singleLineState>;
 
 export const STATUS_COLOR: Record<Status, string> = {
-  normal: '#059669', warning: '#d97706', overload: '#dc2626', off: '#94a3b8', fault: '#dc2626',
+  normal: '#22c55e', warning: '#fbb315', overload: '#ef4444', off: '#6f8296', fault: '#ef4444',
 };

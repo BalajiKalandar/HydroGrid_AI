@@ -33,10 +33,10 @@ export function AssetPanel({ step }: { step?: Step }) {
   const p = feature.properties;
   const live = step ? liveValues(p.asset_code, step) : [];
   return (
-    <Card title={<span>{p.asset_code}</span>} actions={<button className="text-xs text-slate-500 hover:underline" onClick={() => setAsset(undefined)}>Clear</button>}>
+    <Card title={<span>{p.asset_code}</span>} actions={<button className="text-xs text-ink-3 hover:underline" onClick={() => setAsset(undefined)}>Clear</button>}>
       <p className="mb-2 text-sm font-medium">{p.name}</p>
       <div className="mb-3 flex flex-wrap gap-1"><Badge tone="blue">P{p.phase_id} {PHASE_NAME[p.phase_id]}</Badge><Badge>{p.asset_type}</Badge><Badge>{p.criticality}</Badge><Badge tone="amber">{p.provenance}</Badge></div>
-      {live.length > 0 && <div className="mb-3 rounded-lg bg-slate-50 p-2"><div className="mb-1 text-xs font-semibold text-slate-600">At selected hour</div><KeyValues rows={live} /></div>}
+      {live.length > 0 && <div className="mb-3 rounded-lg bg-panel-2 p-2"><div className="mb-1 text-xs font-semibold text-ink-2">At selected hour</div><KeyValues rows={live} /></div>}
       <KeyValues rows={[
         ['Elevation', `${p.elevation_m.toFixed(1)} m (synthetic datum)`],
         ...Object.entries(p.design_parameters).map(([k, v]) => [k, String(v)] as [string, string]),
@@ -44,7 +44,7 @@ export function AssetPanel({ step }: { step?: Step }) {
         ['Connections', String(detail.data?.connections.length ?? '…')],
         ['Sensors', detail.data ? (detail.data.sensors.map(s => s.metric_code).join(', ') || 'none') : '…'],
       ]} />
-      <p className="mt-3 text-xs text-slate-500">Equipment 3D views (Three.js) are planned; positions are provisional waypoints, not surveyed.</p>
+      <p className="mt-3 text-xs text-ink-3">Equipment 3D views (Three.js) are planned; positions are provisional waypoints, not surveyed.</p>
     </Card>
   );
 }

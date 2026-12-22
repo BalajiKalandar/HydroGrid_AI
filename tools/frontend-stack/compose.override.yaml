@@ -1,0 +1,25 @@
+# Isolated backend stack for frontend development (feature/frontend-digital-twin).
+# Same docker-compose.yml, separate project name, its own volumes and shifted host ports, so it
+# never touches the main development stack (hydrogrid_ai) or the backend agent's stack.
+#
+#   docker compose -p hydrogrid-frontend --env-file .env -f docker-compose.yml -f tools/frontend-stack/compose.override.yaml up -d --build --wait
+#   (web dev server: VITE_API_URL=http://localhost:23001 pnpm --filter @hydrogrid/web exec vite --port 25174)
+#   docker compose -p hydrogrid-frontend -f docker-compose.yml -f tools/frontend-stack/compose.override.yaml down   # add -v to drop its volumes
+services:
+  web:
+    environment:
+      VITE_API_URL: http://localhost:23001
+    ports: !override ["127.0.0.1:25173:5173"]
+  api:
+    environment:
+      CORS_ORIGINS: http://localhost:25173,http://127.0.0.1:25173,http://localhost:25174,http://127.0.0.1:25174
+    ports: !override ["127.0.0.1:23001:3001"]
+  intelligence:
+    ports: !override ["127.0.0.1:28000:8000"]
+    volumes: !reset []
+  db:
+    ports: !override ["127.0.0.1:25440:5432"]
+  minio:
+    ports: !override ["127.0.0.1:29000:9000", "127.0.0.1:29001:9001"]
+  mqtt:
+    ports: !override ["127.0.0.1:21883:1883"]

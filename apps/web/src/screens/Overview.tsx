@@ -1,13 +1,16 @@
 import { useMemo } from 'react';
+import { Activity, AlertOctagon, BatteryCharging, Database, Gauge } from 'lucide-react';
 import { useAnomalies, useAssets } from '../api.ts';
-import { activeAt } from '../lib/health.ts';
+import { activeAt, CATEGORY_LABEL } from '../lib/health.ts';
 import { useApp } from '../store.ts';
 import { GisMap } from '../components/GisMap.tsx';
 import { AssetPanel } from '../components/AssetPanel.tsx';
 import { TimeChart } from '../components/Chart.tsx';
-import { Badge, Card, Empty, Stat } from '../components/ui.tsx';
-import { mcm, mwh, MODE_LABEL, pct, signedMwh, m3 } from '../lib/format.ts';
-import { useRunData } from './common.tsx';
+import { Card, Empty, PageHeader, Stat, Status } from '../components/ui.tsx';
+import { ENTITY } from '../lib/palette.ts';
+import { mcm, mw, mwh, pct, signedMwh, m3 } from '../lib/format.ts';
+import type { Step } from '../lib/types.ts';
+import { RunBadges, useRunData } from './common.tsx';
 
 export function Overview() {
   const assets = useAssets();
@@ -18,44 +21,83 @@ export function Overview() {
   const k = run?.kpis;
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-slate-800">Integrated overview</h2>
-        {run && <div className="flex gap-1"><Badge tone="blue">{run.scenario_id} · {run.scenario_name}</Badge><Badge>{MODE_LABEL[run.dispatch_mode]}</Badge><Badge tone="amber">calculated · synthetic</Badge></div>}
-      </div>
+      <PageHeader eyebrow="System" title="Integrated overview"><RunBadges /></PageHeader>
+      {k && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
+          <Stat accent={k.net_export_wh >= 0 ? ENTITY.export : ENTITY.import} label="Net grid exchange" value={signedMwh(k.net_export_wh)} hint="run total · + export / − import" />
+          <Stat accent={ENTITY.hydro} label="Hydro generation" value={mwh(k.hydro_generation_wh)} hint="run total" />
+          <Stat accent={ENTITY.solar} label="Solar generation" value={mwh(k.solar_generation_wh)} hint="run total" />
+          <Stat accent={ENTITY.pump} label="Return pumping" value={mwh(k.return_pump_consumption_wh)} hint={`recoverable ≈ ${mwh(k.recoverable_from_pumped_water_wh)}`} />
+          <Stat label="Water pumped up" value={m3(k.pumped_from_lower_m3)} hint="lower → upper" />
+          <Stat accent={ENTITY.upper} label="Upper final" value={mcm(k.upper_final_m3, 1)} hint={`lower ${mcm(k.lower_final_m3)}`} />
+          <Stat label="Electricity served" value={pct(k.electrical_demand_fulfilment)} tone={k.unserved_electricity_wh > 0.5 ? 'bad' : 'good'} hint={k.unserved_electricity_wh > 0.5 ? `${mwh(k.unserved_electricity_wh)} unserved` : 'no unserved load'} />
+          <Stat label="Water demand met" value={pct(k.water_demand_fulfilment)} tone={k.water_shortfall_m3 > 0 ? 'bad' : 'good'} hint={k.water_shortfall_m3 > 0 ? `${m3(k.water_shortfall_m3)} short` : 'all priorities served'} />
+        </div>
+      )}
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
         {assets.data ? <GisMap features={assets.data.features} step={current} selectedId={assetId} onSelect={setAsset} alarms={alarms} />
           : <Empty>{assets.isError ? 'Asset registry unavailable — is the API running?' : 'Loading registry…'}</Empty>}
-        <AssetPanel step={current} />
-      </div>
-      {k && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
-          <Stat label="Net grid exchange" value={signedMwh(k.net_export_wh)} hint="+ export / − import" tone={k.net_export_wh >= 0 ? 'good' : 'warn'} />
-          <Stat label="Hydro generation" value={mwh(k.hydro_generation_wh)} />
-          <Stat label="Solar generation" value={mwh(k.solar_generation_wh)} />
-          <Stat label="Return pumping" value={mwh(k.return_pump_consumption_wh)} hint={`recoverable ≈ ${mwh(k.recoverable_from_pumped_water_wh)}`} />
-          <Stat label="Water pumped up" value={m3(k.pumped_from_lower_m3)} />
-          <Stat label="Upper / lower final" value={`${mcm(k.upper_final_m3, 1)}`} hint={mcm(k.lower_final_m3)} />
-          <Stat label="Electricity served" value={pct(k.electrical_demand_fulfilment)} tone={k.unserved_electricity_wh > 0.5 ? 'bad' : 'good'} hint={k.unserved_electricity_wh > 0.5 ? `${mwh(k.unserved_electricity_wh)} unserved` : undefined} />
-          <Stat label="Water demand met" value={pct(k.water_demand_fulfilment)} tone={k.water_shortfall_m3 > 0 ? 'bad' : 'good'} />
+        <div className="space-y-4">
+          {current && <SystemNow s={current} />}
+          <Card icon={AlertOctagon} title="Active detector alarms" bodyClassName="p-3">
+            {alarms.length ? (
+              <ul className="space-y-1.5">{alarms.map(a => (
+                <li key={a.anomaly_id} className="rounded-md border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs">
+                  <Status kind="alarm" pulse>{a.severity}</Status>
+                  <div className="mt-0.5 text-ink">{CATEGORY_LABEL[a.category]}</div>
+                  <div className="font-mono text-[11px] text-ink-3">{a.asset_code}</div>
+                </li>
+              ))}</ul>
+            ) : <div className="flex items-center gap-2 text-xs text-ink-3"><Status kind="ok">No active alarm this hour</Status></div>}
+          </Card>
+          <AssetPanel step={current} />
         </div>
-      )}
+      </div>
       {series && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="Reservoir storage (end of hour)">
+          <Card icon={Database} title="Reservoir storage" subtitle="End of hour">
             <TimeChart labels={series.labels} step={step} yName="Upper MCM" y2Name="Lower MCM" series={[
-              { name: 'Upper', data: series.upperMcm, color: '#1d4ed8' }, { name: 'Lower', data: series.lowerMcm, color: '#0d9488', axis: 1 }]} />
+              { name: 'Upper', data: series.upperMcm, color: ENTITY.upper }, { name: 'Lower', data: series.lowerMcm, color: ENTITY.lower, axis: 1 }]} />
           </Card>
-          <Card title="Power balance">
+          <Card icon={Activity} title="Power balance" subtitle="Sources stacked; pumping and export as lines">
             <TimeChart labels={series.labels} step={step} yName="MW" series={[
-              { name: 'Hydro', data: series.hydroMw, color: '#2563eb', type: 'bar', stack: 'gen' },
-              { name: 'Solar', data: series.solarMw, color: '#f59e0b', type: 'bar', stack: 'gen' },
-              { name: 'Import', data: series.importMw, color: '#94a3b8', type: 'bar', stack: 'gen' },
-              { name: 'Return pumps', data: series.pumpMw, color: '#ea580c' },
-              { name: 'Export', data: series.exportMw, color: '#059669' }]} />
+              { name: 'Hydro', data: series.hydroMw, color: ENTITY.hydro, type: 'bar', stack: 'gen' },
+              { name: 'Solar', data: series.solarMw, color: ENTITY.solar, type: 'bar', stack: 'gen' },
+              { name: 'Import', data: series.importMw, color: ENTITY.import, type: 'bar', stack: 'gen' },
+              { name: 'Return pumps', data: series.pumpMw, color: ENTITY.pump },
+              { name: 'Export', data: series.exportMw, color: ENTITY.export }]} />
           </Card>
         </div>
       )}
-      {run && <p className="text-xs text-slate-500">Limitations: {run.limitations.join(' ')}</p>}
+      {run && <p className="text-xs leading-relaxed text-ink-3">Limitations: {run.limitations.join(' ')}</p>}
     </div>
+  );
+}
+
+/** Live values at the selected hour, straight from the engine step record. */
+function SystemNow({ s }: { s: Step }) {
+  const rows: { label: string; value: string; color: string; frac?: number }[] = [
+    { label: 'Hydro', value: mw(s.hydro_power_w), color: ENTITY.hydro, frac: s.hydro_power_w / 12e6 },
+    { label: 'Floating solar', value: mw(s.solar_ac_w), color: ENTITY.solar, frac: s.solar_ac_w / 8e6 },
+    { label: 'Return pumps', value: mw(s.pump_power_w), color: ENTITY.pump, frac: s.pump_power_w / 10e6 },
+    s.import_w > 0
+      ? { label: 'Grid import', value: mw(s.import_w), color: ENTITY.import, frac: s.import_w / 15e6 }
+      : { label: 'Grid export', value: mw(s.export_w), color: ENTITY.export, frac: s.export_w / 25e6 },
+  ];
+  return (
+    <Card icon={Gauge} title="System now" subtitle="Selected hour · bar = share of rated capacity / limit" bodyClassName="p-3 space-y-2.5">
+      {rows.map(r => (
+        <div key={r.label}>
+          <div className="flex justify-between text-xs"><span className="text-ink-2">{r.label}</span><span className="font-semibold tabular-nums text-ink">{r.value}</span></div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-panel-3"><div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, (r.frac ?? 0) * 100))}%`, background: r.color }} /></div>
+        </div>
+      ))}
+      <div className="grid grid-cols-2 gap-2 border-t border-line pt-2.5 text-xs">
+        <div><div className="text-ink-3">Upper</div><div className="font-semibold tabular-nums text-ink">{mcm(s.upper_storage_end_m3, 1)}</div></div>
+        <div><div className="text-ink-3">Lower</div><div className="font-semibold tabular-nums text-ink">{mcm(s.lower_storage_end_m3)}</div></div>
+        <div><div className="text-ink-3">Gross head</div><div className="font-semibold tabular-nums text-ink">{s.gross_head_m.toFixed(1)} m</div></div>
+        <div className="flex items-end"><BatteryCharging size={13} className="mr-1 text-ink-3" /><span className="text-ink-3">{s.pump_flow_m3_s > 0 ? `${s.pump_flow_m3_s.toFixed(1)} m³/s uphill` : 'no recirculation'}</span></div>
+      </div>
+    </Card>
   );
 }

@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import * as Cesium from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import type { AssetFeature, Step } from '../lib/types.ts';
-import { PHASE_COLOR, PHASE_NAME, stateStyle } from '../lib/gisStyle.ts';
+import { PHASE_NAME, stateStyle } from '../lib/gisStyle.ts';
+import { PHASE_COLOR } from '../lib/palette.ts';
 
 // Local GeoJSON only: no Cesium ion, terrain or imagery credentials are used (architecture: optional).
 const HEIGHT: Record<string, number> = { catchment: 0, consumer: 5, reservoir: 10, solar: 15 };
@@ -24,7 +25,7 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       sceneModePicker: true, navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false,
       requestRenderMode: true,
     });
-    v.scene.globe.baseColor = Cesium.Color.fromCssColorString('#eef2f6');
+    v.scene.globe.baseColor = Cesium.Color.fromCssColorString('#0e1822');
     v.scene.globe.showGroundAtmosphere = false;
     if (v.scene.skyAtmosphere) v.scene.skyAtmosphere.show = false;
     (v.cesiumWidget.creditContainer as HTMLElement).style.display = 'none';
@@ -104,13 +105,13 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   }, [step, selectedId, features, alarms]);
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-slate-200">
+    <div className="relative overflow-hidden rounded-lg border border-line bg-panel">
       <div ref={container} style={{ height }} />
-      <div className="absolute bottom-2 left-2 rounded-md bg-white/90 px-2 py-1 text-xs shadow">
+      <div className="absolute bottom-2 left-2 rounded-md border border-line bg-panel/90 px-2 py-1 text-xs text-ink-2 backdrop-blur">
         {Object.entries(PHASE_NAME).map(([p, name]) => (
           <span key={p} className="mr-2 inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full" style={{ background: PHASE_COLOR[Number(p)] }} />P{p} {name}</span>
         ))}
-        <div className="text-slate-500">Fictional synthetic geography (EPSG:4326 display of EPSG:32643 data); no basemap or terrain.</div>
+        <div className="text-ink-3">Fictional synthetic geography (EPSG:4326 display of EPSG:32643 data); no basemap or terrain.</div>
       </div>
     </div>
   );

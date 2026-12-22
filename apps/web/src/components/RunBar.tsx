@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play, Plus } from 'lucide-react';
-import { errorText, useCreateRun, useRuns, useScenarios, useSteps } from '../api.ts';
+import { ChevronLeft, ChevronRight, Pause, Play, Plus, SkipBack, SkipForward, X } from 'lucide-react';
+import { errorText, useAnomalies, useCreateRun, useRuns, useScenarios, useSteps } from '../api.ts';
 import { useApp } from '../store.ts';
+import { activeAt } from '../lib/health.ts';
 import { istLabel, MODE_LABEL } from '../lib/format.ts';
+import { MODE_COLOR } from '../lib/palette.ts';
 import type { Mode } from '../lib/types.ts';
+import { Button } from './ui.tsx';
 
 const MODES: Mode[] = ['water_priority', 'grid_priority', 'hybrid', 'manual'];
+const SPEEDS = [0.5, 1, 2, 4];
 
 /** Run selector, new-run form and the shared step timeline used by every screen. */
 export function RunBar() {
@@ -13,20 +17,23 @@ export function RunBar() {
   const runs = useRuns();
   const [open, setOpen] = useState(false);
   useEffect(() => { if (!runId && runs.data?.length) setRun(runs.data[0].simulation_run_id); }, [runId, runs.data, setRun]);
+  const current = runs.data?.find(r => r.simulation_run_id === runId);
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <select className="max-w-md rounded-md border border-slate-300 bg-white px-2 py-1 text-sm" value={runId ?? ''}
-        onChange={e => setRun(e.target.value || undefined)} aria-label="Simulation run">
-        {!runs.data?.length && <option value="">No runs yet</option>}
-        {runs.data?.map(r => (
-          <option key={r.simulation_run_id} value={r.simulation_run_id}>
-            {r.scenario_id} · {MODE_LABEL[r.dispatch_mode]}{r.manual_pump_fraction != null ? ` ${Math.round(r.manual_pump_fraction * 100)}%` : ''} · {istLabel(r.start_utc)} · {r.duration_hours} h
-          </option>
-        ))}
-      </select>
-      <button className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-3 py-1 text-sm font-medium text-white hover:bg-blue-700" onClick={() => setOpen(!open)}>
-        <Plus size={14} /> New run
-      </button>
+    <div className="flex items-center gap-2">
+      <div className="hidden text-right text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3 xl:block">Simulation<br />run</div>
+      <div className="relative flex items-center">
+        {current && <span className="pointer-events-none absolute left-2 h-2 w-2 rounded-full" style={{ background: MODE_COLOR[current.dispatch_mode] }} aria-hidden />}
+        <select className="max-w-md py-1.5 pl-6 pr-2 text-[13px]" value={runId ?? ''}
+          onChange={e => setRun(e.target.value || undefined)} aria-label="Simulation run">
+          {!runs.data?.length && <option value="">No runs yet</option>}
+          {runs.data?.map(r => (
+            <option key={r.simulation_run_id} value={r.simulation_run_id}>
+              {r.scenario_id} · {MODE_LABEL[r.dispatch_mode]}{r.manual_pump_fraction != null ? ` ${Math.round(r.manual_pump_fraction * 100)}%` : ''} · {istLabel(r.start_utc)} · {r.duration_hours} h
+            </option>
+          ))}
+        </select>
+      </div>
+      <Button onClick={() => setOpen(!open)}><Plus size={14} /> New run</Button>
       {open && <NewRunForm onDone={() => setOpen(false)} />}
     </div>
   );
@@ -48,70 +55,102 @@ function NewRunForm({ onDone }: { onDone: () => void }) {
     setRun(result.run.simulation_run_id);
     onDone();
   };
+  const field = 'mt-1 w-full px-2 py-1.5 text-[13px]';
   return (
-    <div className="absolute right-4 top-14 z-20 w-96 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
-      <h4 className="mb-3 text-sm font-semibold">Run a synthetic scenario</h4>
-      <label className="mb-2 block text-xs text-slate-600">Scenario
-        <select className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm" value={scenarioId} onChange={e => setScenarioId(e.target.value)}>
+    <div className="absolute right-4 top-14 z-40 w-[400px] rounded-lg border border-line-strong bg-panel-2 p-4 shadow-2xl shadow-black/50">
+      <div className="mb-3 flex items-center justify-between">
+        <h4 className="text-sm font-semibold text-ink">Run a synthetic scenario</h4>
+        <button className="text-ink-3 hover:text-ink" onClick={onDone} aria-label="Close"><X size={16} /></button>
+      </div>
+      <label className="mb-2 block text-xs text-ink-2">Scenario
+        <select className={field} value={scenarioId} onChange={e => setScenarioId(e.target.value)}>
           {scenarios.data?.map(s => <option key={s.scenario_id} value={s.scenario_id}>{s.scenario_id} · {s.name}{s.mandatory ? ' (mandatory)' : ''}</option>)}
         </select>
       </label>
-      {scenario && <p className="mb-2 text-xs text-slate-500">{scenario.expected_behaviour} Start {istLabel(scenario.default_start_utc)}.</p>}
+      {scenario && <p className="mb-3 rounded-md bg-panel px-2 py-1.5 text-xs text-ink-3">{scenario.expected_behaviour} Start {istLabel(scenario.default_start_utc)}.</p>}
       <div className="mb-2 grid grid-cols-2 gap-2">
-        <label className="text-xs text-slate-600">Dispatch mode
-          <select className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm" value={mode} onChange={e => setMode(e.target.value as Mode)}>
+        <label className="text-xs text-ink-2">Dispatch mode
+          <select className={field} value={mode} onChange={e => setMode(e.target.value as Mode)}>
             {MODES.map(m => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
           </select>
         </label>
-        <label className="text-xs text-slate-600">Duration
-          <select className="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm" value={hours} onChange={e => setHours(Number(e.target.value))}>
+        <label className="text-xs text-ink-2">Duration
+          <select className={field} value={hours} onChange={e => setHours(Number(e.target.value))}>
             {[24, 48, 72].map(h => <option key={h} value={h}>{h} h</option>)}
           </select>
         </label>
       </div>
       {mode === 'manual' && (
-        <label className="mb-2 block text-xs text-slate-600">Requested pump fraction: {Math.round(fraction * 100)}% of 10 MW (engine limits still apply)
+        <label className="mb-2 block text-xs text-ink-2">Requested pump fraction: <b className="text-ink">{Math.round(fraction * 100)}%</b> of 10 MW (engine limits still apply)
           <input type="range" min={0} max={1} step={0.05} value={fraction} onChange={e => setFraction(Number(e.target.value))} className="w-full" />
         </label>
       )}
-      {create.isError && <p className="mb-2 text-xs text-red-700">{errorText(create.error)}</p>}
-      <div className="flex justify-end gap-2">
-        <button className="rounded-md px-3 py-1 text-sm text-slate-600 hover:bg-slate-100" onClick={onDone}>Cancel</button>
-        <button className="rounded-md bg-blue-600 px-3 py-1 text-sm font-medium text-white disabled:opacity-50" disabled={!scenario || create.isPending} onClick={submit}>
-          {create.isPending ? 'Simulating…' : 'Run and persist'}
-        </button>
+      {create.isError && <p className="mb-2 text-xs text-red-300">{errorText(create.error)}</p>}
+      <div className="mt-3 flex justify-end gap-2">
+        <Button variant="ghost" onClick={onDone}>Cancel</Button>
+        <Button disabled={!scenario || create.isPending} onClick={submit}>{create.isPending ? 'Simulating…' : 'Run and persist'}</Button>
       </div>
     </div>
   );
 }
 
+/** Shared playback timeline: one hour per step, daylight band, injected-event and detector-alarm marks. */
 export function StepTimeline() {
-  const { runId, step, setStep, playing, setPlaying } = useApp();
+  const { runId, step, setStep, playing, setPlaying, speed, setSpeed } = useApp();
   const steps = useSteps(runId);
+  const anomalies = useAnomalies(runId);
   const count = steps.data?.length ?? 0;
   useEffect(() => {
     if (!playing || !count) return;
     const timer = setInterval(() => {
       const current = useApp.getState().step;
       if (current >= count - 1) setPlaying(false); else setStep(current + 1);
-    }, 600);
+    }, 600 / speed);
     return () => clearInterval(timer);
-  }, [playing, count, setStep, setPlaying]);
-  const label = useMemo(() => {
-    const s = steps.data?.[step];
-    return s ? `${istLabel(s.timestamp_utc)} → ${istLabel(s.interval_end_utc)}` : '';
-  }, [steps.data, step]);
+  }, [playing, count, setStep, setPlaying, speed]);
+  const track = useMemo(() => (steps.data ?? []).map((s, i) => ({
+    daylight: s.poa_w_m2 > 0,
+    alarm: activeAt(anomalies.data ?? [], i).length > 0,
+    midnight: s.hour_ist === 0,
+  })), [steps.data, anomalies.data]);
+  const s = steps.data?.[Math.min(step, count - 1)];
   if (!count) return null;
+  const at = Math.min(step, count - 1);
   return (
-    <div className="flex items-center gap-3 border-t border-slate-200 bg-white px-4 py-2">
-      <button aria-label="Previous hour" onClick={() => setStep(Math.max(0, step - 1))}><ChevronLeft size={18} /></button>
-      <button aria-label={playing ? 'Pause' : 'Play'} className="rounded-full bg-slate-900 p-1.5 text-white" onClick={() => {
-        if (step >= count - 1) setStep(0);
-        setPlaying(!playing);
-      }}>{playing ? <Pause size={14} /> : <Play size={14} />}</button>
-      <button aria-label="Next hour" onClick={() => setStep(Math.min(count - 1, step + 1))}><ChevronRight size={18} /></button>
-      <input type="range" min={0} max={count - 1} value={Math.min(step, count - 1)} onChange={e => setStep(Number(e.target.value))} className="flex-1" aria-label="Simulation hour" />
-      <span className="w-80 text-right text-xs tabular-nums text-slate-600">Hour {step + 1}/{count} · {label}</span>
+    <div className="z-20 flex shrink-0 items-center gap-3 border-t border-line bg-panel px-4 py-2">
+      <div className="flex items-center gap-0.5">
+        <button className="rounded p-1 text-ink-2 hover:bg-panel-3 hover:text-ink" aria-label="First hour" onClick={() => setStep(0)}><SkipBack size={15} /></button>
+        <button className="rounded p-1 text-ink-2 hover:bg-panel-3 hover:text-ink" aria-label="Previous hour" onClick={() => setStep(Math.max(0, step - 1))}><ChevronLeft size={18} /></button>
+        <button aria-label={playing ? 'Pause' : 'Play'} className="mx-1 grid h-8 w-8 place-items-center rounded-full bg-accent-strong text-white hover:bg-sky-400" onClick={() => {
+          if (step >= count - 1) setStep(0);
+          setPlaying(!playing);
+        }}>{playing ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}</button>
+        <button className="rounded p-1 text-ink-2 hover:bg-panel-3 hover:text-ink" aria-label="Next hour" onClick={() => setStep(Math.min(count - 1, step + 1))}><ChevronRight size={18} /></button>
+        <button className="rounded p-1 text-ink-2 hover:bg-panel-3 hover:text-ink" aria-label="Last hour" onClick={() => setStep(count - 1)}><SkipForward size={15} /></button>
+      </div>
+      <select className="px-1 py-0.5 text-xs" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Playback speed">
+        {SPEEDS.map(v => <option key={v} value={v}>{v}×</option>)}
+      </select>
+      <div className="relative flex-1 px-2">
+        {/* Track aligned with the slider: daylight (simulated POA > 0), detector alarms, midnight ticks. */}
+        <div className="mx-[7px] mb-1 flex h-2.5 overflow-hidden rounded-sm" aria-hidden>
+          {track.map((t, i) => (
+            <div key={i} onClick={() => setStep(i)} title={`Hour ${i + 1}`}
+              className={`relative flex-1 cursor-pointer ${t.alarm ? 'bg-red-500/70' : t.daylight ? 'bg-amber-300/25' : 'bg-panel-3'} ${i === at ? 'outline outline-1 outline-accent' : ''}`}>
+              {t.midnight && <span className="absolute inset-y-0 left-0 w-px bg-ink-3" />}
+            </div>
+          ))}
+        </div>
+        <input type="range" min={0} max={count - 1} value={at} onChange={e => setStep(Number(e.target.value))} className="block w-full" aria-label="Simulation hour" />
+      </div>
+      <div className="w-72 text-right leading-tight">
+        <div className="text-[13px] font-semibold tabular-nums text-ink">Hour {at + 1}<span className="text-ink-3">/{count}</span></div>
+        <div className="text-[11px] tabular-nums text-ink-3">{s ? `${istLabel(s.timestamp_utc)} → ${istLabel(s.interval_end_utc)}` : ''}</div>
+      </div>
+      <div className="hidden items-center gap-3 text-[10px] text-ink-3 2xl:flex">
+        <span className="flex items-center gap-1"><i className="h-2 w-3 rounded-sm bg-amber-300/25" />daylight</span>
+        <span className="flex items-center gap-1"><i className="h-2 w-3 rounded-sm bg-red-500/70" />alarm</span>
+      </div>
     </div>
   );
 }

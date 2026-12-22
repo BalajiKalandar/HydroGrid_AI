@@ -3,14 +3,15 @@ import { useQueries } from '@tanstack/react-query';
 import { errorText, stepsQuery, useComparison, useComparisons, useCreateComparison, useDemo, useResetDemo, useScenarios, useSeedDemo } from '../api.ts';
 import { useApp } from '../store.ts';
 import { TimeChart } from '../components/Chart.tsx';
-import { Badge, Card, Empty } from '../components/ui.tsx';
+import { Badge, Card, Empty, PageHeader, TABLE } from '../components/ui.tsx';
+import { MODE_COLOR, MODE_DASHED } from '../lib/palette.ts';
+import { BarChart3, FlaskConical, GitCompareArrows, Lightbulb, PlayCircle } from 'lucide-react';
 import { istLabel, m3, mcm, mwh, MODE_LABEL, pct, signedMwh } from '../lib/format.ts';
 import { stepSeries } from '../lib/series.ts';
 import { comparisonNarrative } from '../lib/comparison.ts';
 import type { Kpis, Mode } from '../lib/types.ts';
 
 const MODES: Mode[] = ['water_priority', 'grid_priority', 'hybrid', 'manual'];
-const MODE_COLOR: Record<Mode, string> = { water_priority: '#0284c7', grid_priority: '#d97706', hybrid: '#7c3aed', manual: '#db2777' };
 const signed = (format: (v: number) => string) => (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${format(Math.abs(v))}`;
 type Row = { label: string; value: (k: Kpis) => number; format: (v: number) => string; deltaFormat: (v: number) => string };
 const row = (label: string, value: (k: Kpis) => number, format: (v: number) => string, deltaFormat = signed(format)): Row => ({ label, value, format, deltaFormat });
@@ -32,7 +33,7 @@ export function Operations() {
   const comparison = useComparison(comparisonId);
   return (
     <div className="space-y-4">
-      <h2 className="text-xl font-semibold text-slate-800">Operations · dispatch mode comparison</h2>
+      <PageHeader eyebrow="Operations" title="Dispatch mode comparison"><Badge tone="amber">synthetic · simulated</Badge><Badge tone="slate">advisory only · no actuation</Badge></PageHeader>
       <DemoPanel />
       <NewComparison />
       <History selected={comparisonId} onSelect={setComparison} />
@@ -54,32 +55,32 @@ function DemoPanel() {
     setComparison(comparisons.find(c => c.key === 'export_vs_recirculation')?.comparison_id);
   };
   return (
-    <Card title="Demo preparation" actions={<Badge tone="amber">synthetic data only</Badge>}>
-      <p className="mb-2 text-sm text-slate-600">
+    <Card icon={PlayCircle} title="Demo preparation" actions={<Badge tone="amber">synthetic data only</Badge>}>
+      <p className="mb-2 text-sm text-ink-2">
         Prepares the fixed demo set: {demo.data?.comparisons.map(c => c.title).join(', ')}{demo.data?.runs.length ? `, plus ${demo.data.runs.map(r => r.title).join(', ')}` : ''}.
         Runs are deterministic, so preparing twice changes nothing.
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button className="rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50" disabled={busy}
+        <button className="rounded-md bg-accent-strong px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-400 disabled:opacity-40" disabled={busy}
           onClick={async () => afterSeed((await seed.mutateAsync()).comparisons)}>{seed.isPending ? 'Preparing…' : 'Prepare demo'}</button>
         {demo.data?.reset_enabled ? (
           confirming ? (
             <>
-              <input className="w-56 rounded-md border border-red-300 px-2 py-1 text-sm" placeholder={`Type: ${demo.data.reset_phrase}`} value={phrase} onChange={e => setPhrase(e.target.value)} aria-label="Reset confirmation phrase" />
+              <input className="w-56 rounded-md border border-red-500/50 px-2 py-1 text-sm" placeholder={`Type: ${demo.data.reset_phrase}`} value={phrase} onChange={e => setPhrase(e.target.value)} aria-label="Reset confirmation phrase" />
               <button className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50" disabled={busy || phrase !== demo.data.reset_phrase}
                 onClick={async () => {
                   const result = await reset.mutateAsync({ confirm: phrase, reseed: true });
                   setConfirming(false); setPhrase('');
                   afterSeed(result.seeded?.comparisons ?? []);
                 }}>{reset.isPending ? 'Resetting…' : 'Delete all runs and re-prepare'}</button>
-              <button className="text-sm text-slate-600 hover:underline" onClick={() => { setConfirming(false); setPhrase(''); }}>Cancel</button>
+              <button className="text-sm text-ink-2 hover:underline" onClick={() => { setConfirming(false); setPhrase(''); }}>Cancel</button>
             </>
-          ) : <button className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50" disabled={busy} onClick={() => setConfirming(true)}>Reset demo…</button>
-        ) : <span className="text-xs text-slate-500">Reset is disabled on this server.</span>}
+          ) : <button className="rounded-md border border-red-500/50 px-3 py-1.5 text-sm text-red-300 hover:bg-red-500/15" disabled={busy} onClick={() => setConfirming(true)}>Reset demo…</button>
+        ) : <span className="text-xs text-ink-3">Reset is disabled on this server.</span>}
       </div>
-      {confirming && <p className="mt-2 text-xs text-red-700">Reset deletes every persisted simulation run and comparison (the asset registry is kept), then re-prepares the demo set.</p>}
-      {(seed.isError || reset.isError) && <p className="mt-2 text-sm text-red-700">{errorText(seed.error ?? reset.error)}</p>}
-      {reset.data && <p className="mt-2 text-xs text-slate-500">Reset deleted {reset.data.deleted.simulation_runs} runs and {reset.data.deleted.comparisons} comparisons.</p>}
+      {confirming && <p className="mt-2 text-xs text-red-300">Reset deletes every persisted simulation run and comparison (the asset registry is kept), then re-prepares the demo set.</p>}
+      {(seed.isError || reset.isError) && <p className="mt-2 text-sm text-red-300">{errorText(seed.error ?? reset.error)}</p>}
+      {reset.data && <p className="mt-2 text-xs text-ink-3">Reset deleted {reset.data.deleted.simulation_runs} runs and {reset.data.deleted.comparisons} comparisons.</p>}
     </Card>
   );
 }
@@ -100,15 +101,15 @@ function NewComparison() {
     setComparison(result.comparison_id);
   };
   return (
-    <Card title="New comparison (identical initial state, forcing, availability and demand)">
+    <Card icon={FlaskConical} title="New comparison" subtitle="Identical initial state, forcing, availability and demand; only the dispatch rule differs">
       <div className="flex flex-wrap items-end gap-3 text-sm">
-        <label className="text-xs text-slate-600">Scenario
-          <select className="mt-1 block rounded-md border border-slate-300 px-2 py-1 text-sm" value={scenarioId} onChange={e => setScenarioId(e.target.value)}>
+        <label className="text-xs text-ink-2">Scenario
+          <select className="mt-1 block rounded-md border border-line-strong px-2 py-1 text-sm" value={scenarioId} onChange={e => setScenarioId(e.target.value)}>
             {scenarios.data?.map(s => <option key={s.scenario_id} value={s.scenario_id}>{s.scenario_id} · {s.name}</option>)}
           </select>
         </label>
-        <label className="text-xs text-slate-600">Duration
-          <select className="mt-1 block rounded-md border border-slate-300 px-2 py-1 text-sm" value={hours} onChange={e => setHours(Number(e.target.value))}>
+        <label className="text-xs text-ink-2">Duration
+          <select className="mt-1 block rounded-md border border-line-strong px-2 py-1 text-sm" value={hours} onChange={e => setHours(Number(e.target.value))}>
             {[24, 48, 72].map(h => <option key={h} value={h}>{h} h</option>)}
           </select>
         </label>
@@ -120,16 +121,16 @@ function NewComparison() {
           ))}
         </fieldset>
         {modes.includes('manual') && (
-          <label className="text-xs text-slate-600">Manual pump {Math.round(fraction * 100)}%
+          <label className="text-xs text-ink-2">Manual pump {Math.round(fraction * 100)}%
             <input type="range" min={0} max={1} step={0.05} value={fraction} onChange={e => setFraction(Number(e.target.value))} className="block" />
           </label>
         )}
-        <button className="rounded-md bg-blue-600 px-3 py-1.5 font-medium text-white disabled:opacity-50" disabled={modes.length < 2 || !scenario || create.isPending} onClick={submit}>
+        <button className="rounded-md bg-accent-strong px-3 py-1.5 font-medium text-white hover:bg-sky-400 disabled:opacity-40" disabled={modes.length < 2 || !scenario || create.isPending} onClick={submit}>
           {create.isPending ? 'Simulating…' : 'Run comparison'}
         </button>
       </div>
-      {scenario && <p className="mt-2 text-xs text-slate-500">{scenario.expected_behaviour} Start {istLabel(scenario.default_start_utc)}. Baseline = first checked mode ({modes[0] ? MODE_LABEL[modes[0]] : '—'}).</p>}
-      {create.isError && <p className="mt-2 text-sm text-red-700">{errorText(create.error)}</p>}
+      {scenario && <p className="mt-2 text-xs text-ink-3">{scenario.expected_behaviour} Start {istLabel(scenario.default_start_utc)}. Baseline = first checked mode ({modes[0] ? MODE_LABEL[modes[0]] : '—'}).</p>}
+      {create.isError && <p className="mt-2 text-sm text-red-300">{errorText(create.error)}</p>}
     </Card>
   );
 }
@@ -138,8 +139,8 @@ function History({ selected, onSelect }: { selected?: string; onSelect: (id?: st
   const list = useComparisons();
   if (!list.data?.length) return null;
   return (
-    <label className="flex items-center gap-2 text-sm text-slate-600">Saved comparisons
-      <select className="rounded-md border border-slate-300 px-2 py-1 text-sm" value={selected ?? ''} onChange={e => onSelect(e.target.value || undefined)}>
+    <label className="flex items-center gap-2 text-sm text-ink-2">Saved comparisons
+      <select className="rounded-md border border-line-strong px-2 py-1 text-sm" value={selected ?? ''} onChange={e => onSelect(e.target.value || undefined)}>
         <option value="">Select…</option>
         {list.data.map(c => (
           <option key={c.comparison_id} value={c.comparison_id}>
@@ -160,29 +161,30 @@ function ComparisonView({ data }: { data: NonNullable<ReturnType<typeof useCompa
     <>
       <div className="flex items-center gap-2">
         {data.identical_inputs ? <Badge tone="green">Identical inputs verified</Badge> : <Badge tone="red">Inputs differ — not comparable</Badge>}
-        <span className="text-xs text-slate-500">{data.request.scenario_id} · {data.request.duration_hours} h from {istLabel(data.request.start_utc)} · baseline {MODE_LABEL[baseline.dispatch_mode]}</span>
+        <span className="text-xs text-ink-3">{data.request.scenario_id} · {data.request.duration_hours} h from {istLabel(data.request.start_utc)} · baseline {MODE_LABEL[baseline.dispatch_mode]}</span>
       </div>
       <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
-        <Card title="Key results (Δ versus baseline)">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-slate-500">
-              <tr><th className="py-1">Metric</th>{runs.map((r, i) => (
+        <Card icon={GitCompareArrows} title="Key results" subtitle="Δ versus baseline in brackets">
+          <table className={TABLE}>
+            <thead>
+              <tr><th>Metric</th>{runs.map((r, i) => (
                 <th key={r.dispatch_mode}>
-                  <button className="hover:underline" style={{ color: MODE_COLOR[r.dispatch_mode] }} onClick={() => { setRun(r.simulation_run_id); setScreen('overview'); }}>
+                  <button className="inline-flex items-center gap-1.5 normal-case tracking-normal text-ink hover:underline" title="Open this run on the Overview" onClick={() => { setRun(r.simulation_run_id); setScreen('overview'); }}>
+                    <span className="h-2 w-2 rounded-full" style={{ background: MODE_COLOR[r.dispatch_mode] }} aria-hidden />
                     {MODE_LABEL[r.dispatch_mode]}{i === 0 ? ' (baseline)' : ''} ↗
                   </button>
                 </th>))}</tr>
             </thead>
-            <tbody className="tabular-nums">
+            <tbody className="tabular-nums text-ink">
               {ROWS.map(({ label, value, format, deltaFormat }) => (
-                <tr key={label} className="border-t border-slate-100">
-                  <td className="py-1 text-slate-600">{label}</td>
+                <tr key={label}>
+                  <td className="text-ink-2">{label}</td>
                   {runs.map((r, i) => {
                     const d = value(r.kpis) - value(baseline.kpis);
                     return (
                       <td key={r.dispatch_mode}>
                         {format(value(r.kpis))}
-                        {i > 0 && Math.abs(d) > 1e-9 && <span className="ml-1 text-xs text-slate-500">({deltaFormat(d)})</span>}
+                        {i > 0 && Math.abs(d) > 1e-9 && <span className="ml-1 text-xs text-ink-3">({deltaFormat(d)})</span>}
                       </td>
                     );
                   })}
@@ -191,9 +193,9 @@ function ComparisonView({ data }: { data: NonNullable<ReturnType<typeof useCompa
             </tbody>
           </table>
         </Card>
-        <Card title="What the numbers show">
+        <Card icon={Lightbulb} title="What the numbers show">
           {narrative.length ? <ul className="list-disc space-y-2 pl-5 text-sm">{narrative.map(line => <li key={line}>{line}</li>)}</ul> : <Empty>No differences to explain.</Empty>}
-          <p className="mt-3 text-xs text-slate-500">Computed directly from persisted KPIs (no LLM). Synthetic case; not a prediction for real infrastructure.</p>
+          <p className="mt-3 text-xs text-ink-3">Computed directly from persisted KPIs (no LLM). Synthetic case; not a prediction for real infrastructure.</p>
         </Card>
       </div>
       <ComparisonCharts runs={runs.map(r => ({ mode: r.dispatch_mode, id: r.simulation_run_id }))} />
@@ -208,14 +210,14 @@ function ComparisonCharts({ runs }: { runs: { mode: Mode; id: string }[] }) {
   const labels = series[0]!.labels;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Upper reservoir storage by mode">
-        <TimeChart labels={labels} yName="MCM" series={runs.map((r, i) => ({ name: MODE_LABEL[r.mode], data: series[i]!.upperMcm, color: MODE_COLOR[r.mode] }))} />
+      <Card icon={BarChart3} title="Upper reservoir storage by mode">
+        <TimeChart labels={labels} yName="MCM" series={runs.map((r, i) => ({ name: MODE_LABEL[r.mode], data: series[i]!.upperMcm, color: MODE_COLOR[r.mode], dashed: MODE_DASHED[r.mode] }))} />
       </Card>
-      <Card title="Net grid exchange by mode (+export / −import)">
-        <TimeChart labels={labels} yName="MW" series={runs.map((r, i) => ({ name: MODE_LABEL[r.mode], data: series[i]!.exportMw.map((e, k) => e - series[i]!.importMw[k]), color: MODE_COLOR[r.mode] }))} />
+      <Card icon={BarChart3} title="Net grid exchange by mode" subtitle="+ export / − import">
+        <TimeChart labels={labels} yName="MW" series={runs.map((r, i) => ({ name: MODE_LABEL[r.mode], data: series[i]!.exportMw.map((e, k) => e - series[i]!.importMw[k]), color: MODE_COLOR[r.mode], dashed: MODE_DASHED[r.mode] }))} />
       </Card>
-      <Card title="Return pumping by mode" className="lg:col-span-2">
-        <TimeChart labels={labels} yName="MW" series={runs.map((r, i) => ({ name: MODE_LABEL[r.mode], data: series[i]!.pumpMw, color: MODE_COLOR[r.mode] }))} />
+      <Card icon={BarChart3} title="Return pumping by mode" className="lg:col-span-2">
+        <TimeChart labels={labels} yName="MW" series={runs.map((r, i) => ({ name: MODE_LABEL[r.mode], data: series[i]!.pumpMw, color: MODE_COLOR[r.mode], dashed: MODE_DASHED[r.mode] }))} />
       </Card>
     </div>
   );
