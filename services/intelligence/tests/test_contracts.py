@@ -38,7 +38,7 @@ def test_manual_request():
 def test_input_manifest_hashes_match_canonical_config():
     manifest=read_config('manifest.json')
     assert manifest['hash_encoding'].startswith('UTF-8 canonical JSON')
-    assert len(manifest["files"])==8
+    assert len(manifest["files"])==9
     for name,digest in manifest['files'].items():
         assert canonical_sha256(read_config(name))==digest, f'{name} changed without updating data/synthetic/manifest.json'
 

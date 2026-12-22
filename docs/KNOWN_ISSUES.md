@@ -3,6 +3,28 @@
 Updated 2026-12-21 after the user authorized an all-Docker stack and deferred
 pgvector.
 
+## Backend B1 track — 2026-12-22
+
+Optional LLM orchestration and approved shared integration are implemented on the backend feature
+branch; live Anthropic inference was verified on 2026-12-22 with two requests (not an evaluation). Citation checks establish evidence identity,
+not independent factuality. Assistant history is retrospective, not as-of forecasting. See
+[BACKEND_PROGRESS.md](BACKEND_PROGRESS.md) for tests, limits and integration requirements.
+
+## Backend B2 track — 2026-12-22
+
+Causal 24 h forecasts and fixed-mode advisory ranking are implemented (see BACKEND_PROGRESS.md).
+Open: persistence-based synthetic assumptions, no skill evaluation or prediction intervals, no optimal
+hourly schedule, no frontend view, large response (full engineering trace). Evaporation may take upper
+storage slightly below minimum when releases have stopped (consistent with engine validation).
+
+## Backend B3a track — 2026-12-22
+
+Opt-in AC load-flow verification is implemented (see BACKEND_PROGRESS.md). Open: network impedances,
+transformer losses, power factors and load split are provisional, not approved; breaches are reported but
+not corrected (no AC re-dispatch); the energy ledger still uses the 2% loss surrogate, which overstates AC
+losses about 2.4x on this network; with one distribution transformer out, the simplified capacity rule
+allows about 4-5% AC transformer overload. No islanding. WNTR hydraulics not implemented.
+
 ## Implementation update (M0)
 
 Legacy JSON has moved to data/synthetic/legacy; generators write
@@ -20,7 +42,7 @@ Product decisions still open: LLM provider for the assistant (deterministic toda
 basemap/terrain credentials; whether to add Three.js equipment views, 24 h forecasting, sensor-fault
 injection and a held-out inspection set before any wider demo. Engineering items from the
 specifications remain provisional (coordinates, lower flood/crest, spill ratings, line/pipe
-parameters, efficiency maps); no pandapower/WNTR solvers; no authentication or production images.
+parameters, efficiency maps); no pandapower/WNTR solvers [B3a adds an opt-in pandapower AC verification; WNTR still absent]; no authentication or production images.
 
 - First request after a Docker Desktop restart can be slow (one 17.8 s observation, not
   reproducible warm); prepare the demo before presenting.
@@ -32,7 +54,7 @@ parameters, efficiency maps); no pandapower/WNTR solvers; no authentication or p
 ## Implementation update (M6)
 
 - No LLM: the assistant is deterministic keyword routing over evidence tools; the provider is
-  undecided (user choice). No 24 h forecasting tool yet (reported as unavailable).
+  undecided (user choice). No 24 h forecasting tool yet (reported as unavailable). [B2: implemented 2026-12-22.]
 - Detectors are rule-based and tuned to the synthetic design (e.g. flat municipal demand makes
   the leak residual very clean); no sensor faults (bias, drift, dropout) are injected yet.
 - 37 % of channels have no simulated source (null/missing); the representative registry has
@@ -92,7 +114,8 @@ parameters, efficiency maps); no pandapower/WNTR solvers; no authentication or p
 - Water network is a mass balance; no pressures, service tanks or EPANET leak
   hydraulics (WNTR not installed). Wastewater is same-step, reuse disabled. Leakage
   scales with served fraction; municipal delivery is split evenly across four zones.
-- Dispatch is rule-based; the 24 h lookahead and candidate scoring are deferred.
+- Dispatch is rule-based; the 24 h lookahead and candidate scoring are deferred. [B2 adds an advisory
+  24 h fixed-mode ranking; run dispatch itself is still rule-based.]
   Pump policy (FPV allocation capped by import headroom) is provisional (ADR 0006).
 - Head is start-of-step explicit; analytic reservoir curves are used (M1 terrain
   curves agree within tolerance). Initial transit is zero at run start.
@@ -121,10 +144,11 @@ parameters, efficiency maps); no pandapower/WNTR solvers; no authentication or p
 
 ## Setup limitations
 
-- pgvector is intentionally absent. The database uses cached PostgreSQL 16 /
-  PostGIS 3.7 Alpine instead of the previous custom Debian build. The old build's
-  HTTP/archive/certificate problems no longer block current startup. Future
-  pgvector support needs a tested image and migration, not a host installation.
+- pgvector 0.8.0 is enabled (ADR 0009): `infrastructure/docker/db.Dockerfile` compiles it from a
+  checksum-pinned source archive on top of the pinned PostGIS 3.7 Alpine image, and API migration 0003
+  creates the extension. The first image build needs network access to Alpine mirrors and GitHub; an
+  offline machine needs the built image transferred. The API will not start on a database without
+  pgvector (migration 0003 fails). Vector-backed RAG itself is still not implemented.
 - Host port 5432 was occupied. HydroGrid PostgreSQL uses 5440; GENGIS uses 5433.
   HydroGrid API uses 3001, avoiding GENGIS's 3000.
 - MinIO works locally with a cached September 2025 release pinned by digest.

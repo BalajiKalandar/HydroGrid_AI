@@ -78,8 +78,13 @@ after(async () => {
 });
 
 test("migrations apply once, keep the legacy table, and refuse drift", async () => {
-  assert.deepEqual((await migrate(pool)).applied, [1, 2]);
+  assert.deepEqual((await migrate(pool)).applied, [1, 2, 3]);
   assert.deepEqual((await migrate(pool)).applied, []);
+  // 0003: pgvector is installed alongside PostGIS and usable (distance operator and HNSW index).
+  const ext = (await pool.query("SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'vector') ORDER BY 1")).rows.map(r => r.extname);
+  assert.deepEqual(ext, ["postgis", "vector"]);
+  assert.equal(Number((await pool.query("SELECT '[1,0]'::vector <=> '[0,1]'::vector AS d")).rows[0].d), 1);
+  await pool.query("CREATE TEMP TABLE vec_probe (e vector(2)); CREATE INDEX ON vec_probe USING hnsw (e vector_cosine_ops)");
   assert.equal(await count("legacy_assets_v0"), 0);
   const original = (await pool.query("SELECT checksum FROM schema_migrations WHERE version = 1")).rows[0].checksum;
   await pool.query("UPDATE schema_migrations SET checksum = repeat('0', 64) WHERE version = 1");
@@ -247,7 +252,7 @@ test("demo reset is opt-in, phrase-guarded, deletes only simulation data and res
     assert.ok(reset.body.deleted.simulation_runs > 0 && reset.body.event_published);
     for (const table of ["simulation_runs", "simulation_steps", "metric_records", "comparisons", "comparison_runs"]) assert.equal(await count(table), 0, table);
     assert.equal(await count("registry_assets"), 84, "registry untouched");
-    assert.equal(await count("schema_migrations"), 2, "schema untouched");
+    assert.equal(await count("schema_migrations"), 3, "schema untouched");
     await new Promise(resolve => setTimeout(resolve, 300));
     await Promise.all(pending);
     assert.equal(resetEvents.at(-1)?.runsAtReceipt, 0, "reset event published after the delete committed");
@@ -344,4 +349,60 @@ test("assistant route validates, persists and lists assessments; malformed outpu
   } finally {
     stubbed.close();
   }
+});
+
+test("forecast route is causal, advisory and persists nothing", async () => {
+  const { v1 } = await import("@hydrogrid/contracts");
+  const created = await http("POST", "/api/runs", runRequest("SCN-001", "hybrid", JAN, 48));
+  assert.ok([200, 201].includes(created.status), "run created or replayed idempotently");
+  const runId = created.body.run.simulation_run_id;
+  await Promise.all(pending);
+  const before = { runs: await count("simulation_runs"), steps: await count("simulation_steps"), events: received.length };
+  const response = await http("POST", `/api/runs/${runId}/forecast`, { as_of_step: 23 });
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  const result = v1.forecastResult.parse(response.body);
+  assert.equal(result.recommendation.executable, false);
+  assert.equal(result.recommendation.requires_human_approval, true);
+  assert.equal(result.issued_at_utc, "2025-01-16T00:00:00Z");
+  // Causality: identical to a forecast built from history steps 0..23 only, though steps 24..47 are persisted.
+  const history = (await http("GET", `/api/runs/${runId}/steps?from=0&to=23`)).body;
+  const { projectForecastHistory } = await import("../src/services/forecast.js");
+  const direct = await intelligence.forecast(v1.forecastInput.parse({ schema_version: "1.0.0", simulation_run_id: runId,
+    scenario_id: "SCN-001", as_of_step: 23, dispatch_mode: "hybrid", objective: "balanced", manual_pump_fraction: null,
+    history: projectForecastHistory(history) }));
+  assert.deepEqual(result, direct);
+  await new Promise(resolve => setTimeout(resolve, 300));
+  await Promise.all(pending);
+  assert.deepEqual({ runs: await count("simulation_runs"), steps: await count("simulation_steps"), events: received.length }, before);
+  // Rejections: beyond the run, before 24 h of history, manual without a fraction, unknown run.
+  const short = (await http("POST", "/api/runs", runRequest("SCN-001", "hybrid", APR, 24))).body.run.simulation_run_id;
+  assert.equal((await http("POST", `/api/runs/${short}/forecast`, { as_of_step: 30 })).status, 422);
+  assert.equal((await http("POST", `/api/runs/${runId}/forecast`, { as_of_step: 22 })).status, 400);
+  assert.equal((await http("POST", `/api/runs/${runId}/forecast`, { as_of_step: 23, dispatch_mode: "manual" })).status, 400);
+  assert.equal((await http("POST", "/api/runs/00000000-0000-4000-8000-000000000000/forecast", { as_of_step: 23 })).status, 404);
+});
+
+test("opt-in AC load flow persists verification results without changing the dispatch", async () => {
+  const off = await intelligence.run(runRequest("SCN-008", "hybrid", APR, 6) as any);
+  const created = await http("POST", "/api/runs", runRequest("SCN-008", "hybrid", APR, 6, { ac_load_flow: true }));
+  assert.ok([200, 201].includes(created.status));
+  const id = created.body.run.simulation_run_id;
+  assert.notEqual(id, off.simulation_run_id, "AC request has its own run identity");
+  const run = await http("GET", `/api/runs/${id}`);
+  assert.equal(run.body.request.ac_load_flow, true);
+  assert.equal(run.body.solvers.electrical, "simplified_active_power_balance_fallback");
+  assert.match(run.body.solvers.electrical_ac_verification, /^pandapower_newton_raphson_ac_verification/);
+  const ac = run.body.summary.electrical_ac;
+  assert.equal(ac.steps_solved, 6);
+  assert.ok(ac.max_abs_residual_active_w <= 1);
+  assert.equal(ac.network_status, "provisional_screening_parameters_not_approved");
+  const steps = await http("GET", `/api/runs/${id}/steps`);
+  assert.equal(steps.body.length, 6);
+  steps.body.forEach((s: any, i: number) => {
+    assert.equal(s.ac.status, "solved");
+    assert.deepEqual(s.ac.transformers_out_of_service, ["TRF003"]);
+    assert.equal(s.import_w, off.steps[i].import_w, "dispatch ledger unchanged by AC verification");
+    assert.equal(s.export_w, off.steps[i].export_w);
+  });
+  assert.equal((await http("POST", "/api/runs", runRequest("SCN-001", "hybrid", APR, 2, { ac_load_flow: "yes" }))).status, 400);
 });

@@ -15,6 +15,7 @@ export interface IntelligenceClient {
   run(request: v1.RunRequest): Promise<v1.SimulationResult>;
   inspectionCatalog(): Promise<v1.InspectionCatalog>;
   assess(request: z.infer<typeof v1.assessRequest>): Promise<v1.AiAssessment>;
+  forecast(request: v1.ForecastInput): Promise<v1.ForecastResult>;
 }
 
 /** Upstream payload failed the shared contract (status -1): a service defect, never the caller's fault. */
@@ -59,6 +60,11 @@ export function intelligenceClient(baseUrl: string, timeoutMs: number, fetchImpl
       // Deterministic assistant; it reads evidence back from this API and never actuates anything.
       return validated(v1.aiAssessment, await call("/assistant/assess", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+      }));
+    },
+    async forecast(request) {
+      return validated(v1.forecastResult, await call("/forecasts", {
+        method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(request),
       }));
     },
   };
