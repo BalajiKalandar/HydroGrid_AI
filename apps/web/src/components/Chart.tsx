@@ -27,7 +27,9 @@ export function TimeChart({ labels, series, step, yName, y2Name, height = 240, t
   const split = series.some(s => s.axis === 1);
   const total = split ? Math.round(height * 1.45) : height;
   const option = useMemo<echarts.EChartsOption>(() => {
-    const top = 52, gap = 34, bottom = 40;
+    // Legends with many series wrap to a second row instead of paging, so every series stays named.
+    const wrapLegend = series.length > 5;
+    const top = wrapLegend ? 72 : 52, gap = 34, bottom = 40;
     const plot = total - top - bottom - (split ? gap : 0);
     const h0 = split ? Math.round(plot * 0.62) : plot;
     const h1 = plot - h0;
@@ -52,7 +54,7 @@ export function TimeChart({ labels, series, step, yName, y2Name, height = 240, t
       backgroundColor: 'transparent',
       textStyle: { fontFamily: 'Inter, Segoe UI, system-ui, sans-serif' },
       grid: grids,
-      legend: { top: 0, left: 0, right: 28, type: 'scroll', icon: 'roundRect', itemWidth: 10, itemHeight: 4, itemGap: 14,
+      legend: { top: 0, left: 0, right: 28, type: wrapLegend ? 'plain' : 'scroll', icon: 'roundRect', itemWidth: 10, itemHeight: 4, itemGap: 14,
         textStyle: { color: CHROME.ink2, fontSize: 11 }, pageTextStyle: { color: CHROME.ink2 }, inactiveColor: '#3b4b5c' },
       tooltip: {
         trigger: 'axis', backgroundColor: '#0d1520', borderColor: CHROME.axis, textStyle: { color: CHROME.ink, fontSize: 12 },

@@ -1,5 +1,84 @@
 {
  "grid_outage": {
+  "flags": [],
+  "supply": {
+   "municipal": {
+    "leakage_m3": 0,
+    "conveyed_m3": 0,
+    "delivered_m3": 0,
+    "shortfall_m3": 281.25,
+    "withdrawal_m3": 0,
+    "target_delivery_m3": 281.25,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   },
+   "industrial": {
+    "leakage_m3": 0,
+    "conveyed_m3": 0,
+    "delivered_m3": 0,
+    "shortfall_m3": 208.33333333333331,
+    "withdrawal_m3": 0,
+    "target_delivery_m3": 208.33333333333331,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   },
+   "environment": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1800,
+    "delivered_m3": 1800,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1800,
+    "target_delivery_m3": 1800,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   },
+   "agricultural": {
+    "leakage_m3": 0,
+    "conveyed_m3": 0,
+    "delivered_m3": 0,
+    "shortfall_m3": 1369.86301369863,
+    "withdrawal_m3": 0,
+    "target_delivery_m3": 1369.86301369863,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   }
+  },
+  "reasons": [
+   "grid_outage_safe_shutdown_no_islanding",
+   "unserved_electrical_load_recorded",
+   "water_delivery_limited_by_pumping_power",
+   "water_supply_shortfall_recorded"
+  ],
+  "export_w": 0,
+  "hour_ist": 19,
+  "import_w": 0,
+  "losses_w": 0,
+  "poa_w_m2": 0,
+  "solar_ac_w": 0,
+  "solar_dc_w": 0,
+  "step_index": 13,
+  "wastewater": {
+   "municipal": {
+    "reused_m3": 0,
+    "sludge_m3": 0,
+    "treated_m3": 0,
+    "generated_m3": 0,
+    "untreated_bypass_m3": 0,
+    "recovered_discharged_m3": 0
+   },
+   "industrial": {
+    "reused_m3": 0,
+    "sludge_m3": 0,
+    "treated_m3": 0,
+    "generated_m3": 0,
+    "untreated_bypass_m3": 0,
+    "recovered_discharged_m3": 0
+   }
+  },
+  "pump_head_m": null,
+  "rainfall_mm": 0,
+  "gross_head_m": 50.0445463694341,
+  "pump_power_w": 0,
   "active_events": [
    {
     "duration_h": 4,
@@ -9,203 +88,310 @@
     "target_asset_code": "HG001-P3-GRD001"
    }
   ],
-  "air_temperature_c": 24.23319297483553,
-  "curtailed_hydro_w": 0.0,
-  "curtailed_solar_w": 0.0,
-  "distribution_pumping_w": 236962.44441459994,
-  "distribution_transformer_loading_fraction": 0.0,
-  "distribution_transformers_available": 2,
-  "electrical_solver": "simplified_active_power_balance_fallback",
-  "export_w": 0.0,
-  "flags": [],
-  "generation_used_w": 0.0,
-  "gross_head_m": 50.45936695923706,
-  "hour_ist": 19.0,
-  "hydro_flow_m3_s": 0.0,
-  "hydro_net_head_m": null,
-  "hydro_power_w": 0.0,
-  "hydro_primary_power_w": 0.0,
-  "hydro_recycled_power_w": 0.0,
-  "hydro_unit_flow_m3_s": [
-   0.0,
-   0.0
-  ],
-  "hydro_unit_power_w": [
-   0.0,
-   0.0
-  ],
-  "hydro_unit_status": [
-   "standby",
-   "standby"
-  ],
-  "import_w": 0.0,
-  "interval_end_utc": "2025-01-15T14:00:00Z",
+  "hydro_power_w": 0,
   "load_demand_w": {
-   "agricultural": 27284.955464222654,
    "commercial": 727080.124260103,
-   "industrial": 2500000.0,
+   "industrial": 2500000,
    "residential": 3881080.631933913,
-   "return_pump": 0.0,
+   "return_pump": 0,
+   "agricultural": 27284.955464222654,
    "station_auxiliary": 351763.8090205041,
-   "water_infrastructure": 279048.45330826385
+   "irrigation_pumping": 906907.8529278891,
+   "water_infrastructure": 42086.79999999983,
+   "water_distribution_pumping": 270374.39799306804
   },
-  "load_multiplier": 1.0,
   "load_served_w": {
-   "agricultural": 0.0,
-   "commercial": 0.0,
-   "industrial": 0.0,
-   "residential": 0.0,
-   "return_pump": 0.0,
-   "station_auxiliary": 0.0,
-   "water_infrastructure": 0.0
+   "commercial": 0,
+   "industrial": 0,
+   "residential": 0,
+   "return_pump": 0,
+   "agricultural": 0,
+   "station_auxiliary": 0,
+   "irrigation_pumping": 0,
+   "water_infrastructure": 0,
+   "water_distribution_pumping": 0
   },
+  "timestamp_utc": "2025-01-15T13:00:00Z",
+  "lower_spill_m3": 0,
+  "pump_flow_m3_s": 0,
+  "pump_request_w": 0,
+  "pumping_stages": {
+   "AZN001": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "AZN002": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "AZN003": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "AZN004": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "AZN005": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "ITP001_IN": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "industrial",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "SRV001_IN": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "SRV002_IN": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "SRV003_IN": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "SRV004_IN": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "SRV005_IN": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "industrial",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   },
+   "WTP001_IN": {
+    "lift_m": 0,
+    "power_w": 0,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0,
+    "friction_m": 0
+   }
+  },
+  "recycled_share": 0.00154412622476577,
+  "upper_spill_m3": 0,
+  "hydro_flow_m3_s": 0,
+  "load_multiplier": 1,
   "load_unserved_w": {
-   "agricultural": 27284.955464222654,
    "commercial": 727080.124260103,
-   "industrial": 2500000.0,
+   "industrial": 2500000,
    "residential": 3881080.631933913,
-   "return_pump": 0.0,
+   "return_pump": 0,
+   "agricultural": 27284.955464222654,
    "station_auxiliary": 351763.8090205041,
-   "water_infrastructure": 279048.45330826385
+   "irrigation_pumping": 906907.8529278891,
+   "water_infrastructure": 42086.79999999983,
+   "water_distribution_pumping": 270374.39799306804
   },
-  "losses_w": 0.0,
-  "lower_arrival_m3": 0.0,
-  "lower_direct_rain_m3": 0.0,
-  "lower_evaporation_m3": 18.489570408530476,
-  "lower_exposed_runoff_m3": 0.0,
-  "lower_level_end_m": 538.3325623888654,
-  "lower_local_inflow_m3": 0.0,
-  "lower_seepage_m3": 3.9392154433895135,
-  "lower_spill_m3": 0.0,
-  "lower_storage_end_m3": 4723032.537805066,
-  "lower_storage_start_m3": 4727058.532067416,
-  "main_transformer_loading_fraction": 0.0,
-  "natural_inflow_m3": 48.044754510809014,
-  "poa_w_m2": 0.0,
-  "pump_flow_m3_s": 0.0,
-  "pump_head_m": null,
-  "pump_power_w": 0.0,
-  "pump_request_w": 0.0,
-  "pump_return_arrival_m3": 0.0,
-  "pump_unit_flow_m3_s": [
-   0.0,
-   0.0
-  ],
-  "pump_unit_power_w": [
-   0.0,
-   0.0
-  ],
+  "solar_clipped_w": 0,
+  "hydro_net_head_m": null,
+  "interval_end_utc": "2025-01-15T14:00:00Z",
+  "lower_arrival_m3": 0,
+  "lower_seepage_m3": 4.136046442636674,
   "pump_unit_status": [
    "standby",
    "standby"
   ],
-  "pump_withdrawal_m3": 0.0,
-  "rainfall_mm": 0.0,
-  "reasons": [
-   "grid_outage_safe_shutdown_no_islanding",
-   "unserved_electrical_load_recorded"
-  ],
-  "recycled_share": 0.003635887917528408,
-  "residual_electricity_w": 0.0,
-  "residual_lower_m3": 1.147327566286549e-09,
-  "residual_supply_ledger_m3": 0.0,
-  "residual_system_m3": 2.4247128749266267e-09,
-  "residual_upper_m3": 4.071068815392209e-09,
-  "solar_ac_w": 0.0,
   "solar_block_ac_w": [
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
   ],
+  "storage_position": -0.0023360630296073853,
+  "upper_seepage_m3": 49.98060160294022,
+  "air_temperature_c": 24.23319297483553,
+  "curtailed_hydro_w": 0,
+  "curtailed_solar_w": 0,
+  "electrical_solver": "simplified_active_power_balance_fallback",
+  "generation_used_w": 0,
+  "hydro_unit_status": [
+   "standby",
+   "standby"
+  ],
+  "lower_level_end_m": 538.6751854060296,
+  "natural_inflow_m3": 48.044754510809014,
+  "pump_unit_power_w": [
+   0,
+   0
+  ],
+  "residual_lower_m3": 3.346940502524376e-10,
+  "residual_upper_m3": 5.3559574553219136e-09,
+  "upper_level_end_m": 588.7222931170481,
+  "hydro_unit_power_w": [
+   0,
+   0
+  ],
+  "pump_withdrawal_m3": 0,
+  "residual_system_m3": 3.828063199762255e-09,
+  "turbine_release_m3": 0,
+  "pump_unit_flow_m3_s": [
+   0,
+   0
+  ],
+  "hydro_unit_flow_m3_s": [
+   0,
+   0
+  ],
+  "irrigation_pumping_w": 0,
+  "lower_direct_rain_m3": 0,
+  "lower_evaporation_m3": 18.94587454469326,
+  "lower_storage_end_m3": 4961432.649243021,
+  "supply_withdrawal_m3": 1800,
+  "upper_direct_rain_m3": 0,
+  "upper_evaporation_m3": 80.61797724111086,
+  "upper_storage_end_m3": 59976639.369703926,
+  "hydro_primary_power_w": 0,
+  "lower_local_inflow_m3": 0,
+  "pumping_lower_stage_m": 538.6777406335132,
+  "upper_recycled_end_m3": 92611.42753691357,
+  "distribution_pumping_w": 0,
+  "hydro_recycled_power_w": 0,
+  "lower_storage_start_m3": 4963255.731164008,
+  "pump_return_arrival_m3": 0,
+  "residual_electricity_w": 0,
+  "transformer_unserved_w": 0,
+  "upper_storage_start_m3": 59976721.923528254,
+  "lower_exposed_runoff_m3": 0,
+  "transit_to_lower_end_m3": 0,
+  "transit_to_upper_end_m3": 0,
+  "upper_exposed_runoff_m3": 0,
+  "residual_pumping_power_w": 0,
   "solar_cell_temperature_c": 24.23319297483553,
-  "solar_clipped_w": 0.0,
-  "solar_dc_w": 0.0,
-  "step_index": 13,
-  "storage_position": 0.02106458974584937,
-  "supply": {
-   "agricultural": {
-    "conveyed_m3": 1611.6035455278002,
-    "delivered_m3": 1369.86301369863,
-    "distribution_loss_m3": 241.7405318291701,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 1369.86301369863,
-    "treatment_reject_m3": 0.0,
-    "withdrawal_m3": 1611.6035455278002
-   },
-   "environment": {
-    "conveyed_m3": 1800.0,
-    "delivered_m3": 1800.0,
-    "distribution_loss_m3": 0.0,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 1800.0,
-    "treatment_reject_m3": 0.0,
-    "withdrawal_m3": 1800.0
-   },
-   "industrial": {
-    "conveyed_m3": 231.48148148148147,
-    "delivered_m3": 208.33333333333331,
-    "distribution_loss_m3": 23.148148148148152,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 208.33333333333331,
-    "treatment_reject_m3": 12.183235867446399,
-    "withdrawal_m3": 243.66471734892787
-   },
-   "municipal": {
-    "conveyed_m3": 330.88235294117646,
-    "delivered_m3": 281.25,
-    "distribution_loss_m3": 49.632352941176464,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 281.25,
-    "treatment_reject_m3": 17.41486068111459,
-    "withdrawal_m3": 348.29721362229105
-   }
-  },
-  "supply_withdrawal_m3": 4003.565476499019,
-  "timestamp_utc": "2025-01-15T13:00:00Z",
-  "transformer_unserved_w": 0.0,
-  "transit_to_lower_end_m3": 0.0,
-  "transit_to_upper_end_m3": 0.0,
-  "turbine_release_m3": 0.0,
-  "upper_direct_rain_m3": 0.0,
-  "upper_evaporation_m3": 80.78033595560213,
-  "upper_exposed_runoff_m3": 0.0,
-  "upper_level_end_m": 588.7977595672284,
-  "upper_recycled_end_m3": 218918.9852398083,
-  "upper_seepage_m3": 50.1756073405394,
-  "upper_spill_m3": 0.0,
-  "upper_storage_end_m3": 60210645.89745849,
-  "upper_storage_start_m3": 60210728.808647275,
-  "wastewater": {
-   "industrial": {
-    "generated_m3": 166.66666666666666,
-    "recovered_discharged_m3": 150.0,
-    "reused_m3": 0.0,
-    "sludge_m3": 16.666666666666657,
-    "treated_m3": 166.66666666666666,
-    "untreated_bypass_m3": 0.0
-   },
-   "municipal": {
-    "generated_m3": 225.0,
-    "recovered_discharged_m3": 202.5,
-    "reused_m3": 0.0,
-    "sludge_m3": 22.5,
-    "treated_m3": 225.0,
-    "untreated_bypass_m3": 0.0
-   }
-  }
+  "residual_supply_ledger_m3": 0,
+  "water_distribution_pumping_w": 0,
+  "main_transformer_loading_fraction": 0,
+  "distribution_transformers_available": 2,
+  "distribution_transformer_loading_fraction": 0
  },
  "leak_export": {
+  "flags": [],
+  "supply": {
+   "municipal": {
+    "leakage_m3": 72,
+    "conveyed_m3": 402.88235294117646,
+    "delivered_m3": 281.25,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 424.0866873065016,
+    "target_delivery_m3": 281.25,
+    "treatment_reject_m3": 21.20433436532511,
+    "distribution_loss_m3": 49.632352941176464
+   },
+   "industrial": {
+    "leakage_m3": 0,
+    "conveyed_m3": 231.48148148148147,
+    "delivered_m3": 208.33333333333331,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 243.66471734892787,
+    "target_delivery_m3": 208.33333333333331,
+    "treatment_reject_m3": 12.183235867446399,
+    "distribution_loss_m3": 23.148148148148152
+   },
+   "environment": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1800,
+    "delivered_m3": 1800,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1800,
+    "target_delivery_m3": 1800,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   },
+   "agricultural": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1611.6035455278002,
+    "delivered_m3": 1369.86301369863,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1611.6035455278002,
+    "target_delivery_m3": 1369.86301369863,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 241.7405318291701
+   }
+  },
+  "reasons": [
+   "pipeline_leak_active"
+  ],
+  "export_w": 6845529.709416032,
+  "hour_ist": 2,
+  "import_w": 0,
+  "losses_w": 227579.47717586358,
+  "poa_w_m2": 0,
+  "solar_ac_w": 0,
+  "solar_dc_w": 0,
+  "step_index": 20,
+  "wastewater": {
+   "municipal": {
+    "reused_m3": 0,
+    "sludge_m3": 22.5,
+    "treated_m3": 225,
+    "generated_m3": 225,
+    "untreated_bypass_m3": 0,
+    "recovered_discharged_m3": 202.5
+   },
+   "industrial": {
+    "reused_m3": 0,
+    "sludge_m3": 16.666666666666657,
+    "treated_m3": 166.66666666666666,
+    "generated_m3": 166.66666666666666,
+    "untreated_bypass_m3": 0,
+    "recovered_discharged_m3": 150
+   }
+  },
+  "pump_head_m": null,
+  "rainfall_mm": 0,
+  "gross_head_m": 46.750623964874194,
+  "pump_power_w": 0,
   "active_events": [
    {
     "duration_h": 36,
@@ -217,303 +403,458 @@
     "target_asset_code": "HG001-P4-MZN001"
    }
   ],
-  "air_temperature_c": 16.903563843390188,
-  "curtailed_hydro_w": 0.0,
-  "curtailed_solar_w": 0.0,
-  "distribution_pumping_w": 244810.44441459994,
-  "distribution_transformer_loading_fraction": 0.1439810515648355,
-  "distribution_transformers_available": 2,
-  "electrical_solver": "simplified_active_power_balance_fallback",
-  "export_w": 7795440.994927369,
-  "flags": [],
-  "generation_used_w": 11378973.858793179,
-  "gross_head_m": 46.750623964874194,
-  "hour_ist": 2.0,
-  "hydro_flow_m3_s": 30.0,
-  "hydro_net_head_m": 44.750623964874194,
   "hydro_power_w": 11378973.858793179,
-  "hydro_primary_power_w": 11378973.858793179,
-  "hydro_recycled_power_w": 0.0,
-  "hydro_unit_flow_m3_s": [
-   15.0,
-   15.0
+  "load_demand_w": {
+   "commercial": 219999.99999999983,
+   "industrial": 85185.43427732949,
+   "residential": 1359999.9999999995,
+   "return_pump": 0,
+   "agricultural": 1070454.5454545454,
+   "station_auxiliary": 100000,
+   "irrigation_pumping": 890942.7163842807,
+   "water_infrastructure": 275503.38739878923,
+   "water_distribution_pumping": 303778.58868633874
+  },
+  "load_served_w": {
+   "commercial": 219999.99999999983,
+   "industrial": 85185.43427732949,
+   "residential": 1359999.9999999995,
+   "return_pump": 0,
+   "agricultural": 1070454.5454545454,
+   "station_auxiliary": 100000,
+   "irrigation_pumping": 890942.7163842807,
+   "water_infrastructure": 275503.38739878923,
+   "water_distribution_pumping": 303778.58868633874
+  },
+  "timestamp_utc": "2025-01-15T20:00:00Z",
+  "lower_spill_m3": 0,
+  "pump_flow_m3_s": 0,
+  "pump_request_w": 0,
+  "pumping_stages": {
+   "AZN001": {
+    "lift_m": 144.63675053781503,
+    "power_w": 169383.89265239687,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 9.541014260862822
+   },
+   "AZN002": {
+    "lift_m": 133.72008662304052,
+    "power_w": 156599.40308258304,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 9.4243503460882
+   },
+   "AZN003": {
+    "lift_m": 147.0876040391271,
+    "power_w": 172254.0836987897,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 9.591867762174836
+   },
+   "AZN004": {
+    "lift_m": 160.72733725635453,
+    "power_w": 188227.55585219062,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 10.031600979402247
+   },
+   "AZN005": {
+    "lift_m": 174.6033896855613,
+    "power_w": 204477.7810983205,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 10.70765340860902
+   },
+   "ITP001_IN": {
+    "lift_m": 53.89509684719269,
+    "power_w": 47714.14519447696,
+    "service": "industrial",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.06768464370803552,
+    "friction_m": 6.399360570240446
+   },
+   "SRV001_IN": {
+    "lift_m": 57.81501403060395,
+    "power_w": 21157.489406578974,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.027977941176470587,
+    "friction_m": 4.81501403060395
+   },
+   "SRV002_IN": {
+    "lift_m": 74.72012267044386,
+    "power_w": 27343.93877378227,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.027977941176470587,
+    "friction_m": 6.220122670443829
+   },
+   "SRV003_IN": {
+    "lift_m": 77.6922995129712,
+    "power_w": 28431.61126015345,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.027977941176470587,
+    "friction_m": 9.192299512971179
+   },
+   "SRV004_IN": {
+    "lift_m": 78.620284035233,
+    "power_w": 28771.208560758274,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.027977941176470587,
+    "friction_m": 10.12028403523303
+   },
+   "SRV005_IN": {
+    "lift_m": 81.8437889250439,
+    "power_w": 68834.66815455082,
+    "service": "industrial",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.06430041152263374,
+    "friction_m": 5.743788925043922
+   },
+   "WTP001_IN": {
+    "lift_m": 52.90950931604618,
+    "power_w": 81525.52733603805,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.11780185758513932,
+    "friction_m": 7.813773039093889
+   }
+  },
+  "recycled_share": 0,
+  "upper_spill_m3": 0,
+  "hydro_flow_m3_s": 30,
+  "load_multiplier": 1,
+  "load_unserved_w": {
+   "commercial": 0,
+   "industrial": 0,
+   "residential": 0,
+   "return_pump": 0,
+   "agricultural": 0,
+   "station_auxiliary": 0,
+   "irrigation_pumping": 0,
+   "water_infrastructure": 0,
+   "water_distribution_pumping": 0
+  },
+  "solar_clipped_w": 0,
+  "hydro_net_head_m": 44.750623964874194,
+  "interval_end_utc": "2025-01-15T21:00:00Z",
+  "lower_arrival_m3": 108000,
+  "lower_seepage_m3": 5.801615740973979,
+  "pump_unit_status": [
+   "standby",
+   "standby"
   ],
+  "solar_block_ac_w": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "storage_position": -0.21610680131686033,
+  "upper_seepage_m3": 48.19914292867103,
+  "air_temperature_c": 16.903563843390188,
+  "curtailed_hydro_w": 0,
+  "curtailed_solar_w": 0,
+  "electrical_solver": "simplified_active_power_balance_fallback",
+  "generation_used_w": 11378973.858793179,
+  "hydro_unit_status": [
+   "running",
+   "running"
+  ],
+  "lower_level_end_m": 541.3994114320433,
+  "natural_inflow_m3": 47.04804382346175,
+  "pump_unit_power_w": [
+   0,
+   0
+  ],
+  "residual_lower_m3": 1.3096723705530167e-10,
+  "residual_upper_m3": 5.107722245156765e-09,
+  "upper_level_end_m": 587.9904369502482,
   "hydro_unit_power_w": [
    5689486.929396589,
    5689486.929396589
   ],
-  "hydro_unit_status": [
-   "running",
-   "running"
-  ],
-  "import_w": 0.0,
-  "interval_end_utc": "2025-01-15T21:00:00Z",
-  "load_demand_w": {
-   "agricultural": 1070454.5454545454,
-   "commercial": 219999.99999999983,
-   "industrial": 85185.43427732949,
-   "residential": 1359999.9999999995,
-   "return_pump": 0.0,
-   "station_auxiliary": 100000.0,
-   "water_infrastructure": 520313.40695807117
-  },
-  "load_multiplier": 1.0,
-  "load_served_w": {
-   "agricultural": 1070454.5454545454,
-   "commercial": 219999.99999999983,
-   "industrial": 85185.43427732949,
-   "residential": 1359999.9999999995,
-   "return_pump": 0.0,
-   "station_auxiliary": 100000.0,
-   "water_infrastructure": 520313.40695807117
-  },
-  "load_unserved_w": {
-   "agricultural": 0.0,
-   "commercial": 0.0,
-   "industrial": 0.0,
-   "residential": 0.0,
-   "return_pump": 0.0,
-   "station_auxiliary": 0.0,
-   "water_infrastructure": 0.0
-  },
-  "losses_w": 227579.47717586358,
-  "lower_arrival_m3": 108000.0,
-  "lower_direct_rain_m3": 0.0,
-  "lower_evaporation_m3": 10.883687773825624,
-  "lower_exposed_runoff_m3": 0.0,
-  "lower_level_end_m": 541.3994114320433,
-  "lower_local_inflow_m3": 0.0,
-  "lower_seepage_m3": 5.801615740973979,
-  "lower_spill_m3": 0.0,
-  "lower_storage_end_m3": 7065842.848915076,
-  "lower_storage_start_m3": 6961938.889168774,
-  "main_transformer_loading_fraction": 0.27352424543604803,
-  "natural_inflow_m3": 47.04804382346175,
-  "poa_w_m2": 0.0,
-  "pump_flow_m3_s": 0.0,
-  "pump_head_m": null,
-  "pump_power_w": 0.0,
-  "pump_request_w": 0.0,
-  "pump_return_arrival_m3": 0.0,
-  "pump_unit_flow_m3_s": [
-   0.0,
-   0.0
-  ],
-  "pump_unit_power_w": [
-   0.0,
-   0.0
-  ],
-  "pump_unit_status": [
-   "standby",
-   "standby"
-  ],
-  "pump_withdrawal_m3": 0.0,
-  "rainfall_mm": 0.0,
-  "reasons": [
-   "pipeline_leak_active"
-  ],
-  "recycled_share": 0.0,
-  "residual_electricity_w": -1.1641532182693481e-10,
-  "residual_lower_m3": 1.3096723705530167e-10,
-  "residual_supply_ledger_m3": 0.0,
+  "pump_withdrawal_m3": 0,
   "residual_system_m3": 4.3164618546143174e-09,
-  "residual_upper_m3": 5.107722245156765e-09,
-  "solar_ac_w": 0.0,
-  "solar_block_ac_w": [
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0,
-   0.0
+  "turbine_release_m3": 108000,
+  "pump_unit_flow_m3_s": [
+   0,
+   0
   ],
-  "solar_cell_temperature_c": 16.903563843390188,
-  "solar_clipped_w": 0.0,
-  "solar_dc_w": 0.0,
-  "step_index": 20,
-  "storage_position": -0.21610680131686033,
-  "supply": {
-   "agricultural": {
-    "conveyed_m3": 1611.6035455278002,
-    "delivered_m3": 1369.86301369863,
-    "distribution_loss_m3": 241.7405318291701,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 1369.86301369863,
-    "treatment_reject_m3": 0.0,
-    "withdrawal_m3": 1611.6035455278002
-   },
-   "environment": {
-    "conveyed_m3": 1800.0,
-    "delivered_m3": 1800.0,
-    "distribution_loss_m3": 0.0,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 1800.0,
-    "treatment_reject_m3": 0.0,
-    "withdrawal_m3": 1800.0
-   },
-   "industrial": {
-    "conveyed_m3": 231.48148148148147,
-    "delivered_m3": 208.33333333333331,
-    "distribution_loss_m3": 23.148148148148152,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 208.33333333333331,
-    "treatment_reject_m3": 12.183235867446399,
-    "withdrawal_m3": 243.66471734892787
-   },
-   "municipal": {
-    "conveyed_m3": 402.88235294117646,
-    "delivered_m3": 281.25,
-    "distribution_loss_m3": 49.632352941176464,
-    "leakage_m3": 72.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 281.25,
-    "treatment_reject_m3": 21.20433436532511,
-    "withdrawal_m3": 424.0866873065016
-   }
-  },
+  "hydro_unit_flow_m3_s": [
+   15,
+   15
+  ],
+  "irrigation_pumping_w": 890942.7163842807,
+  "lower_direct_rain_m3": 0,
+  "lower_evaporation_m3": 10.883687773825624,
+  "lower_storage_end_m3": 7065842.848915076,
   "supply_withdrawal_m3": 4079.3549501832294,
-  "timestamp_utc": "2025-01-15T20:00:00Z",
-  "transformer_unserved_w": 0.0,
-  "transit_to_lower_end_m3": 108000.0,
-  "transit_to_upper_end_m3": 0.0,
-  "turbine_release_m3": 108000.0,
-  "upper_direct_rain_m3": 0.0,
+  "upper_direct_rain_m3": 0,
   "upper_evaporation_m3": 38.376474738734196,
-  "upper_exposed_runoff_m3": 0.0,
-  "upper_level_end_m": 587.9904369502482,
-  "upper_recycled_end_m3": 0.0,
-  "upper_seepage_m3": 48.19914292867103,
-  "upper_spill_m3": 0.0,
   "upper_storage_end_m3": 57730931.9868314,
+  "hydro_primary_power_w": 11378973.858793179,
+  "lower_local_inflow_m3": 0,
+  "pumping_lower_stage_m": 541.4042637230477,
+  "upper_recycled_end_m3": 0,
+  "distribution_pumping_w": 1194721.3050706196,
+  "hydro_recycled_power_w": 0,
+  "lower_storage_start_m3": 6961938.889168774,
+  "pump_return_arrival_m3": 0,
+  "residual_electricity_w": -1.1641532182693481e-10,
+  "transformer_unserved_w": 0,
   "upper_storage_start_m3": 57838971.514405236,
-  "wastewater": {
-   "industrial": {
-    "generated_m3": 166.66666666666666,
-    "recovered_discharged_m3": 150.0,
-    "reused_m3": 0.0,
-    "sludge_m3": 16.666666666666657,
-    "treated_m3": 166.66666666666666,
-    "untreated_bypass_m3": 0.0
-   },
-   "municipal": {
-    "generated_m3": 225.0,
-    "recovered_discharged_m3": 202.5,
-    "reused_m3": 0.0,
-    "sludge_m3": 22.5,
-    "treated_m3": 225.0,
-    "untreated_bypass_m3": 0.0
-   }
-  }
+  "lower_exposed_runoff_m3": 0,
+  "transit_to_lower_end_m3": 108000,
+  "transit_to_upper_end_m3": 0,
+  "upper_exposed_runoff_m3": 0,
+  "residual_pumping_power_w": 0,
+  "solar_cell_temperature_c": 16.903563843390188,
+  "residual_supply_ledger_m3": 0,
+  "water_distribution_pumping_w": 303778.58868633874,
+  "main_transformer_loading_fraction": 0.2401940248917906,
+  "distribution_transformers_available": 2,
+  "distribution_transformer_loading_fraction": 0.1439810515648355
  },
  "pumping_midday": {
-  "active_events": [],
-  "air_temperature_c": 31.65480952438542,
-  "curtailed_hydro_w": 0.0,
-  "curtailed_solar_w": 0.0,
-  "distribution_pumping_w": 236962.44441459994,
-  "distribution_transformer_loading_fraction": 0.39859517339657874,
-  "distribution_transformers_available": 2,
-  "electrical_solver": "simplified_active_power_balance_fallback",
-  "export_w": 0.0,
   "flags": [],
-  "generation_used_w": 6919812.90812056,
-  "gross_head_m": 50.26761541110102,
-  "hour_ist": 13.0,
-  "hydro_flow_m3_s": 0.0,
-  "hydro_net_head_m": null,
-  "hydro_power_w": 0.0,
-  "hydro_primary_power_w": 0.0,
-  "hydro_recycled_power_w": 0.0,
-  "hydro_unit_flow_m3_s": [
-   0.0,
-   0.0
-  ],
-  "hydro_unit_power_w": [
-   0.0,
-   0.0
-  ],
-  "hydro_unit_status": [
-   "standby",
-   "standby"
-  ],
-  "import_w": 8807386.940998655,
-  "interval_end_utc": "2025-04-17T08:00:00Z",
-  "load_demand_w": {
-   "agricultural": 153124.3981500716,
-   "commercial": 1456756.5934305137,
-   "industrial": 5000000.0,
-   "residential": 963427.3029544107,
-   "return_pump": 6919812.907907936,
-   "station_auxiliary": 493185.16525781364,
-   "water_infrastructure": 426349.4844360879
+  "supply": {
+   "municipal": {
+    "leakage_m3": 0,
+    "conveyed_m3": 330.88235294117646,
+    "delivered_m3": 281.25,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 348.29721362229105,
+    "target_delivery_m3": 281.25,
+    "treatment_reject_m3": 17.41486068111459,
+    "distribution_loss_m3": 49.632352941176464
+   },
+   "industrial": {
+    "leakage_m3": 0,
+    "conveyed_m3": 231.48148148148147,
+    "delivered_m3": 208.33333333333331,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 243.66471734892787,
+    "target_delivery_m3": 208.33333333333331,
+    "treatment_reject_m3": 12.183235867446399,
+    "distribution_loss_m3": 23.148148148148152
+   },
+   "environment": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1800,
+    "delivered_m3": 1800,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1800,
+    "target_delivery_m3": 1800,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   },
+   "agricultural": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1611.6035455278002,
+    "delivered_m3": 1369.86301369863,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1611.6035455278002,
+    "target_delivery_m3": 1369.86301369863,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 241.7405318291701
+   }
   },
-  "load_multiplier": 1.0,
-  "load_served_w": {
-   "agricultural": 153124.3981500716,
-   "commercial": 1456756.5934305137,
-   "industrial": 5000000.0,
-   "residential": 963427.3029544107,
-   "return_pump": 6919812.907907936,
-   "station_auxiliary": 493185.16525781364,
-   "water_infrastructure": 426349.4844360879
-  },
-  "load_unserved_w": {
-   "agricultural": 0.0,
-   "commercial": 0.0,
-   "industrial": 0.0,
-   "residential": 0.0,
-   "return_pump": 0.0,
-   "station_auxiliary": 0.0,
-   "water_infrastructure": 0.0
-  },
-  "losses_w": 314543.99698238436,
-  "lower_arrival_m3": 0.0,
-  "lower_direct_rain_m3": 0.0,
-  "lower_evaporation_m3": 404.6073182849822,
-  "lower_exposed_runoff_m3": 0.0,
-  "lower_level_end_m": 538.4287135971655,
-  "lower_local_inflow_m3": 0.0,
-  "lower_seepage_m3": 4.027802508276177,
-  "lower_spill_m3": 0.0,
-  "lower_storage_end_m3": 4789342.930899182,
-  "lower_storage_start_m3": 4833363.009931412,
-  "main_transformer_loading_fraction": 0.3090311207367949,
-  "natural_inflow_m3": 45.5275986121623,
+  "reasons": [],
+  "export_w": 0,
+  "hour_ist": 13,
+  "import_w": 9768418.322849419,
+  "losses_w": 333764.6246193996,
   "poa_w_m2": 846.5696852580402,
-  "pump_flow_m3_s": 11.002188454149291,
+  "solar_ac_w": 6919812.90812056,
+  "solar_dc_w": 7061033.579714858,
+  "step_index": 7,
+  "wastewater": {
+   "municipal": {
+    "reused_m3": 0,
+    "sludge_m3": 22.5,
+    "treated_m3": 225,
+    "generated_m3": 225,
+    "untreated_bypass_m3": 0,
+    "recovered_discharged_m3": 202.5
+   },
+   "industrial": {
+    "reused_m3": 0,
+    "sludge_m3": 16.666666666666657,
+    "treated_m3": 166.66666666666666,
+    "generated_m3": 166.66666666666666,
+    "untreated_bypass_m3": 0,
+    "recovered_discharged_m3": 150
+   }
+  },
   "pump_head_m": 51.2535546743648,
+  "rainfall_mm": 0,
+  "gross_head_m": 50.26761541110102,
   "pump_power_w": 6919812.907907936,
+  "active_events": [],
+  "hydro_power_w": 0,
+  "load_demand_w": {
+   "commercial": 1456756.5934305137,
+   "industrial": 5000000,
+   "residential": 963427.3029544107,
+   "return_pump": 6919812.907907936,
+   "agricultural": 153124.3981500716,
+   "station_auxiliary": 493185.16525781364,
+   "irrigation_pumping": 907997.8655341334,
+   "water_infrastructure": 189387.59999999986,
+   "water_distribution_pumping": 270774.7731157003
+  },
+  "load_served_w": {
+   "commercial": 1456756.5934305137,
+   "industrial": 5000000,
+   "residential": 963427.3029544107,
+   "return_pump": 6919812.907907936,
+   "agricultural": 153124.3981500716,
+   "station_auxiliary": 493185.16525781364,
+   "irrigation_pumping": 907997.8655341334,
+   "water_infrastructure": 189387.59999999986,
+   "water_distribution_pumping": 270774.7731157003
+  },
+  "timestamp_utc": "2025-04-17T07:00:00Z",
+  "lower_spill_m3": 0,
+  "pump_flow_m3_s": 11.002188454149291,
   "pump_request_w": 6919812.90812056,
-  "pump_return_arrival_m3": 38339.44163960405,
-  "pump_unit_flow_m3_s": [
-   5.5010942270746455,
-   5.5010942270746455
-  ],
-  "pump_unit_power_w": [
-   3459906.453953968,
-   3459906.453953968
-  ],
+  "pumping_stages": {
+   "AZN001": {
+    "lift_m": 147.54942578024168,
+    "power_w": 172794.92248236737,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 9.541014260862822
+   },
+   "AZN002": {
+    "lift_m": 136.63276186546716,
+    "power_w": 160010.43291255354,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 9.4243503460882
+   },
+   "AZN003": {
+    "lift_m": 150.00027928155373,
+    "power_w": 175665.11352876024,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 9.591867762174836
+   },
+   "AZN004": {
+    "lift_m": 163.64001249878118,
+    "power_w": 191638.58568216115,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 10.031600979402247
+   },
+   "AZN005": {
+    "lift_m": 177.51606492798794,
+    "power_w": 207888.81092829103,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 10.70765340860902
+   },
+   "ITP001_IN": {
+    "lift_m": 56.807772089619334,
+    "power_w": 50292.78068362985,
+    "service": "industrial",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.06768464370803552,
+    "friction_m": 6.399360570240446
+   },
+   "SRV001_IN": {
+    "lift_m": 56.343820567485636,
+    "power_w": 16934.218130117468,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.022977941176470586,
+    "friction_m": 3.343820567485629
+   },
+   "SRV002_IN": {
+    "lift_m": 72.81960820581548,
+    "power_w": 21886.04033391697,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.022977941176470586,
+    "friction_m": 4.319608205815526
+   },
+   "SRV003_IN": {
+    "lift_m": 74.88365744701798,
+    "power_w": 22506.393368726913,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.022977941176470586,
+    "friction_m": 6.383657447018021
+   },
+   "SRV004_IN": {
+    "lift_m": 75.5281028654789,
+    "power_w": 22700.082386959188,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.022977941176470586,
+    "friction_m": 7.028102865478886
+   },
+   "SRV005_IN": {
+    "lift_m": 81.8437889250439,
+    "power_w": 68834.66815455082,
+    "service": "industrial",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.06430041152263374,
+    "friction_m": 5.743788925043922
+   },
+   "WTP001_IN": {
+    "lift_m": 53.43474150133113,
+    "power_w": 67620.59005779908,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.09674922600619196,
+    "friction_m": 5.426329981952226
+   }
+  },
+  "recycled_share": 0.002281381014849174,
+  "upper_spill_m3": 0,
+  "hydro_flow_m3_s": 0,
+  "load_multiplier": 1,
+  "load_unserved_w": {
+   "commercial": 0,
+   "industrial": 0,
+   "residential": 0,
+   "return_pump": 0,
+   "agricultural": 0,
+   "station_auxiliary": 0,
+   "irrigation_pumping": 0,
+   "water_infrastructure": 0,
+   "water_distribution_pumping": 0
+  },
+  "solar_clipped_w": 0,
+  "hydro_net_head_m": null,
+  "interval_end_utc": "2025-04-17T08:00:00Z",
+  "lower_arrival_m3": 0,
+  "lower_seepage_m3": 4.027802508276177,
   "pump_unit_status": [
    "running",
    "running"
   ],
-  "pump_withdrawal_m3": 39607.87843493745,
-  "rainfall_mm": 0.0,
-  "reasons": [],
-  "recycled_share": 0.002281381014849174,
-  "residual_electricity_w": 1.1641532182693481e-10,
-  "residual_lower_m3": 4.5838532969355583e-10,
-  "residual_supply_ledger_m3": 0.0,
-  "residual_system_m3": 6.224581738933921e-09,
-  "residual_upper_m3": -1.6952981241047382e-09,
-  "solar_ac_w": 6919812.90812056,
   "solar_block_ac_w": [
    691981.290812056,
    691981.290812056,
@@ -526,201 +867,309 @@
    691981.290812056,
    691981.290812056
   ],
-  "solar_cell_temperature_c": 49.41633953388209,
-  "solar_clipped_w": 0.0,
-  "solar_dc_w": 7061033.579714858,
-  "step_index": 7,
-  "storage_position": 1.0,
-  "supply": {
-   "agricultural": {
-    "conveyed_m3": 1611.6035455278002,
-    "delivered_m3": 1369.86301369863,
-    "distribution_loss_m3": 241.7405318291701,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 1369.86301369863,
-    "treatment_reject_m3": 0.0,
-    "withdrawal_m3": 1611.6035455278002
-   },
-   "environment": {
-    "conveyed_m3": 1800.0,
-    "delivered_m3": 1800.0,
-    "distribution_loss_m3": 0.0,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 1800.0,
-    "treatment_reject_m3": 0.0,
-    "withdrawal_m3": 1800.0
-   },
-   "industrial": {
-    "conveyed_m3": 231.48148148148147,
-    "delivered_m3": 208.33333333333331,
-    "distribution_loss_m3": 23.148148148148152,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 208.33333333333331,
-    "treatment_reject_m3": 12.183235867446399,
-    "withdrawal_m3": 243.66471734892787
-   },
-   "municipal": {
-    "conveyed_m3": 330.88235294117646,
-    "delivered_m3": 281.25,
-    "distribution_loss_m3": 49.632352941176464,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 281.25,
-    "treatment_reject_m3": 17.41486068111459,
-    "withdrawal_m3": 348.29721362229105
-   }
-  },
-  "supply_withdrawal_m3": 4003.565476499019,
-  "timestamp_utc": "2025-04-17T07:00:00Z",
-  "transformer_unserved_w": 0.0,
-  "transit_to_lower_end_m3": 0.0,
-  "transit_to_upper_end_m3": 39607.87843493745,
-  "turbine_release_m3": 0.0,
-  "upper_direct_rain_m3": 0.0,
-  "upper_evaporation_m3": 1746.3997715643945,
-  "upper_exposed_runoff_m3": 0.0,
-  "upper_level_end_m": 588.7715896411222,
-  "upper_recycled_end_m3": 137178.07388565547,
+  "storage_position": 1,
   "upper_seepage_m3": 50.07738169991507,
-  "upper_spill_m3": 0.0,
+  "air_temperature_c": 31.65480952438542,
+  "curtailed_hydro_w": 0,
+  "curtailed_solar_w": 0,
+  "electrical_solver": "simplified_active_power_balance_fallback",
+  "generation_used_w": 6919812.90812056,
+  "hydro_unit_status": [
+   "standby",
+   "standby"
+  ],
+  "lower_level_end_m": 538.4287135971655,
+  "natural_inflow_m3": 45.5275986121623,
+  "pump_unit_power_w": [
+   3459906.453953968,
+   3459906.453953968
+  ],
+  "residual_lower_m3": 4.5838532969355583e-10,
+  "residual_upper_m3": -1.6952981241047382e-09,
+  "upper_level_end_m": 588.7715896411222,
+  "hydro_unit_power_w": [
+   0,
+   0
+  ],
+  "pump_withdrawal_m3": 39607.87843493745,
+  "residual_system_m3": 6.224581738933921e-09,
+  "turbine_release_m3": 0,
+  "pump_unit_flow_m3_s": [
+   5.5010942270746455,
+   5.5010942270746455
+  ],
+  "hydro_unit_flow_m3_s": [
+   0,
+   0
+  ],
+  "irrigation_pumping_w": 907997.8655341334,
+  "lower_direct_rain_m3": 0,
+  "lower_evaporation_m3": 404.6073182849822,
+  "lower_storage_end_m3": 4789342.930899182,
+  "supply_withdrawal_m3": 4003.565476499019,
+  "upper_direct_rain_m3": 0,
+  "upper_evaporation_m3": 1746.3997715643945,
   "upper_storage_end_m3": 60129446.53198304,
+  "hydro_primary_power_w": 0,
+  "lower_local_inflow_m3": 0,
+  "pumping_lower_stage_m": 538.4915884806211,
+  "upper_recycled_end_m3": 137178.07388565547,
+  "distribution_pumping_w": 1178772.6386498336,
+  "hydro_recycled_power_w": 0,
+  "lower_storage_start_m3": 4833363.009931412,
+  "pump_return_arrival_m3": 38339.44163960405,
+  "residual_electricity_w": 2.3865140974521637e-09,
+  "transformer_unserved_w": 0,
   "upper_storage_start_m3": 60092858.03989809,
-  "wastewater": {
-   "industrial": {
-    "generated_m3": 166.66666666666666,
-    "recovered_discharged_m3": 150.0,
-    "reused_m3": 0.0,
-    "sludge_m3": 16.666666666666657,
-    "treated_m3": 166.66666666666666,
-    "untreated_bypass_m3": 0.0
-   },
-   "municipal": {
-    "generated_m3": 225.0,
-    "recovered_discharged_m3": 202.5,
-    "reused_m3": 0.0,
-    "sludge_m3": 22.5,
-    "treated_m3": 225.0,
-    "untreated_bypass_m3": 0.0
-   }
-  }
+  "lower_exposed_runoff_m3": 0,
+  "transit_to_lower_end_m3": 0,
+  "transit_to_upper_end_m3": 39607.87843493745,
+  "upper_exposed_runoff_m3": 0,
+  "residual_pumping_power_w": 0,
+  "solar_cell_temperature_c": 49.41633953388209,
+  "residual_supply_ledger_m3": 0,
+  "water_distribution_pumping_w": 270774.7731157003,
+  "main_transformer_loading_fraction": 0.3427515200999796,
+  "distribution_transformers_available": 2,
+  "distribution_transformer_loading_fraction": 0.39859517339657874
  },
  "transformer_shed": {
+  "flags": [],
+  "supply": {
+   "municipal": {
+    "leakage_m3": 0,
+    "conveyed_m3": 330.88235294117646,
+    "delivered_m3": 281.25,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 348.29721362229105,
+    "target_delivery_m3": 281.25,
+    "treatment_reject_m3": 17.41486068111459,
+    "distribution_loss_m3": 49.632352941176464
+   },
+   "industrial": {
+    "leakage_m3": 0,
+    "conveyed_m3": 231.48148148148147,
+    "delivered_m3": 208.33333333333331,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 243.66471734892787,
+    "target_delivery_m3": 208.33333333333331,
+    "treatment_reject_m3": 12.183235867446399,
+    "distribution_loss_m3": 23.148148148148152
+   },
+   "environment": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1800,
+    "delivered_m3": 1800,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1800,
+    "target_delivery_m3": 1800,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   },
+   "agricultural": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1611.6035455278002,
+    "delivered_m3": 1369.86301369863,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1611.6035455278002,
+    "target_delivery_m3": 1369.86301369863,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 241.7405318291701
+   }
+  },
+  "reasons": [
+   "distribution_transformer_capacity_load_shed",
+   "transformer_loading_warning_at_or_above_80_percent",
+   "unserved_electrical_load_recorded"
+  ],
+  "export_w": 0,
+  "hour_ist": 14,
+  "import_w": 11648733.417252116,
+  "losses_w": 346937.978889054,
+  "poa_w_m2": 682.9824470034372,
+  "solar_ac_w": 5698165.527200583,
+  "solar_dc_w": 5814454.619592433,
+  "step_index": 8,
+  "wastewater": {
+   "municipal": {
+    "reused_m3": 0,
+    "sludge_m3": 22.5,
+    "treated_m3": 225,
+    "generated_m3": 225,
+    "untreated_bypass_m3": 0,
+    "recovered_discharged_m3": 202.5
+   },
+   "industrial": {
+    "reused_m3": 0,
+    "sludge_m3": 16.666666666666657,
+    "treated_m3": 166.66666666666666,
+    "generated_m3": 166.66666666666666,
+    "untreated_bypass_m3": 0,
+    "recovered_discharged_m3": 150
+   }
+  },
+  "pump_head_m": 50.948335329475626,
+  "rainfall_mm": 0,
+  "gross_head_m": 50.2717546933701,
+  "pump_power_w": 5698165.527149823,
   "active_events": [
    {
     "duration_h": 24,
     "event_type": "transformer_outage",
     "parameters": {},
     "start_offset_h": 0,
-    "target_asset_code": "HG001-P3-TRF002"
+    "target_asset_code": "HG001-P3-TRF003"
    }
   ],
-  "air_temperature_c": 26.56282210628087,
-  "curtailed_hydro_w": 0.0,
-  "curtailed_solar_w": 0.0,
-  "distribution_pumping_w": 236962.44441459994,
-  "distribution_transformer_loading_fraction": 1.0,
-  "distribution_transformers_available": 1,
-  "electrical_solver": "simplified_active_power_balance_fallback",
-  "export_w": 0.0,
-  "flags": [],
-  "generation_used_w": 5698165.527200583,
-  "gross_head_m": 50.2717546933701,
-  "hour_ist": 14.0,
-  "hydro_flow_m3_s": 0.0,
-  "hydro_net_head_m": null,
-  "hydro_power_w": 0.0,
-  "hydro_primary_power_w": 0.0,
-  "hydro_recycled_power_w": 0.0,
-  "hydro_unit_flow_m3_s": [
-   0.0,
-   0.0
-  ],
-  "hydro_unit_power_w": [
-   0.0,
-   0.0
-  ],
-  "hydro_unit_status": [
-   "standby",
-   "standby"
-  ],
-  "import_w": 10687685.172015145,
-  "interval_end_utc": "2025-01-15T09:00:00Z",
+  "hydro_power_w": 0,
   "load_demand_w": {
-   "agricultural": 82386.3636363635,
-   "commercial": 1875000.0,
+   "commercial": 1875000,
    "industrial": 6143518.207153338,
-   "residential": 1700000.0,
+   "residential": 1700000,
    "return_pump": 5698165.527149823,
-   "station_auxiliary": 500000.0,
-   "water_infrastructure": 359968.1580815907
+   "agricultural": 82386.3636363635,
+   "station_auxiliary": 500000,
+   "irrigation_pumping": 908009.8759282551,
+   "water_infrastructure": 123006.37780343968,
+   "water_distribution_pumping": 270779.18468212796
   },
-  "load_multiplier": 1.25,
   "load_served_w": {
-   "agricultural": 0.0,
    "commercial": 1656481.7928466613,
    "industrial": 6143518.207153338,
-   "residential": 1700000.0,
+   "residential": 1700000,
    "return_pump": 5698165.527149823,
-   "station_auxiliary": 500000.0,
-   "water_infrastructure": 359968.1580815907
+   "agricultural": 0,
+   "station_auxiliary": 500000,
+   "irrigation_pumping": 908009.8759282551,
+   "water_infrastructure": 123006.37780343968,
+   "water_distribution_pumping": 270779.18468212796
   },
-  "load_unserved_w": {
-   "agricultural": 82386.3636363635,
-   "commercial": 218518.20715333874,
-   "industrial": 0.0,
-   "residential": 0.0,
-   "return_pump": 0.0,
-   "station_auxiliary": 0.0,
-   "water_infrastructure": 0.0
-  },
-  "losses_w": 327717.0139843146,
-  "lower_arrival_m3": 0.0,
-  "lower_direct_rain_m3": 0.0,
-  "lower_evaporation_m3": 279.78898980614485,
-  "lower_exposed_runoff_m3": 0.0,
-  "lower_level_end_m": 538.4364728293536,
-  "lower_local_inflow_m3": 0.0,
-  "lower_seepage_m3": 4.02651029925798,
-  "lower_spill_m3": 0.0,
-  "lower_storage_end_m3": 4794714.218790929,
-  "lower_storage_start_m3": 4831812.359109576,
-  "main_transformer_loading_fraction": 0.3750064972636893,
-  "natural_inflow_m3": 48.784363843330624,
-  "poa_w_m2": 682.9824470034372,
+  "timestamp_utc": "2025-01-15T08:00:00Z",
+  "lower_spill_m3": 0,
   "pump_flow_m3_s": 9.114099817234091,
-  "pump_head_m": 50.948335329475626,
-  "pump_power_w": 5698165.527149823,
   "pump_request_w": 5698165.527200583,
-  "pump_return_arrival_m3": 30949.341776780784,
-  "pump_unit_flow_m3_s": [
-   4.557049908617046,
-   4.557049908617046
-  ],
-  "pump_unit_power_w": [
-   2849082.7635749113,
-   2849082.7635749113
-  ],
+  "pumping_stages": {
+   "AZN001": {
+    "lift_m": 147.55147691314608,
+    "power_w": 172797.32456119175,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 9.541014260862822
+   },
+   "AZN002": {
+    "lift_m": 136.63481299837156,
+    "power_w": 160012.83499137792,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 9.4243503460882
+   },
+   "AZN003": {
+    "lift_m": 150.00233041445813,
+    "power_w": 175667.5156075846,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 9.591867762174836
+   },
+   "AZN004": {
+    "lift_m": 163.64206363168557,
+    "power_w": 191640.98776098553,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 10.031600979402247
+   },
+   "AZN005": {
+    "lift_m": 177.51811606089234,
+    "power_w": 207891.2130071154,
+    "service": "agricultural",
+    "category": "irrigation_pumping",
+    "flow_m3_s": 0.08953353030710001,
+    "friction_m": 10.70765340860902
+   },
+   "ITP001_IN": {
+    "lift_m": 56.80982322252373,
+    "power_w": 50294.59658264365,
+    "service": "industrial",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.06768464370803552,
+    "friction_m": 6.399360570240446
+   },
+   "SRV001_IN": {
+    "lift_m": 56.343820567485636,
+    "power_w": 16934.218130117468,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.022977941176470586,
+    "friction_m": 3.343820567485629
+   },
+   "SRV002_IN": {
+    "lift_m": 72.81960820581548,
+    "power_w": 21886.04033391697,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.022977941176470586,
+    "friction_m": 4.319608205815526
+   },
+   "SRV003_IN": {
+    "lift_m": 74.88365744701798,
+    "power_w": 22506.393368726913,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.022977941176470586,
+    "friction_m": 6.383657447018021
+   },
+   "SRV004_IN": {
+    "lift_m": 75.5281028654789,
+    "power_w": 22700.082386959188,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.022977941176470586,
+    "friction_m": 7.028102865478886
+   },
+   "SRV005_IN": {
+    "lift_m": 81.8437889250439,
+    "power_w": 68834.66815455082,
+    "service": "industrial",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.06430041152263374,
+    "friction_m": 5.743788925043922
+   },
+   "WTP001_IN": {
+    "lift_m": 53.43679263423553,
+    "power_w": 67623.18572521293,
+    "service": "municipal",
+    "category": "water_distribution_pumping",
+    "flow_m3_s": 0.09674922600619196,
+    "friction_m": 5.426329981952226
+   }
+  },
+  "recycled_share": 0.002243621415646002,
+  "upper_spill_m3": 0,
+  "hydro_flow_m3_s": 0,
+  "load_multiplier": 1.25,
+  "load_unserved_w": {
+   "commercial": 218518.20715333874,
+   "industrial": 0,
+   "residential": 0,
+   "return_pump": 0,
+   "agricultural": 82386.3636363635,
+   "station_auxiliary": 0,
+   "irrigation_pumping": 0,
+   "water_infrastructure": 0,
+   "water_distribution_pumping": 0
+  },
+  "solar_clipped_w": 0,
+  "hydro_net_head_m": null,
+  "interval_end_utc": "2025-01-15T09:00:00Z",
+  "lower_arrival_m3": 0,
+  "lower_seepage_m3": 4.02651029925798,
   "pump_unit_status": [
    "running",
    "running"
   ],
-  "pump_withdrawal_m3": 32810.75934204273,
-  "rainfall_mm": 0.0,
-  "reasons": [
-   "distribution_transformer_capacity_load_shed",
-   "transformer_loading_warning_at_or_above_80_percent",
-   "unserved_electrical_load_recorded"
-  ],
-  "recycled_share": 0.002243621415646002,
-  "residual_electricity_w": 5.238689482212067e-10,
-  "residual_lower_m3": 1.2369127944111824e-10,
-  "residual_supply_ledger_m3": 0.0,
-  "residual_system_m3": 4.1754901758395135e-09,
-  "residual_upper_m3": 2.190063241869211e-09,
-  "solar_ac_w": 5698165.527200583,
   "solar_block_ac_w": [
    569816.5527200584,
    569816.5527200584,
@@ -733,85 +1182,70 @@
    569816.5527200584,
    569816.5527200584
   ],
-  "solar_cell_temperature_c": 43.024833033131245,
-  "solar_clipped_w": 0.0,
-  "solar_dc_w": 5814454.619592433,
-  "step_index": 8,
   "storage_position": 0.012851669691957533,
-  "supply": {
-   "agricultural": {
-    "conveyed_m3": 1611.6035455278002,
-    "delivered_m3": 1369.86301369863,
-    "distribution_loss_m3": 241.7405318291701,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 1369.86301369863,
-    "treatment_reject_m3": 0.0,
-    "withdrawal_m3": 1611.6035455278002
-   },
-   "environment": {
-    "conveyed_m3": 1800.0,
-    "delivered_m3": 1800.0,
-    "distribution_loss_m3": 0.0,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 1800.0,
-    "treatment_reject_m3": 0.0,
-    "withdrawal_m3": 1800.0
-   },
-   "industrial": {
-    "conveyed_m3": 231.48148148148147,
-    "delivered_m3": 208.33333333333331,
-    "distribution_loss_m3": 23.148148148148152,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 208.33333333333331,
-    "treatment_reject_m3": 12.183235867446399,
-    "withdrawal_m3": 243.66471734892787
-   },
-   "municipal": {
-    "conveyed_m3": 330.88235294117646,
-    "delivered_m3": 281.25,
-    "distribution_loss_m3": 49.632352941176464,
-    "leakage_m3": 0.0,
-    "shortfall_m3": 0.0,
-    "target_delivery_m3": 281.25,
-    "treatment_reject_m3": 17.41486068111459,
-    "withdrawal_m3": 348.29721362229105
-   }
-  },
-  "supply_withdrawal_m3": 4003.565476499019,
-  "timestamp_utc": "2025-01-15T08:00:00Z",
-  "transformer_unserved_w": 300904.57078970224,
-  "transit_to_lower_end_m3": 0.0,
-  "transit_to_upper_end_m3": 32810.75934204273,
-  "turbine_release_m3": 0.0,
-  "upper_direct_rain_m3": 0.0,
-  "upper_evaporation_m3": 1207.9037444472729,
-  "upper_exposed_runoff_m3": 0.0,
-  "upper_level_end_m": 588.7712898601915,
-  "upper_recycled_end_m3": 134905.5182985935,
   "upper_seepage_m3": 50.08231379736433,
-  "upper_spill_m3": 0.0,
+  "air_temperature_c": 26.56282210628087,
+  "curtailed_hydro_w": 0,
+  "curtailed_solar_w": 0,
+  "electrical_solver": "simplified_active_power_balance_fallback",
+  "generation_used_w": 5698165.527200583,
+  "hydro_unit_status": [
+   "standby",
+   "standby"
+  ],
+  "lower_level_end_m": 538.4364728293536,
+  "natural_inflow_m3": 48.784363843330624,
+  "pump_unit_power_w": [
+   2849082.7635749113,
+   2849082.7635749113
+  ],
+  "residual_lower_m3": 1.2369127944111824e-10,
+  "residual_upper_m3": 2.190063241869211e-09,
+  "upper_level_end_m": 588.7712898601915,
+  "hydro_unit_power_w": [
+   0,
+   0
+  ],
+  "pump_withdrawal_m3": 32810.75934204273,
+  "residual_system_m3": 4.1754901758395135e-09,
+  "turbine_release_m3": 0,
+  "pump_unit_flow_m3_s": [
+   4.557049908617046,
+   4.557049908617046
+  ],
+  "hydro_unit_flow_m3_s": [
+   0,
+   0
+  ],
+  "irrigation_pumping_w": 908009.8759282551,
+  "lower_direct_rain_m3": 0,
+  "lower_evaporation_m3": 279.78898980614485,
+  "lower_storage_end_m3": 4794714.218790929,
+  "supply_withdrawal_m3": 4003.565476499019,
+  "upper_direct_rain_m3": 0,
+  "upper_evaporation_m3": 1207.9037444472729,
   "upper_storage_end_m3": 60128516.696919575,
+  "hydro_primary_power_w": 0,
+  "lower_local_inflow_m3": 0,
+  "pumping_lower_stage_m": 538.4895373477167,
+  "upper_recycled_end_m3": 134905.5182985935,
+  "distribution_pumping_w": 1178789.060610383,
+  "hydro_recycled_power_w": 0,
+  "lower_storage_start_m3": 4831812.359109576,
+  "pump_return_arrival_m3": 30949.341776780784,
+  "residual_electricity_w": 1.57160684466362e-09,
+  "transformer_unserved_w": 300904.57078970224,
   "upper_storage_start_m3": 60098776.55683719,
-  "wastewater": {
-   "industrial": {
-    "generated_m3": 166.66666666666666,
-    "recovered_discharged_m3": 150.0,
-    "reused_m3": 0.0,
-    "sludge_m3": 16.666666666666657,
-    "treated_m3": 166.66666666666666,
-    "untreated_bypass_m3": 0.0
-   },
-   "municipal": {
-    "generated_m3": 225.0,
-    "recovered_discharged_m3": 202.5,
-    "reused_m3": 0.0,
-    "sludge_m3": 22.5,
-    "treated_m3": 225.0,
-    "untreated_bypass_m3": 0.0
-   }
-  }
+  "lower_exposed_runoff_m3": 0,
+  "transit_to_lower_end_m3": 0,
+  "transit_to_upper_end_m3": 32810.75934204273,
+  "upper_exposed_runoff_m3": 0,
+  "residual_pumping_power_w": 0,
+  "solar_cell_temperature_c": 43.024833033131245,
+  "residual_supply_ledger_m3": 0,
+  "water_distribution_pumping_w": 270779.18468212796,
+  "main_transformer_loading_fraction": 0.4087274883246356,
+  "distribution_transformers_available": 1,
+  "distribution_transformer_loading_fraction": 1
  }
 }

@@ -1,4 +1,4 @@
-import { Droplet, Gauge, Table } from 'lucide-react';
+import { Droplet, Gauge, Table, Zap } from 'lucide-react';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { HydraulicVerification } from '../components/HydraulicVerification.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
@@ -24,6 +24,8 @@ function Monitoring() {
   const w = run.summary.water_m3 as Record<string, Record<string, number> | number>;
   const delivered = w.delivered as Record<string, number>;
   const shortfall = w.shortfall as Record<string, number>;
+  // DR-001 runs report pumping per system (water distribution vs irrigation); older runs only carry the total.
+  const split = current.water_distribution_pumping_w !== undefined && current.irrigation_pumping_w !== undefined;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -32,7 +34,8 @@ function Monitoring() {
         <Stat label="Pumped this run" value={m3(run.kpis.pumped_from_lower_m3)} hint={`${mwh(run.kpis.return_pump_consumption_wh)} used`} />
         <Stat label="Raw withdrawal now" value={m3(current.supply_withdrawal_m3)} />
         <Stat label="Leakage (simulated truth)" value={m3(current.supply.municipal.leakage_m3)} hint="unmetered; not visible to detectors" tone={current.supply.municipal.leakage_m3 > 0 ? 'bad' : 'default'} />
-        <Stat label="Distribution pumping" value={mw(current.distribution_pumping_w)} />
+        <Stat label="Distribution pumping" value={mw(current.distribution_pumping_w)}
+          hint={split ? `water ${mw(current.water_distribution_pumping_w ?? 0)} · irrigation ${mw(current.irrigation_pumping_w ?? 0)} · dynamic lift` : 'run before DR-001: fixed surrogate lift'} />
       </div>
       <TwinCard kinds={['pumping']} step={current} />
       <Card icon={Table} title="Supply by priority" subtitle="Selected hour and whole run">
@@ -74,6 +77,12 @@ function Monitoring() {
           <TimeChart labels={series.labels} step={step} yName="m³/h" series={[
             ...CATEGORIES.map(([c, label, color]) => ({ name: label, data: series.supplyDeliveredM3(c), color, type: 'bar' as const, stack: 'd' })),
             { name: 'Leakage (simulated truth)', data: series.leakageM3, color: ENTITY.leakage, dashed: true }]} />
+        </Card>
+        <Card className="lg:col-span-2" icon={Zap} title="Distribution pumping power" subtitle={split ? 'MW from dynamic lift; plant-side 11 kV load' : 'MW; run predates the water / irrigation split'}>
+          <TimeChart labels={series.labels} step={step} yName="MW" series={split ? [
+            { name: 'Water distribution', data: series.waterDistributionPumpingMw, color: ENTITY.municipal, area: true, stack: 'p' },
+            { name: 'Irrigation', data: series.irrigationPumpingMw, color: ENTITY.agricultural, area: true, stack: 'p' }] : [
+            { name: 'Distribution pumping', data: series.distributionPumpingMw, color: ENTITY.municipal, area: true }]} />
         </Card>
       </div>
     </div>

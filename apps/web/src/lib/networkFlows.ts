@@ -58,7 +58,8 @@ export function linkFlow(source: string, target: string, type: string, s: Step):
     const served = s.load_served_w;
     if (/P2-GEN00\d/.test(source)) { const i = idx(source); return power(s.hydro_unit_power_w[i] ?? 0, `hydro_unit_power_w[${i}]`); }
     if (/P2-FPV0\d\d/.test(source)) { const i = idx(source); return power(s.solar_block_ac_w[i] ?? 0, `solar_block_ac_w[${i}]`); }
-    const local11 = sum(served, ['return_pump', 'water_infrastructure', 'station_auxiliary']);
+    // DR-001: distribution and irrigation pumping are separate plant-side 11 kV loads on BUS001.
+    const local11 = sum(served, ['return_pump', 'water_infrastructure', 'water_distribution_pumping', 'irrigation_pumping', 'station_auxiliary']);
     if (source === 'HG001-P3-BUS001' && target === 'HG001-P3-TRF001') return power(s.generation_used_w - local11, 'generation_used_w − 11 kV local loads');
     if (source === 'HG001-P3-TRF001') return power(s.generation_used_w - local11, 'generation_used_w − 11 kV local loads');
     if (source === 'HG001-P3-BUS002' && target === 'HG001-P3-GRD001') return power(s.export_w - s.import_w, 'export_w − import_w');
@@ -71,11 +72,11 @@ export function linkFlow(source: string, target: string, type: string, s: Step):
     if (source === 'HG001-P3-FDR001') return power(s.pump_unit_power_w[0] ?? 0, 'pump_unit_power_w[0]');
     if (source === 'HG001-P3-BUS001' && target === 'HG001-P3-FDR002') return power(s.pump_unit_power_w[1] ?? 0, 'pump_unit_power_w[1]');
     if (source === 'HG001-P3-FDR002') return power(s.pump_unit_power_w[1] ?? 0, 'pump_unit_power_w[1]');
-    if (source === 'HG001-P3-BUS001' && target === 'HG001-P3-FDR003') return power(sum(served, ['water_infrastructure']), 'load_served_w.water_infrastructure', true);
+    if (source === 'HG001-P3-BUS001' && target === 'HG001-P3-FDR003') return power(sum(served, ['water_infrastructure', 'water_distribution_pumping', 'irrigation_pumping']), 'load_served_w water_infrastructure + water_distribution_pumping + irrigation_pumping', true);
     if (source === 'HG001-P3-FDR003') {
-      if (/P4-(WTP|STP|ITP|ETP)/.test(target)) return power(served.water_infrastructure ?? 0, 'load_served_w.water_infrastructure (all plants)', true);
+      if (/P4-(WTP|STP|ITP|ETP)/.test(target)) return power(sum(served, ['water_infrastructure', 'water_distribution_pumping']), 'load_served_w water_infrastructure + water_distribution_pumping (all plants)', true);
       if (/P4-MZN/.test(target)) return power(sum(served, ['residential', 'commercial']), 'load_served_w residential + commercial (all zones)', true);
-      if (/P4-AZN/.test(target)) return power(served.agricultural ?? 0, 'load_served_w.agricultural (all zones)', true);
+      if (/P4-AZN/.test(target)) return power(sum(served, ['agricultural', 'irrigation_pumping']), 'load_served_w agricultural + irrigation_pumping (all zones)', true);
       if (target === 'HG001-P4-IND001') return power(served.industrial ?? 0, 'load_served_w.industrial');
     }
     return null;
