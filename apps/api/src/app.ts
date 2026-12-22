@@ -12,6 +12,8 @@ import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "
 import { projectForecastHistory } from "./services/forecast.js";
 import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js";
 import { getChunk, listDocuments, searchKnowledge, UNTRUSTED_NOTE } from "./repositories/knowledge.js";
+import { conversationContext, getConversation, saveTurn } from "./repositories/assistant.js";
+import { randomUUID } from "node:crypto";
 
 export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[] };
 class NotFound extends Error {}
@@ -153,6 +155,21 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     await persistAssessment(pool, assessment);
     res.json(assessment);
   }));
+  // B5-B7 central assistant: knowledge + run evidence, labelled statements, bounded per-conversation context.
+  app.post("/api/assistant/ask", route(async (req, res) => {
+    const request = v1.assistantAskRequest.parse(req.body);
+    const runId = request.context.simulation_run_id ?? null;
+    if (runId) found(await getRun(pool, runId), "Run");
+    await ensureKnowledgeIndex(deps);
+    const conversationId = request.conversation_id ?? randomUUID();
+    const { turnIndex, history } = await conversationContext(pool, conversationId);
+    const result = await intelligence.ask({ question: request.question, conversation_id: conversationId, turn_index: turnIndex,
+      context: request.context, history });
+    await saveTurn(pool, result);
+    res.json(result);
+  }));
+  app.get("/api/assistant/conversations/:conversationId", route(async (req, res) =>
+    res.json(found(await getConversation(pool, uuid.parse(req.params.conversationId)), "Conversation"))));
   app.get("/api/runs/:runId/assessments", route(async (req, res) => res.json(await listAssessments(pool, uuid.parse(req.params.runId)))));
 
   // B4 knowledge index (RAG): allowlisted engineering documents in pgvector; retrieved text is untrusted data.

@@ -25,6 +25,27 @@ def observable(state):
     return state
 
 
+STEP_FIELDS = ('step_index', 'timestamp_utc', 'interval_end_utc', 'reasons', 'flags', 'rainfall_mm', 'poa_w_m2',
+               'upper_storage_start_m3', 'upper_storage_end_m3', 'lower_storage_start_m3', 'lower_storage_end_m3',
+               'natural_inflow_m3', 'turbine_release_m3', 'upper_spill_m3', 'lower_spill_m3', 'pump_withdrawal_m3',
+               'pump_return_arrival_m3', 'supply_withdrawal_m3', 'supply', 'water_distribution_pumping_w', 'irrigation_pumping_w',
+               'pumping_stages', 'hydro_power_w', 'hydro_unit_status', 'solar_ac_w', 'curtailed_solar_w', 'curtailed_hydro_w',
+               'pump_power_w', 'pump_unit_status', 'load_demand_w', 'load_served_w', 'load_unserved_w', 'import_w', 'export_w',
+               'losses_w', 'main_transformer_loading_fraction', 'distribution_transformer_loading_fraction',
+               'distribution_transformers_available')
+
+
+def observable_step(step):
+    """Allowlisted step fields (new engine fields stay hidden until reviewed), minus unmetered truth."""
+    out = json.loads(json.dumps({k: step[k] for k in STEP_FIELDS if k in step}))
+    out['reasons'] = [r for r in out.get('reasons', []) if r not in HIDDEN_REASONS]
+    out['flags'] = [r for r in out.get('flags', []) if r not in HIDDEN_REASONS]
+    for entry in (out.get('supply') or {}).values():
+        for hidden in ('leakage_m3', 'distribution_loss_m3'):
+            entry.pop(hidden, None)
+    return out
+
+
 def observable_run(run):
     """Run record without truth-only fields (total leakage volume, leak reason)."""
     run = json.loads(json.dumps(run))
@@ -55,6 +76,7 @@ class HttpEvidence:
     def comparisons(self, run_id): return self._get(f'/api/runs/{run_id}/comparisons')
     def inspections(self, asset_code=None): return self._get('/api/inspection/images', asset_code=asset_code)
     def graph(self): return self._get('/api/registry/graph')
+    def steps(self, run_id): return self._get(f'/api/runs/{run_id}/steps', **{'from': 0, 'to': 71})
 
     def forecast(self, run_id, step):
         request = urllib.request.Request(f'{self.base}/api/runs/{run_id}/forecast',
@@ -91,6 +113,7 @@ class LocalEvidence:
                 'water': {'supply': s['supply']}, 'active_events': s['active_events'], 'reasons': s['reasons'], 'flags': s['flags']}
 
     def anomalies(self, run_id): return self.monitoring['anomalies']
+    def steps(self, run_id): return self.result['steps']
 
     def observations(self, run_id, asset_code, metric=None):
         return [o for o in self.monitoring['observations'] if o['asset_code'] == asset_code and (metric is None or o['metric_code'] == metric)]

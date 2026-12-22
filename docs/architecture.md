@@ -9,7 +9,7 @@ Each phase has collection, inspection, anomaly detection and analysis modules.
 4 Water: WNTR/EPANET, leak detection, allocation and pumped storage.
 P1 -> P2/P4; P2 -> P3/P4; P3 -> P2/P4; P4 -> P1/P3. Feedback applies to next timestep, not an unbounded recursive event loop. Use explicit scenario and time identifiers. Pumping consumes more energy than recoverable generation.
 ## AI
-LangChain RAG with pgvector and document citations; structured telemetry via validated tools; LangGraph for bounded scenario orchestration. LLM provider undecided. Human review for all operational recommendations.
+Hybrid RAG in pgvector with document citations (ADR 0011); structured telemetry via validated tools; bounded LangGraph orchestration with a deterministic plan and at most one checked LLM synthesis per question (ADR 0012). LLM provider is configurable and optional (B1). Human review for all operational recommendations; no actuation path.
 ## Visualization
 CesiumJS 2D/3D GIS; separate Three.js equipment view sharing selected asset state. Use local GeoJSON first; external terrain/imagery credentials optional.
 ## Uploads

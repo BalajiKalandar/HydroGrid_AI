@@ -301,3 +301,56 @@ export const knowledgeSearchResult = z.object({
   untrusted_content:z.literal(true),note:z.string().min(1),
 }).strict();
 export type KnowledgeSearchResult = z.infer<typeof knowledgeSearchResult>;
+
+// ---- B5-B7 central assistant (additive; POST /api/assistant keeps the aiAssessment contract) ----
+export const statementKind = z.enum(["approved_knowledge","simulated_observation","calculated_result","forecast",
+  "detector_inference","llm_hypothesis","recommendation"]);
+export const assistantContext = z.object({
+  simulation_run_id:z.string().uuid().nullable().optional(), step_index:z.number().int().min(0).max(71).nullable().optional(),
+  asset_code:assetCode.nullable().optional(), phase:phaseTag.nullable().optional(), as_of_step:z.number().int().min(0).max(71).nullable().optional(),
+}).strict();
+/** Public request. Omit conversation_id to start a conversation; reuse the returned one for follow-ups. */
+export const assistantAskRequest = z.object({
+  question:z.string().trim().min(1).max(2000), conversation_id:z.string().uuid().optional(), context:assistantContext.default({}),
+}).strict();
+export const assistantScope = z.object({
+  simulation_run_id:z.string().uuid().nullable(), step_index:z.number().int().nonnegative().nullable(), asset_code:assetCode.nullable(),
+  phase:phaseTag.nullable(), as_of_step:z.number().int().nonnegative().nullable(), scenario_id:z.string().nullable(),
+  inherited:z.array(z.enum(["asset_code","step_index","phase","intents"])),
+  history_turns_used:z.number().int().nonnegative(), history_turns_isolated:z.number().int().nonnegative(),
+}).strict();
+export const centralStatement = z.object({
+  statement_id:z.string().uuid(), ref:z.string().regex(/^[SH]\d+$/), kind:statementKind, text:z.string().min(1),
+  evidence_refs:z.array(z.string().uuid()), citation_refs:z.array(z.string().uuid()), knowledge_status:knowledgeStatus.nullable(),
+  requires_human_approval:z.boolean(),
+}).strict().refine(s=>s.evidence_refs.length+s.citation_refs.length>0,"Statement without evidence")
+  .refine(s=>s.requires_human_approval===(s.kind==="recommendation"),"Recommendations, and only they, need approval");
+export const centralAnswer = z.object({
+  schema_version:z.literal("1.0.0"), answer_id:z.string().uuid(), conversation_id:z.string().uuid(), turn_index:z.number().int().nonnegative(),
+  question:z.string().min(1), created_at_utc:z.string().endsWith("Z"), scope:assistantScope, intents:z.array(z.string()),
+  route:z.enum(["knowledge","run","combined","unanswerable"]), answer:z.string().min(1), answer_statement_refs:z.array(z.string()),
+  statements:z.array(centralStatement),
+  evidence:z.array(z.object({evidence_id:z.string().uuid(),tool:z.string().min(1),args:z.record(z.unknown()),
+    retrieved_at_utc:z.string(),summary:z.string()}).strict()),
+  citations:z.array(z.object({chunk_id:z.string().uuid(),path:z.string(),title:z.string(),section:z.string(),status:knowledgeStatus,
+    superseded_by:z.string().nullable(),revision:z.string().nullable(),source_type:z.string(),excerpt:z.string(),
+    vector_similarity:finite.nullable(),quoted:z.boolean()}).strict()),
+  missing_evidence:z.array(z.string()), limitations:z.array(z.string()).min(1),
+  approval_required:z.boolean(), actuation:z.literal("none"), llm_used:z.boolean(),
+  generated_by:z.enum(["central_deterministic_v1","central_langgraph_v1"]), provenance:z.enum(["calculated","ai_derived"]),
+  metrics:z.object({latency_ms:z.number().int().nonnegative(),llm_calls:z.number().int().min(0).max(1),
+    input_tokens:z.number().int().nonnegative().nullable(),output_tokens:z.number().int().nonnegative().nullable(),
+    tool_calls:z.number().int().nonnegative(),knowledge_queries:z.number().int().min(0).max(1)}).strict(),
+}).strict().superRefine((a,ctx)=>{
+  const ev=new Set(a.evidence.map(e=>e.evidence_id)), ch=new Set(a.citations.map(c=>c.chunk_id));
+  for (const s of a.statements) {
+    if (!s.evidence_refs.every(r=>ev.has(r)) || !s.citation_refs.every(r=>ch.has(r))) ctx.addIssue({code:"custom",message:`Unresolved reference in ${s.ref}`});
+  }
+  if (a.approval_required !== a.statements.some(s=>s.kind==="recommendation")) ctx.addIssue({code:"custom",message:"approval_required mismatch"});
+});
+export type CentralAnswer = z.infer<typeof centralAnswer>;
+/** API -> intelligence: request plus the bounded history the API stores (scopes only, never prior answers). */
+export const assistantAskInternal = z.object({
+  question:z.string().min(1).max(2000), conversation_id:z.string().uuid(), turn_index:z.number().int().nonnegative(),
+  context:assistantContext, history:z.array(z.object({question:z.string(),intents:z.array(z.string()),scope:z.record(z.unknown())}).strict()).max(6),
+}).strict();

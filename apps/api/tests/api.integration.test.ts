@@ -78,7 +78,7 @@ after(async () => {
 });
 
 test("migrations apply once, keep the legacy table, and refuse drift", async () => {
-  assert.deepEqual((await migrate(pool)).applied, [1, 2, 3, 4]);
+  assert.deepEqual((await migrate(pool)).applied, [1, 2, 3, 4, 5]);
   assert.deepEqual((await migrate(pool)).applied, []);
   // 0003: pgvector is installed alongside PostGIS and usable (distance operator and HNSW index).
   const ext = (await pool.query("SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'vector') ORDER BY 1")).rows.map(r => r.extname);
@@ -252,7 +252,7 @@ test("demo reset is opt-in, phrase-guarded, deletes only simulation data and res
     assert.ok(reset.body.deleted.simulation_runs > 0 && reset.body.event_published);
     for (const table of ["simulation_runs", "simulation_steps", "metric_records", "comparisons", "comparison_runs"]) assert.equal(await count(table), 0, table);
     assert.equal(await count("registry_assets"), 84, "registry untouched");
-    assert.equal(await count("schema_migrations"), 4, "schema untouched");
+    assert.equal(await count("schema_migrations"), 5, "schema untouched");
     await new Promise(resolve => setTimeout(resolve, 300));
     await Promise.all(pending);
     assert.equal(resetEvents.at(-1)?.runsAtReceipt, 0, "reset event published after the delete committed");
@@ -467,4 +467,74 @@ test("knowledge index: idempotent incremental re-index and labelled hybrid searc
   assert.equal((await http("GET", "/api/knowledge/search?q=x")).status, 400);
   assert.equal((await http("GET", "/api/knowledge/search?q=pumping&statuses=approved")).status, 400);
   assert.equal((await http("GET", "/api/knowledge/chunks/00000000-0000-4000-8000-000000000000")).status, 404);
+});
+
+test("central assistant: validated answers, per-conversation bounded history of scopes, isolation fields and errors", async () => {
+  const runId = (await http("GET", "/api/runs?scenario_id=SCN-009")).body[0].simulation_run_id;
+  const seen: any[] = [];
+  const citation = "55555555-5555-4555-8555-555555555555";
+  const make = (req: any, extra: any = {}) => ({
+    schema_version: "1.0.0", answer_id: crypto.randomUUID(), conversation_id: req.conversation_id, turn_index: req.turn_index,
+    question: req.question, created_at_utc: "2025-01-01T00:00:00Z",
+    scope: { simulation_run_id: req.context.simulation_run_id ?? null, step_index: null, asset_code: req.context.asset_code ?? null, phase: null,
+      as_of_step: null, scenario_id: null, inherited: [], history_turns_used: 0, history_turns_isolated: 0 },
+    intents: ["knowledge"], route: "knowledge", answer: "stub", answer_statement_refs: ["S1"],
+    statements: [{ statement_id: crypto.randomUUID(), ref: "S1", kind: "approved_knowledge", text: "stub", evidence_refs: [], citation_refs: [citation],
+      knowledge_status: "current_approved", requires_human_approval: false }],
+    evidence: [], citations: [{ chunk_id: citation, path: "docs/closed-loop.md", title: "t", section: "s", status: "current_approved", superseded_by: null,
+      revision: "abc", source_type: "safety_constraints", excerpt: "x", vector_similarity: 0.8, quoted: true }],
+    missing_evidence: [], limitations: ["stub"], approval_required: false, actuation: "none", llm_used: false,
+    generated_by: "central_deterministic_v1", provenance: "calculated",
+    metrics: { latency_ms: 5, llm_calls: 0, input_tokens: null, output_tokens: null, tool_calls: 0, knowledge_queries: 1 }, ...extra });
+  let mutate = (a: any) => a;
+  const stubbed = createApp({ ...deps, intelligence: { ...intelligence, ask: async (req: any) => {
+    seen.push(req);
+    const { centralAnswer } = (await import("@hydrogrid/contracts")).v1;
+    const parsed = centralAnswer.safeParse(mutate(make(req)));
+    if (!parsed.success) { const { UpstreamError } = await import("../src/clients/intelligence.js"); throw new UpstreamError(-1, parsed.error.issues); }
+    return parsed.data; } } }).listen(0);
+  await new Promise(resolve => stubbed.once("listening", resolve));
+  const url = `http://127.0.0.1:${(stubbed.address() as AddressInfo).port}`;
+  const ask = async (body: unknown) => {
+    const r = await fetch(`${url}/api/assistant/ask`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: r.status, body: await r.json() as any };
+  };
+  try {
+    const first = await ask({ question: "What must happen before any recommendation is applied?" });
+    assert.equal(first.status, 200);
+    const conversation = first.body.conversation_id;
+    assert.equal(first.body.turn_index, 0);
+    assert.deepEqual(seen[0].history, [], "new conversation has no history");
+    for (let i = 1; i <= 7; i++) {
+      const r = await ask({ question: `follow-up ${i}`, conversation_id: conversation,
+        context: { simulation_run_id: runId, asset_code: "HG001-P4-MZN001" } });
+      assert.equal(r.status, 200);
+      assert.equal(r.body.turn_index, i);
+    }
+    const last = seen.at(-1);
+    assert.equal(last.history.length, 6, "history bounded to six turns");
+    assert.deepEqual(Object.keys(last.history[0]).sort(), ["intents", "question", "scope"], "scopes only; prior answers never re-sent");
+    assert.equal(last.history.at(-1).scope.simulation_run_id, runId);
+    const stored = await fetch(`${url}/api/assistant/conversations/${conversation}`);
+    const turns = ((await stored.json()) as any).turns;
+    assert.equal(turns.length, 8);
+    assert.ok(turns.every((t: any) => t.actuation === "none"));
+    // A different conversation starts clean.
+    const other = await ask({ question: "Another topic", context: { simulation_run_id: runId } });
+    assert.notEqual(other.body.conversation_id, conversation);
+    assert.deepEqual(seen.at(-1).history, []);
+    // Malformed upstream answers are rejected, not stored.
+    mutate = a => ({ ...a, statements: [{ ...a.statements[0], citation_refs: ["66666666-6666-4666-8666-666666666666"] }] });
+    assert.equal((await ask({ question: "q", conversation_id: conversation })).status, 502);
+    mutate = a => ({ ...a, statements: [{ ...a.statements[0], kind: "recommendation" }] });  // recommendation without approval flag
+    assert.equal((await ask({ question: "q", conversation_id: conversation })).status, 502);
+    mutate = a => a;
+    assert.equal(((await (await fetch(`${url}/api/assistant/conversations/${conversation}`)).json()) as any).turns.length, 8);
+    assert.equal((await ask({ question: "" })).status, 400);
+    assert.equal((await ask({ question: "q", context: { asset_code: "pump 2" } })).status, 400);
+    assert.equal((await ask({ question: "q", context: { simulation_run_id: "00000000-0000-4000-8000-000000000000" } })).status, 404);
+    assert.equal((await fetch(`${url}/api/assistant/conversations/00000000-0000-4000-8000-000000000000`)).status, 404);
+  } finally {
+    stubbed.close();
+  }
 });
