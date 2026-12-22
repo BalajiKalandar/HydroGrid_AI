@@ -32,7 +32,7 @@ try {
   log.warn({ err: error }, "registry not loaded yet; POST /api/registry/sync once intelligence is available");
 }
 
-const server = createApp(deps, { allowDemoReset: config.ALLOW_DEMO_RESET }).listen(config.API_PORT, config.API_HOST, () => log.info(`API on ${config.API_PORT}`));
+const server = createApp(deps, { allowDemoReset: config.ALLOW_DEMO_RESET, corsOrigins: config.CORS_ORIGINS }).listen(config.API_PORT, config.API_HOST, () => log.info(`API on ${config.API_PORT}`));
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => server.close(async () => {
     await deps.events.close().catch(() => undefined);

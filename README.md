@@ -1,45 +1,51 @@
 # HydroGrid AI
 
-AI-powered closed-loop water-energy nexus digital twin. Synthetic-first.
-Monitoring, simulation and decision support only. This is a scaffold, not a
-validated engineering system.
+Closed-loop water–energy digital twin of **HG-001**, a fictional Maharashtra case with an upper and a
+lower reservoir, 12 MW hydro, 8 MW AC floating solar, 10 MW return pumps, an 11/33 kV network and
+water supply for 50,000 people. Everything is **synthetic**: simulation, monitoring and decision
+support only — no real plant, no calibrated accuracy, and no actuation of anything.
 
-## Docker quick start
+What works (MVP milestones M0–M7, see [acceptance report](docs/ACCEPTANCE.md)):
 
-Docker Desktop with Linux containers and Docker Compose are the runtime
-prerequisites. Copy .env.example to .env on a new checkout and set unique local
-credentials, keeping DATABASE_URL consistent. An ignored .env already exists on
-the current development machine.
+- Deterministic hourly engine: both reservoir balances, hydro/solar/pump physics, four dispatch
+  modes (water priority, grid priority, hybrid, manual) under shared safety limits, independent
+  water and electricity validation every hour; 10 scenarios (normal, flood, drought, high solar,
+  peak, turbine/pump failure, transformer overload, pipeline leak, grid outage).
+- API persistence (PostgreSQL/PostGIS, versioned migrations, MQTT events after commit), mode
+  comparison on identical inputs, guarded demo reset.
+- Simulated sensors, rule-based anomaly and leak detection on observations only, procedural
+  inspection imagery, and a deterministic (no-LLM) assistant that answers only from cited evidence.
+- Seven-screen web UI with a Cesium map, single-line diagram, phase tabs (monitoring, inspection,
+  anomalies, decision support), operations comparison and Central AI.
 
-```powershell
-docker compose up -d --build
-docker compose ps
-```
+## Run it
 
-All three applications and all three infrastructure services run in Docker:
-web (5173), API (3001), intelligence (8000), PostgreSQL/PostGIS (5440),
-MinIO (9000/9001) and MQTT (1883). PostgreSQL's internal port remains 5432.
-pgvector is intentionally deferred by user decision.
-
-- Client: http://127.0.0.1:5173
-- API health: http://127.0.0.1:3001/health
-- Intelligence docs: http://127.0.0.1:8000/docs
-- MinIO console: http://127.0.0.1:9001
+Docker Desktop (Linux containers) is the only prerequisite. On a new checkout copy `.env.example`
+to `.env` and set local credentials.
 
 ```powershell
-docker compose exec intelligence python -m pytest
-docker compose exec intelligence python /workspace/scripts/generate_demo.py
-docker compose exec intelligence python /workspace/scripts/generate_dispatch_demo.py
+docker compose up -d --build          # web 5173, API 3001, intelligence 8000, PostGIS 5440, MinIO 9000/9001, MQTT 1883
 ```
 
-Generated files appear in ignored data/generated. The Node image build runs
-TypeScript checks and the web production build. Containers serve a development
-scaffold, not a hardened production deployment.
+Open http://127.0.0.1:5173, then Operations → **Prepare demo**. The presenter runbook is
+[docs/DEMO.md](docs/DEMO.md).
 
-Read AGENTS.md, [architecture](docs/architecture.md),
-[closed-loop design](docs/closed-loop.md), [handover](docs/HANDOVER.md),
-[development status](docs/DEVELOPMENT_STATUS.md) and
-[known issues](docs/KNOWN_ISSUES.md) before feature development.
+## Verify
 
-## Approved engineering design
-See [implementation plan](docs/specifications/07-implementation-plan.md) and [MVP scope](docs/specifications/06-mvp-scope.md); the numbered specifications cover the case, registry, data, simulation and AI. Design approval is not implementation completion.
+```powershell
+docker compose run --rm --no-deps intelligence python -m pytest        # engine, monitoring, AI (87)
+docker compose run --rm --no-deps api pnpm test                         # API integration (15)
+docker compose run --rm --no-deps -w /workspace api pnpm test:contracts # shared contracts (8)
+docker compose run --rm --no-deps web pnpm test                         # UI logic (7)
+docker compose -f tools/visual-check/compose.yaml run --rm --build browser   # rendered UI, screenshots
+docker compose -f tools/acceptance/compose.yaml run --rm acceptance          # spec 06 acceptance
+```
+
+From Git Bash, prefix commands that pass `-w /workspace` with `MSYS_NO_PATHCONV=1`.
+
+## Read next
+
+[Handover](docs/HANDOVER.md) · [development status](docs/DEVELOPMENT_STATUS.md) ·
+[known issues](docs/KNOWN_ISSUES.md) · [architecture](docs/architecture.md) ·
+[closed-loop design](docs/closed-loop.md) · [specifications](docs/specifications/07-implementation-plan.md) ·
+ADRs in [docs/adr](docs/adr). Contributors (human or agent) start with [AGENTS.md](AGENTS.md).

@@ -14,6 +14,8 @@ const env = z.object({
   MINIO_ROOT_USER: z.string().optional(),
   MINIO_ROOT_PASSWORD: z.string().optional(),
   INSPECTION_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{2,62}$/).default("hydrogrid-inspection"),
+  // Browser origins allowed to call the API (comma-separated).
+  CORS_ORIGINS: z.string().default("http://localhost:5173,http://127.0.0.1:5173").transform(v => v.split(",").map(s => s.trim()).filter(Boolean)),
   // Destructive demo reset (deletes persisted simulation runs) is opt-in; local Compose enables it.
   ALLOW_DEMO_RESET: z.enum(["true", "false"]).default("false").transform(v => v === "true"),
 });

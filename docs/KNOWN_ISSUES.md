@@ -14,6 +14,21 @@ Exact coordinates, lower flood/crest and vertical offset remain unresolved or
 explicit provisional inputs. (Superseded: the representative registry was accepted
 at M2; see the M2 section above.)
 
+## Open items after M7 (MVP complete)
+
+Product decisions still open: LLM provider for the assistant (deterministic today); optional
+basemap/terrain credentials; whether to add Three.js equipment views, 24 h forecasting, sensor-fault
+injection and a held-out inspection set before any wider demo. Engineering items from the
+specifications remain provisional (coordinates, lower flood/crest, spill ratings, line/pipe
+parameters, efficiency maps); no pandapower/WNTR solvers; no authentication or production images.
+
+- First request after a Docker Desktop restart can be slow (one 17.8 s observation, not
+  reproducible warm); prepare the demo before presenting.
+- In the dense eastern equipment cluster, a selected asset's label can overlap the lower-reservoir
+  label; alarm labels are placed clear of the cluster.
+- The clean-start acceptance stack builds its own images and needs ~41 s plus free ports
+  13001/15173/15440/18000/19000-19001/11883.
+
 ## Implementation update (M6)
 
 - No LLM: the assistant is deterministic keyword routing over evidence tools; the provider is

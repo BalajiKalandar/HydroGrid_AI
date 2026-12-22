@@ -82,6 +82,9 @@ from evidence (no LLM). Load inspection images once with `POST /api/inspection/s
 button in any Inspection tab); demo reset keeps them. Assistant: `POST /api/assistant` with
 `{"question":"Are we losing water anywhere?","simulation_run_id":"<id>","step_index":20}`.
 The intelligence service reads evidence from the API via API_URL (set in docker-compose.yml).
+M7: acceptance runner and clean-start procedure in [ACCEPTANCE.md](ACCEPTANCE.md); jury
+runbook in [DEMO.md](DEMO.md). Both tools/ projects are standalone and never modify the app stack;
+the acceptance runner only resets data when `ALLOW_RESET=true` (use it on the clean-start stack).
 Visual smoke check (separate Compose project, see tools/visual-check/README.md):
 `docker compose -f tools/visual-check/compose.yaml run --rm --build browser`. Rebuild the web image
 after source changes (`docker compose up -d --build web`); UI logic tests:

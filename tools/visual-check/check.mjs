@@ -5,13 +5,15 @@ import { chromium } from 'playwright';
 import { startProxy } from './proxy.mjs';
 
 const OUT = '/check/output';
-const BASE = 'http://localhost:5173';
+const WEB_PORT = Number(process.env.WEB_PORT ?? 5173);
+const API_PORT = Number(process.env.API_PORT ?? 3001);
+const BASE = `http://localhost:${WEB_PORT}`;
 const SCREENS = ['Overview', 'P1 Watershed', 'P2 Generation', 'P3 Electrical', 'P4 Water', 'Operations', 'Central AI'];
 const RUN_LABEL = process.env.RUN_LABEL ?? 'SCN-004 · Water priority';
 const HOUR = Number(process.env.HOUR ?? 8); // 1-based hour on the timeline
 
 mkdirSync(OUT, { recursive: true });
-await startProxy([5173, 3001], process.env.TARGET_HOST ?? 'host.docker.internal');
+await startProxy([WEB_PORT, API_PORT], process.env.TARGET_HOST ?? 'host.docker.internal');
 // SwiftShader gives Cesium a software WebGL context in a GPU-less container.
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 2300 } });
@@ -102,7 +104,7 @@ try {
   await browser.close();
 }
 
-writeFileSync(`${OUT}/report.json`, JSON.stringify({ checked_at_utc: new Date().toISOString(), run: RUN_LABEL, hour: HOUR, screenshots: shots, issues }, null, 2));
+writeFileSync(`${OUT}/report.json`, JSON.stringify({ checked_at_utc: new Date().toISOString(), web_port: WEB_PORT, api_port: API_PORT, run: RUN_LABEL, hour: HOUR, screenshots: shots, issues }, null, 2));
 console.log(`screenshots: ${shots.length}, issues: ${issues.length}`);
 for (const i of issues) console.log(`  [${i.screen}] ${i.kind}: ${i.text}`);
 process.exit(issues.length ? 1 : 0);

@@ -1,5 +1,23 @@
 ﻿# Development status
 
+## M7 implementation update — 2026-12-22
+
+M7 complete. All MVP milestones M0–M7 are implemented. Acceptance against spec 06 is automated
+(`tools/acceptance`, standalone Compose project) and documented in [ACCEPTANCE.md](ACCEPTANCE.md):
+on a clean start (real compose file, separate project, empty volumes, shifted ports; up in 41 s)
+**13/13 checks passed**, including reset/repeat and the rendered UI; on the development stack 12
+passed and reset was reported `verified_by_test` so user runs were not deleted. Identical requests
+produced identical run IDs on both stacks. Presenter runbook: [DEMO.md](DEMO.md), with measured
+numbers only.
+
+Changes in M7: configurable API CORS origins (`CORS_ORIGINS`, needed for the clean-start UI);
+visual check ports configurable; map alarm labels made legible (white on red, placed beside the
+equipment cluster); README rewritten to the implemented state. A one-off 17.8 s request right after
+a Docker Desktop restart did not reproduce (0.3 s warm); the runbook warms the engine first.
+
+Verification: Python 87, API integration 15, contracts 8, web 7, visual check 12 screenshots / 0
+issues, acceptance 13/13 (clean start). Remaining limits are listed in KNOWN_ISSUES.md.
+
 ## M6 implementation update — 2026-12-21
 
 M6 complete with the user's choices: deterministic assistant now (LLM provider later) and

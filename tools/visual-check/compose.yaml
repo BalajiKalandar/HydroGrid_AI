@@ -11,6 +11,8 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]
     environment:
       TARGET_HOST: host.docker.internal
+      WEB_PORT: "5173"
+      API_PORT: "3001"
     shm_size: "1gb"
     volumes:
       - ./output:/check/output

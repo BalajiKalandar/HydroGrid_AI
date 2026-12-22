@@ -92,7 +92,13 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       }
       entity.label!.text = new Cesium.ConstantProperty(style.label ?? feature.properties.asset_code);
       entity.label!.show = new Cesium.ConstantProperty(selected || !!style.label);
-      entity.label!.fillColor = new Cesium.ConstantProperty(style.alert ? Cesium.Color.RED : Cesium.Color.fromCssColorString('#0f172a'));
+      // Alarms must read at a glance: white on red, bold, lifted above and drawn in front of nearby markers.
+      entity.label!.fillColor = new Cesium.ConstantProperty(style.alert ? Cesium.Color.WHITE : Cesium.Color.fromCssColorString('#0f172a'));
+      entity.label!.backgroundColor = new Cesium.ConstantProperty(style.alert ? Cesium.Color.fromCssColorString('#dc2626') : Cesium.Color.WHITE.withAlpha(0.85));
+      entity.label!.font = new Cesium.ConstantProperty(style.alert ? 'bold 13px sans-serif' : '12px sans-serif');
+      // Alarm labels sit to the right of the asset, clear of the dense equipment markers they would hide behind.
+      entity.label!.horizontalOrigin = new Cesium.ConstantProperty(style.alert ? Cesium.HorizontalOrigin.LEFT : Cesium.HorizontalOrigin.CENTER);
+      entity.label!.pixelOffset = new Cesium.ConstantProperty(style.alert ? new Cesium.Cartesian2(70, 0) : new Cesium.Cartesian2(0, -18));
     }
     v.scene.requestRender();
   }, [step, selectedId, features, alarms]);

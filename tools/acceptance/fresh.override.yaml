@@ -1,0 +1,24 @@
+# Clean-start acceptance stack: the real docker-compose.yml under a separate project name with fresh
+# volumes and shifted host ports, so it can run beside (and never touch) the development stack.
+#
+#   docker compose -p hydrogrid-fresh -f docker-compose.yml -f tools/acceptance/fresh.override.yaml up -d --build --wait
+#   ... run acceptance with WEB_PORT=15173 API_PORT=13001 ALLOW_RESET=true ...
+#   docker compose -p hydrogrid-fresh -f docker-compose.yml -f tools/acceptance/fresh.override.yaml down -v --rmi local
+services:
+  web:
+    environment:
+      VITE_API_URL: http://localhost:13001
+    ports: !override ["127.0.0.1:15173:5173"]
+  api:
+    environment:
+      CORS_ORIGINS: http://localhost:15173,http://127.0.0.1:15173
+    ports: !override ["127.0.0.1:13001:3001"]
+  intelligence:
+    ports: !override ["127.0.0.1:18000:8000"]
+    volumes: !reset []
+  db:
+    ports: !override ["127.0.0.1:15440:5432"]
+  minio:
+    ports: !override ["127.0.0.1:19000:9000", "127.0.0.1:19001:9001"]
+  mqtt:
+    ports: !override ["127.0.0.1:11883:1883"]

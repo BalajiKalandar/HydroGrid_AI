@@ -10,7 +10,7 @@ import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
 
-export type AppOptions = { allowDemoReset: boolean };
+export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[] };
 class NotFound extends Error {}
 class Forbidden extends Error {}
 class Unavailable extends Error {}
@@ -22,7 +22,7 @@ const found = <T>(value: T | null, what: string): T => { if (value === null) thr
 export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: false }) {
   const { pool, intelligence } = deps;
   const app = express();
-  app.use(cors({ origin: ["http://localhost:5173", "http://127.0.0.1:5173"] }));
+  app.use(cors({ origin: options.corsOrigins ?? ["http://localhost:5173", "http://127.0.0.1:5173"] }));
   app.use(express.json({ limit: "1mb" }));
 
   app.get("/health", (_req, res) => res.json({ status: "ok", service: "api", mode: "synthetic" }));
