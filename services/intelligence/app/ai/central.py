@@ -333,14 +333,41 @@ def excerpt_for(text, question, limit=360):
     return ' '.join(sentences[i] for i in best)[:limit]
 
 
+# Words that appear throughout the HG-001 corpus: matching only these does not mean a section answers the question.
+GENERIC = {'hg', '001', 'hg001', 'hydrogrid', 'system', 'water', 'energy', 'power', 'electricity', 'grid', 'plant', 'reservoir',
+           'reservoirs', 'dam', 'project', 'case', 'phase', 'synthetic', 'model', 'data', 'value', 'values', 'total', 'hour',
+           'hours', 'run', 'simulation', 'scenario', 'design', 'operation', 'operations', 'use', 'used', 'much', 'many',
+           # Meta words about asking, not about the subject.
+           'say', 'says', 'tell', 'show', 'give', 'describe', 'explain', 'mean', 'means', 'document', 'documents', 'doc', 'docs',
+           'spec', 'specs', 'specification', 'specifications', 'section', 'according', 'state', 'states', 'stated'}
+
+
+def distinctive_terms(question):
+    return {w for w in re.findall(r'[a-z0-9]+', question.lower()) if len(w) > 2 and w not in STOP and w not in GENERIC}
+
+
+def covers(chunk, terms):
+    """A section answers only if it shares the question's distinctive terms (at least two when the question has two)."""
+    if not terms:
+        return True
+    words = set(re.findall(r'[a-z0-9]+', f"{chunk['title']} {chunk['section']} {chunk['text']}".lower()))
+    # Shared 4-letter stem, so "costs"/"costing" or "pump"/"pumping" count.
+    stems = {w[:4] for w in words if len(w) >= 4}
+    hits = sum(1 for t in terms if t in words or (len(t) >= 4 and t[:4] in stems))
+    return hits >= min(2, len(terms))
+
+
 def knowledge_statements(results, semantic, include_history, question=''):
     out, used = [], 0
+    terms = distinctive_terms(question)
     for c in results:
         if used >= KNOWLEDGE_STATEMENTS:
             break
         if semantic and c.get('vector_similarity', 1) < MIN_SIMILARITY:
             continue
         if c['status'] in ('superseded', 'historical') and not include_history:
+            continue
+        if question and not covers(c, terms):
             continue
         excerpt = excerpt_for(c['text'], question)
         label = {'current_approved': 'approved', 'current': 'current', 'proposed': 'proposed (not approved)',

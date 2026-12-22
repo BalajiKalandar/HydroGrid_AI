@@ -38,3 +38,4 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
 - 2026-12-22 assistant follow-up intents and previous question; per-conversation turn queue; dev compose override: targeted pytest only.
 - 2026-12-22 run CSV export: node:test web suite (25 pass) and type-check only.
 - 2026-12-22 Ask Central AI deep links, printable run report: web node:test (27) and type-check only.
+- 2026-12-22 assistant distinctive-term coverage guard: test_central, test_evaluation, live check of 5 questions; B8 evaluation not re-run.

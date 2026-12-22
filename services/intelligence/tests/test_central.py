@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.ai.central import KINDS, MAX_TOOL_CALLS, answer, check_synthesis, resolve, Synthesis, unsupported_numbers
+from app.ai.central import covers, distinctive_terms, KINDS, MAX_TOOL_CALLS, answer, check_synthesis, resolve, Synthesis, unsupported_numbers
 from app.ai.evidence import LocalEvidence
 from app.ai.knowledge import LocalKnowledge
 from app.ai.provider import Settings
@@ -290,3 +290,11 @@ def test_pre_dr001_run_reports_missing_pumping_data(knowledge):
                  knowledge, T, settings=OFF)
     check_shape(out)
     assert any('predates the DR-001' in m for m in out['missing_evidence'])
+
+
+def test_sections_are_quoted_only_when_they_share_the_question_distinctive_terms():
+    chunk = {'title': 'Reservoirs', 'section': 'Upper', 'text': 'Upper minimum operating storage is 20 Mm3; pumping stops at the cutoff.'}
+    assert distinctive_terms('What did the HG-001 dam cost to build, in US dollars?') == {'cost', 'build', 'dollars'}
+    assert not covers(chunk, distinctive_terms('What did the HG-001 dam cost to build, in US dollars?'))
+    assert covers(chunk, distinctive_terms('What is the minimum operating storage of the upper reservoir?'))
+    assert covers(chunk, distinctive_terms('What does the spec say about pump cutoff?'))

@@ -10,8 +10,9 @@ pgvector.
 - **Number check.** The check on LLM numbers is conservative. It rejects derived values such as ratios,
   even correct ones; in the live run 1 of 12 answers was rejected this way. The fallback is deterministic
   and grounded but terse.
-- **Unanswerable questions without an LLM.** If an in-domain question has no answer in the corpus, the
-  deterministic path quotes the nearest sections instead of declining.
+- **Unanswerable questions.** A section is quoted only if it shares the question's distinctive terms (generic
+  HG-001 words such as water, reservoir or grid do not count); otherwise the answer reports that no document
+  matched. The check is lexical: a correct section phrased with entirely different words can be skipped.
 - **Evaluation size.** The B8 set is small (12 retrieval queries, 14 answer cases) and synthetic.
   Its numbers are counts, not accuracy.
 - **Concurrent turns.** The API queues questions per conversation (one API process), so simultaneous questions
