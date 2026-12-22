@@ -40,3 +40,4 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
 - 2026-12-22 MQTT outbox retry and `unpublished_runs` in readiness: API tsc, outbox unit tests (2), live broker stop/start check (republished within 30 s); H2 API integration not re-run.
 - 2026-12-22 authentication (viewer/operator) and uploads: type-checks only (user asked to defer testing). Needs H2, H6 and a live login/upload check.
 - 2026-12-22 upload search (migration 0007, intelligence /uploads/chunks): type-checks and one chunking smoke call only.
+- 2026-12-22 upload delete and self password change: type-checks only.
