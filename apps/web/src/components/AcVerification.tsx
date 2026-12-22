@@ -1,12 +1,13 @@
-import { Activity, Gauge, RefreshCw, Zap } from 'lucide-react';
-import { errorText, useAssets, useCreateRun } from '../api.ts';
+import { Activity, Gauge, Zap } from 'lucide-react';
+import { useAssets } from '../api.ts';
+import { RerunButton } from './Rerun.tsx';
 import { useApp } from '../store.ts';
 import { AC_BRANCHES, AC_BUSES, AC_LIMITS, acOf, acSeries, acSummaryOf, issueKind, loadingBand, NETWORK_STATUS, voltageBand, type AcStep, type Band } from '../lib/acflow.ts';
 import { istShort, mw, mwh, pct } from '../lib/format.ts';
 import { ENTITY, STATUS } from '../lib/palette.ts';
-import type { RunDetail, RunRequest, Step } from '../lib/types.ts';
+import type { RunDetail, Step } from '../lib/types.ts';
 import { TimeChart } from './Chart.tsx';
-import { Badge, Button, Card, Empty, Stat, Status, TABLE, type StatusKind } from './ui.tsx';
+import { Badge, Card, Empty, Stat, Status, TABLE, type StatusKind } from './ui.tsx';
 
 const BAND_STATUS: Record<Band, [StatusKind, string]> = {
   ok: ['ok', 'within limits'], warning: ['warn', 'warning'], violation: ['alarm', 'violation'], off: ['off', 'de-energised'],
@@ -157,22 +158,13 @@ function LoadingBar({ value, band }: { value?: number; band: Band }) {
 }
 
 function NotVerified({ run }: { run: RunDetail }) {
-  const create = useCreateRun();
-  const setRun = useApp(s => s.setRun);
-  const rerun = async () => {
-    const { schema_version = '1.0.0', scenario_id, dispatch_mode, duration_hours, start_utc, manual_pump_fraction } = { ...run, ...run.request };
-    const result = await create.mutateAsync({ schema_version, scenario_id: scenario_id as RunRequest['scenario_id'], dispatch_mode: dispatch_mode!, duration_hours: duration_hours!, start_utc: start_utc!,
-      ...(dispatch_mode === 'manual' && manual_pump_fraction != null ? { manual_pump_fraction } : {}), ac_load_flow: true });
-    setRun(result.run.simulation_run_id);
-  };
   return (
     <Card icon={Gauge} title="AC load-flow verification" subtitle="Optional check of bus voltages, line and transformer loading for the committed dispatch">
       <div className="flex flex-wrap items-center gap-3">
         <p className="flex-1 text-sm text-ink-2">This run used the simplified active-power balance only. Re-running the same scenario, mode and start with AC verification
           creates a separate run (the dispatch is identical; the AC result is added beside it).</p>
-        <Button onClick={rerun} disabled={create.isPending}><RefreshCw size={14} className={create.isPending ? 'animate-spin' : ''} />{create.isPending ? 'Simulating…' : 'Re-run with AC verification'}</Button>
+        <RerunButton run={run} flag="ac_load_flow" label="Re-run with AC verification" />
       </div>
-      {create.isError && <p className="mt-2 text-sm text-red-300">{errorText(create.error)}</p>}
     </Card>
   );
 }

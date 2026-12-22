@@ -1,5 +1,6 @@
 import { Droplet, Gauge, Table } from 'lucide-react';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
+import { HydraulicVerification } from '../components/HydraulicVerification.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
 import { TimeChart } from '../components/Chart.tsx';
 import { Card, Stat, TABLE } from '../components/ui.tsx';
@@ -18,8 +19,8 @@ const CATEGORIES: [SupplyCategory, string, string][] = [['environment', 'Environ
 const PRIORITY_ORDER: SupplyCategory[] = ['environment', 'municipal', 'industrial', 'agricultural'];
 
 function Monitoring() {
-  const { run, series, current, step } = useRunData();
-  if (!run || !series || !current) return null;
+  const { run, steps, series, current, step } = useRunData();
+  if (!run || !steps || !series || !current) return null;
   const w = run.summary.water_m3 as Record<string, Record<string, number> | number>;
   const delivered = w.delivered as Record<string, number>;
   const shortfall = w.shortfall as Record<string, number>;
@@ -60,8 +61,9 @@ function Monitoring() {
             })}
           </tbody>
         </table>
-        <p className="mt-3 text-xs text-ink-3">Simplified mass balance (not WNTR/EPANET): no pressures or service tanks. Wastewater is treated and discharged downstream; reuse is disabled until quality evidence exists.</p>
+        <p className="mt-3 text-xs text-ink-3">Supply ledger: simplified mass balance (no pressures or tank dynamics); runs with hydraulic verification add a WNTR pressure check below, without changing these numbers. Wastewater is treated and discharged downstream; reuse is disabled until quality evidence exists.</p>
       </Card>
+      <HydraulicVerification run={run} steps={steps} current={current} step={step} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card icon={Gauge} title="Return pumping" subtitle="Lower → upper, arrives next hour">
           <TimeChart labels={series.labels} step={step} yName="Pump MW" y2Name="Lower MCM" series={[

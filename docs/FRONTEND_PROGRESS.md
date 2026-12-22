@@ -10,6 +10,7 @@ migrations, synthetic configuration, shared contracts, `package.json` dependenci
 |---|---|---|
 | F1 Professional UI/UX | done | Dark control-room design system, new shell/navigation, KPI tiles, status indicators, chart system, playback timeline |
 | F2 Advanced GIS | done | Dark Cesium map, registry network layer with engine-driven animated flows, 2D / 3D relief, layers, hover tooltips, fly-to, legend, playback overlay |
+| F5 Hydraulic network verification | done | WNTR pressures, pumped-main lift/power and breaches on P4, pumping-energy gap vs ledger (DR-001) |
 | F4 Backend intelligence in the UI | done | AC load-flow verification (P3), 24 h forecast with mode ranking (Operations), LLM / rules authorship on Central AI |
 | F3 Engineering twins | done | Three.js / R3F twins for dam + hydropower, floating solar, pooling substation and return pumping, driven by engine steps, telemetry and alarms |
 
@@ -126,6 +127,35 @@ Known limits: where a rating is missing from registry design parameters the twin
 for the visual fraction only (see R3); no per-component thermal or vibration model (channels the engine does not
 simulate stay "not simulated"); twins render continuously while visible.
 
+## F5 — Hydraulic network verification (2026-12-22)
+
+Surfaces Codex's B3b WNTR check (`hydraulic_network` runs) on P4 Water, using only existing API responses.
+
+- **Run summary** (`summary.hydraulic`): hours solved, hours with violations (by kind), service pressure range against
+  15–40 m, max velocity against the 2 m/s warning, max pump lift, and pumping energy needed by the hydraulic check
+  versus the engine ledger with the ratio. When they differ, a note states the gap (SCN-001 hybrid 48 h: 56.5 vs
+  11.4 MWh, ×4.97), that the balance and KPIs are not changed by the check, and that decision DR-001 is open.
+- **Selected hour** (`step.hydraulic`): pressure, delivered/requested and leak for the 5 demand nodes (band bar), and
+  the 12 pumped mains grouped into raw water / treated water / irrigation with flow, velocity, lift and power, stage
+  subtotals, total vs ledger and difference; violations and warnings (e.g. `pumping_power_not_served` in the grid
+  outage). Rows select the registry asset (`HG001-P4-…`).
+- **Charts**: service pressure envelope with limits; pumping power needed stacked by stage with the ledger dashed.
+- Limits, stages, pipe lengths/diameters and the 30 m / 75 % ledger assumption come read-only from
+  `data/synthetic/case.json` and `config/water_network.json`. Re-run with hydraulic verification (keeps existing
+  flags, shared `RerunButton` with the AC view); New run form has a hydraulic checkbox. Stage colours aqua/blue/yellow
+  validated (dark surface, all checks pass).
+
+Tests (2026-12-22, on `main` @ aac8320): `tsc`, production build and web Docker image pass; web unit tests 15/15
+(new: every engine element covered, stage power sums to the engine total, limits from config, outage and leak cases,
+re-run keeps flags); stock visual check 12/0; `check-frontend.mjs` with
+`FE_EXTRA=/fe/check-twins.mjs,/fe/check-intelligence.mjs,/fe/check-hydraulics.mjs` 18 screenshots / 0 issues.
+
+Screenshots: [summary + gap](frontend/screenshots/f5-hydraulics-summary.png) · [hour detail](frontend/screenshots/f5-hydraulics-hour.png) ·
+[grid outage violation](frontend/screenshots/f5-hydraulics-outage.png)
+
+When DR-001 is decided (e.g. option B with separate irrigation pumping load), the electrical charts need the new load
+category in `LOAD_ORDER` and the ledger comparison here will shrink accordingly; no other frontend change is expected.
+
 ## F4 — Backend intelligence in the UI (2026-12-22)
 
 Surfaces Codex's merged B1–B3a features using only existing API responses (no backend changes).
@@ -189,6 +219,7 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
 | R6 | Expose whether an LLM provider is configured (e.g. `llm: {provider, enabled}` on `/api/ready`, no secrets) | Central AI can only show authorship after an answer; the header cannot say whether LLM summaries are possible | low |
 | R7 | Deterministic assistant limitations say "not an AC load flow" even for AC-verified runs | Text is wrong for runs with `summary.electrical_ac`; should cite the AC result or its absence | low |
 | R8 | Please confirm `main_transformer_loading_fraction` definition: SCN-004 grid priority hour 13 reports 13.5 % while the AC result for TRF001 is 39 % (≈ 11.7 MW hydro through a 30 MVA unit) | The simplified field may under-report main transformer loading; UI shows both side by side | medium |
+| R9 | Add `hydraulic_network` to `GET /api/runs` list items (same as R5 for AC) | The run selector cannot tell hydraulics-verified runs apart | low |
 | R3 | Rated capacities in a machine-readable form on `/api/assets` design parameters (already partly present) for hydro units, FPV blocks, pumps, transformers and PCC limits | Let the UI derive capacity bars/3D scales from the registry instead of constants | low |
 
 ## Integration notes
