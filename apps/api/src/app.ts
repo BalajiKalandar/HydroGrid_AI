@@ -9,16 +9,19 @@ import { IntegrityError, imageObjectKey, inspectionEvaluation, listAssessments, 
 import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
 import { unpublishedRuns } from "./services/outbox.js";
+import { getUpload, listUploads, MAX_UPLOAD_BYTES, storeUpload, UploadRejected } from "./services/uploads.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
 import { projectForecastHistory } from "./services/forecast.js";
 import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js";
 import { getChunk, listDocuments, searchKnowledge, UNTRUSTED_NOTE } from "./repositories/knowledge.js";
 import { conversationContext, getConversation, saveTurn } from "./repositories/assistant.js";
 import { randomUUID } from "node:crypto";
+import { createUser, issueToken, listUsers, login, ROLES, verifyToken, type Principal, type Role } from "./services/auth.js";
 
-export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[] };
+export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[]; auth?: { required: boolean; secret?: string } };
 class NotFound extends Error {}
 class Forbidden extends Error {}
+class Unauthorized extends Error {}
 class Unavailable extends Error {}
 class InsufficientHistory extends Error {}
 const uuid = z.string().uuid();
@@ -43,6 +46,66 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
   const app = express();
   app.use(cors({ origin: options.corsOrigins ?? ["http://localhost:5173", "http://127.0.0.1:5173"] }));
   app.use(express.json({ limit: "1mb" }));
+
+  // Authentication: open routes, then bearer tokens; GET/HEAD need a viewer, anything else an operator.
+  const auth = options.auth ?? { required: false };
+  const OPEN = new Set(["/api/health", "/api/ready", "/api/auth/login", "/api/auth/config"]);
+  const principal = (req: Request): Principal | null => {
+    const h = req.header("authorization");
+    // <img> tags cannot send headers, so read-only requests may pass the token as ?access_token=.
+    const q = ["GET", "HEAD"].includes(req.method) && typeof req.query.access_token === "string" ? req.query.access_token : undefined;
+    const token = h?.startsWith("Bearer ") ? h.slice(7) : q;
+    return token && auth.secret ? verifyToken(auth.secret, token) : null;
+  };
+  app.get("/api/auth/config", (_req, res) => res.json({ required: auth.required, roles: ROLES }));
+  app.post("/api/auth/login", route(async (req, res) => {
+    if (!auth.secret) throw new Unavailable("Authentication is not configured (AUTH_SECRET)");
+    const body = z.object({ username: z.string().min(1).max(64), password: z.string().min(1).max(256) }).strict().parse(req.body);
+    const p = await login(pool, body.username, body.password);
+    if (!p) throw new Unauthorized("Invalid username or password");
+    res.json({ username: p.username, role: p.role, ...issueToken(auth.secret, p) });
+  }));
+  app.use((req, res, next) => {
+    if (!auth.required || OPEN.has(req.path) || req.method === "OPTIONS") return next();
+    const p = principal(req);
+    if (!p) return res.status(401).json({ error: "unauthorized", message: "Sign in required" });
+    if (!["GET", "HEAD"].includes(req.method) && p.role !== "operator") return res.status(403).json({ error: "forbidden", message: "Operator role required" });
+    res.locals.principal = p;
+    next();
+  });
+  app.get("/api/auth/me", (req, res) => {
+    const p = principal(req);
+    res.json(p ? { authenticated: true, ...p, required: auth.required } : { authenticated: false, required: auth.required });
+  });
+  // Uploads: operator only and only with authentication on (architecture: authorization before uploads).
+  app.post("/api/uploads", express.raw({ type: () => true, limit: MAX_UPLOAD_BYTES }), route(async (req, res) => {
+    if (!auth.required) throw new Forbidden("Uploads are disabled until authentication is enabled (AUTH_REQUIRED=true)");
+    if (!deps.uploads) throw new Unavailable("Object storage is not configured");
+    const filename = z.string().min(1).max(200).parse(req.query.filename);
+    const user = (res.locals.principal as Principal).username;
+    res.status(201).json(await storeUpload(pool, deps.uploads, filename, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), user));
+  }));
+  app.get("/api/uploads", route(async (_req, res) => res.json({ enabled: auth.required && !!deps.uploads, max_bytes: MAX_UPLOAD_BYTES, uploads: await listUploads(pool) })));
+  app.get("/api/uploads/:uploadId/content", route(async (req, res) => {
+    const u = found(await getUpload(pool, uuid.parse(req.params.uploadId)), "Upload");
+    if (!deps.uploads) throw new Unavailable("Object storage is not configured");
+    res.set({ "content-type": u.content_type, "content-disposition": `attachment; filename="${u.filename.replace(/"/g, "")}"`,
+      "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'" }).send(await deps.uploads.get(u.object_key));
+  }));
+  app.get("/api/auth/users", route(async (req, res) => {
+    if (principal(req)?.role !== "operator") throw new Forbidden("Operator role required");
+    res.json(await listUsers(pool));
+  }));
+  app.post("/api/auth/users", route(async (req, res) => {
+    if (principal(req)?.role !== "operator") throw new Forbidden("Operator role required");
+    const body = z.object({ username: z.string().regex(/^[a-z0-9_.-]{3,32}$/), password: z.string().min(12).max(256),
+      role: z.enum(["viewer", "operator"]) }).strict().parse(req.body);
+    await createUser(pool, body.username, body.password, body.role as Role).catch(e => {
+      if ((e as { code?: string }).code === "23505") throw new ConflictError("User already exists");
+      throw e;
+    });
+    res.status(201).json({ username: body.username, role: body.role });
+  }));
 
   app.get("/health", (_req, res) => res.json({ status: "ok", service: "api", mode: "synthetic" }));
   app.get("/api/ready", route(async (_req, res) => {
@@ -234,6 +297,9 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (error instanceof NotFound) return res.status(404).json({ error: "not_found", message: error.message });
     if (error instanceof InsufficientHistory) return res.status(422).json({ error: "insufficient_history", message: error.message });
     if (error instanceof Forbidden) return res.status(403).json({ error: "forbidden", message: error.message });
+    if (error instanceof Unauthorized) return res.status(401).json({ error: "unauthorized", message: error.message });
+    if (error instanceof UploadRejected) return res.status(422).json({ error: "upload_rejected", message: error.message });
+    if ((error as { type?: string }).type === "entity.too.large") return res.status(413).json({ error: "too_large", message: "File too large" });
     if (error instanceof Unavailable) return res.status(503).json({ error: "unavailable", message: error.message });
     if (error instanceof IntegrityError) return res.status(502).json({ error: "integrity_check_failed", message: error.message });
     if (error instanceof ConflictError) return res.status(409).json({ error: "conflict", message: error.message });

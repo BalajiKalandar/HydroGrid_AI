@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AssetFeature, ComparisonResult, RunDetail, RunListItem, RunRequest, ScenarioDefinition, Step } from './lib/types.ts';
 import type { v1 } from '@hydrogrid/contracts';
+import { getSession, setSession, type Session } from './lib/session.ts';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3001';
 
@@ -9,8 +10,11 @@ export class ApiError extends Error {
 }
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${BASE}${path}`, { ...init, headers: { 'content-type': 'application/json', ...init?.headers } });
+  const token = getSession()?.token;
+  const response = await fetch(`${BASE}${path}`, { ...init, headers: { 'content-type': 'application/json',
+    ...(token ? { authorization: `Bearer ${token}` } : {}), ...init?.headers } });
   const body = await response.json().catch(() => null);
+  if (response.status === 401 && token) setSession(null);  // expired or revoked: back to sign-in
   if (!response.ok) throw new ApiError(response.status, body);
   return body as T;
 }
@@ -89,7 +93,18 @@ export const useObservations = (id: string | undefined, query: { asset_code?: st
     queryFn: () => api<ObservationRow[]>(`/api/runs/${id}/observations?${new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))}`) });
 export const useInspection = (phase?: number) => useQuery({ queryKey: ['inspection', phase], staleTime: Infinity,
   queryFn: () => api<InspectionImage[]>(`/api/inspection/images${phase ? `?phase=${phase}` : ''}`) });
-export const imageUrl = (contentUrl: string) => `${BASE}${contentUrl}`;
+export const imageUrl = (contentUrl: string) => {
+  const token = getSession()?.token;  // <img> cannot send headers; GET routes accept access_token
+  return `${BASE}${contentUrl}${token ? `${contentUrl.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}` : ''}`;
+};
+export type UploadItem = { upload_id: string; filename: string; kind: string; content_type: string; size_bytes: number; sha256: string;
+  summary: Record<string, unknown>; provenance: 'uploaded_unverified'; uploaded_by: string; created_at: string };
+export const listUploads = () => api<{ enabled: boolean; max_bytes: number; uploads: UploadItem[] }>('/api/uploads');
+export const uploadFile = (file: File) => api<UploadItem>(`/api/uploads?filename=${encodeURIComponent(file.name)}`,
+  { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' } });
+export const authConfig = () => api<{ required: boolean }>('/api/auth/config');
+export const signIn = async (username: string, password: string): Promise<Session> =>
+  api<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
 export const useAssessments = (id?: string) => useQuery({ queryKey: ['assessments', id], enabled: !!id,
   queryFn: () => api<v1.AiAssessment[]>(`/api/runs/${id}/assessments`) });
 

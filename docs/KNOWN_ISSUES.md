@@ -8,6 +8,11 @@ pgvector.
 - **Hourly schedule.** Forecasts carry an advisory hourly mode schedule: each hour tries every automatic mode and
   finishes the day on the best fixed mode (one-step policy rollout). It never ranks worse than that fixed mode, but it
   is not a global optimum, manual fractions are not searched, and it adds about 0.5 s per forecast.
+- **Authentication.** Optional (`AUTH_REQUIRED`), local accounts, stateless 12 h tokens without revocation, no
+  password change or lockout yet, tokens in browser sessionStorage. Not reviewed for internet exposure; keep the API on
+  loopback. MQTT, MinIO and the database are not covered by it.
+- **Uploads.** Stored and listed only: no parsing into the knowledge index, no use as model input, no virus scanning,
+  no delete endpoint.
 - **MQTT outbox.** Unpublished run events (`event_published_at` NULL) are retried every 30 s
   (`EVENT_RETRY_INTERVAL_MS`, 0 disables), oldest first, with exponential backoff to 10 min while the broker is down.
   Delivery is at-least-once (consumers dedupe on `simulation_run_id`); one API process is assumed, as for the turn

@@ -6,6 +6,7 @@ import './style.css';
 import { useApp, type ScreenId } from './store.ts';
 import { useAnomalies, useReady } from './api.ts';
 import { RunBar, StepTimeline } from './components/RunBar.tsx';
+import { AuthGate, UserChip } from './components/Auth.tsx';
 import { Status } from './components/ui.tsx';
 import { activeAt } from './lib/health.ts';
 import { PHASE_COLOR } from './lib/palette.ts';
@@ -69,7 +70,7 @@ function App() {
             <Status kind="warn">Simulated · no actuation</Status>
           </div>
         </div>
-        <RunBar />
+        <div className="flex items-center gap-3"><RunBar /><UserChip /></div>
       </header>
       <div className="flex min-h-0 flex-1">
         <nav className={`flex shrink-0 flex-col border-r border-line bg-panel transition-[width] ${navCollapsed ? 'w-14' : 'w-56'}`} aria-label="Screens">
@@ -116,5 +117,5 @@ function App() {
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } });
 createRoot(document.getElementById('root')!).render(
-  <React.StrictMode><QueryClientProvider client={queryClient}><App /></QueryClientProvider></React.StrictMode>,
+  <React.StrictMode><QueryClientProvider client={queryClient}><AuthGate><App /></AuthGate></QueryClientProvider></React.StrictMode>,
 );

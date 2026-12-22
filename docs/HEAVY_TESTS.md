@@ -38,3 +38,4 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
 - 2026-12-22 Central AI explains the forecast hourly schedule: test_central, test_evaluation (25), one live question; B8 not re-run.
 - 2026-12-22 run versus run card on Operations: web type-check and node:test (31) only; visual check not re-run.
 - 2026-12-22 MQTT outbox retry and `unpublished_runs` in readiness: API tsc, outbox unit tests (2), live broker stop/start check (republished within 30 s); H2 API integration not re-run.
+- 2026-12-22 authentication (viewer/operator) and uploads: type-checks only (user asked to defer testing). Needs H2, H6 and a live login/upload check.

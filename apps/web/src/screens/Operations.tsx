@@ -12,6 +12,7 @@ import { stepSeries } from '../lib/series.ts';
 import { comparisonNarrative } from '../lib/comparison.ts';
 import { KPI_ROWS } from '../lib/kpiRows.ts';
 import { RunVersus } from '../components/RunVersus.tsx';
+import { Uploads } from '../components/Uploads.tsx';
 import type { Kpis, Mode } from '../lib/types.ts';
 
 const MODES: Mode[] = ['water_priority', 'grid_priority', 'hybrid', 'manual'];
@@ -29,6 +30,7 @@ export function Operations() {
       <RunVersus />
       <History selected={comparisonId} onSelect={setComparison} />
       {!comparison.data ? <Empty>Run or select a comparison to see export versus recirculation side by side.</Empty> : <ComparisonView data={comparison.data} />}
+      <Uploads />
     </div>
   );
 }

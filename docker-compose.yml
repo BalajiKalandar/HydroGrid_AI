@@ -32,6 +32,11 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
       # Local synthetic demo only: allows POST /api/demo/reset to delete persisted simulation runs.
       ALLOW_DEMO_RESET: "true"
+      # Authentication (off unless AUTH_REQUIRED=true in .env; then AUTH_SECRET is required).
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-false}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      AUTH_BOOTSTRAP_USER: ${AUTH_BOOTSTRAP_USER:-}
+      AUTH_BOOTSTRAP_PASSWORD: ${AUTH_BOOTSTRAP_PASSWORD:-}
     ports: ["127.0.0.1:3001:3001"]
     depends_on:
       db:

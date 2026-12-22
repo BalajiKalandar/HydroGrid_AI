@@ -8,7 +8,7 @@ import { registryLoaded, syncRegistry } from "../repositories/registry.js";
 import { markPublished, persistRun, runKpis } from "../repositories/runs.js";
 import { identicalInputs, persistComparison } from "../repositories/comparisons.js";
 
-export type Deps = { pool: pg.Pool; intelligence: IntelligenceClient; events: EventPublisher; log: Logger; objects?: ObjectStore };
+export type Deps = { pool: pg.Pool; intelligence: IntelligenceClient; events: EventPublisher; log: Logger; objects?: ObjectStore; uploads?: ObjectStore };
 
 export async function ensureRegistry(deps: Deps) {
   if (await registryLoaded(deps.pool)) return { status: "already_loaded" as const };

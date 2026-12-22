@@ -385,3 +385,21 @@ Keep the frontend's independent stack until integration; no implicit repointing 
   (default 30 000; 0 disables), oldest first, at most 20 per pass, backing off exponentially to 10 min while
   publication fails. `POST /api/runs/:id/publish` still works for a manual retry. Delivery is at-least-once.
 - `GET /api/ready` adds `unpublished_runs` (count pending retry; informational, does not affect `ready`).
+
+## Authentication and uploads (2026-12-22)
+
+- **Off by default** (`AUTH_REQUIRED=false`): the API behaves as before. With `AUTH_REQUIRED=true` and `AUTH_SECRET`
+  (32+ random characters) every route except `/api/health`, `/api/ready`, `/api/auth/config` and `/api/auth/login`
+  needs `Authorization: Bearer <token>`; GET/HEAD need `viewer`, all other methods `operator`. Read-only requests may pass
+  `?access_token=` (used by `<img>` and download links).
+- Users live in `api_users` (migration 0006) with scrypt hashes. On first start with auth on and no users,
+  `AUTH_BOOTSTRAP_USER` / `AUTH_BOOTSTRAP_PASSWORD` (12+ characters) create one operator.
+- `POST /api/auth/login {username,password}` → `{username, role, token, expires_at_utc}` (HMAC-SHA256 token, 12 h, stateless:
+  no revocation before expiry). `GET /api/auth/me`, `GET /api/auth/config` → `{required}`.
+  Operators: `GET /api/auth/users`, `POST /api/auth/users {username, password (12+), role}`.
+- **Uploads** (refused with 403 unless auth is on): `POST /api/uploads?filename=<name>` with the raw file as body
+  (`application/octet-stream`), max 20 MB. Types by extension *and* content: CSV/JSON/GeoJSON must be UTF-8 and parse;
+  PDF/PNG/JPEG must carry their signature. Stored in the private `hydrogrid-uploads` bucket; metadata (sha256, size,
+  summary, uploader) in `uploads`, provenance `uploaded_unverified`. `GET /api/uploads` → `{enabled, max_bytes, uploads}`;
+  `GET /api/uploads/:id/content` downloads as attachment with `nosniff` and a `default-src 'none'` CSP.
+  Uploaded files are not parsed into the knowledge index or used by the engine yet.

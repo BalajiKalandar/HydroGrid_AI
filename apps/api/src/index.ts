@@ -9,6 +9,7 @@ import { mqttPublisher } from "./events.js";
 import { minioStore } from "./storage.js";
 import { ensureRegistry } from "./services/simulation.js";
 import { startOutbox } from "./services/outbox.js";
+import { bootstrapOperator } from "./services/auth.js";
 
 loadEnv({ path: "../../.env" });
 const config = loadConfig();
@@ -22,6 +23,10 @@ const deps = {
     ? minioStore({ endPoint: config.MINIO_ENDPOINT, port: config.MINIO_PORT, accessKey: config.MINIO_ROOT_USER,
       secretKey: config.MINIO_ROOT_PASSWORD, bucket: config.INSPECTION_BUCKET })
     : undefined,
+  uploads: config.MINIO_ROOT_USER && config.MINIO_ROOT_PASSWORD
+    ? minioStore({ endPoint: config.MINIO_ENDPOINT, port: config.MINIO_PORT, accessKey: config.MINIO_ROOT_USER,
+      secretKey: config.MINIO_ROOT_PASSWORD, bucket: config.UPLOAD_BUCKET })
+    : undefined,
 };
 
 // Schema first: the API refuses to serve on a drifted or failed migration.
@@ -33,7 +38,12 @@ try {
   log.warn({ err: error }, "registry not loaded yet; POST /api/registry/sync once intelligence is available");
 }
 
-const server = createApp(deps, { allowDemoReset: config.ALLOW_DEMO_RESET, corsOrigins: config.CORS_ORIGINS }).listen(config.API_PORT, config.API_HOST, () => log.info(`API on ${config.API_PORT}`));
+if (config.AUTH_REQUIRED) {
+  const boot = await bootstrapOperator(pool, config.AUTH_BOOTSTRAP_USER, config.AUTH_BOOTSTRAP_PASSWORD);
+  log.info({ bootstrap_operator: boot }, boot === "skipped" ? "authentication on but no users; set AUTH_BOOTSTRAP_USER/PASSWORD" : "authentication on");
+}
+const server = createApp(deps, { allowDemoReset: config.ALLOW_DEMO_RESET, corsOrigins: config.CORS_ORIGINS,
+  auth: { required: config.AUTH_REQUIRED, secret: config.AUTH_SECRET } }).listen(config.API_PORT, config.API_HOST, () => log.info(`API on ${config.API_PORT}`));
 const outbox = startOutbox(deps, { intervalMs: config.EVENT_RETRY_INTERVAL_MS });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => server.close(async () => {
