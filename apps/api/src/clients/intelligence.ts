@@ -16,6 +16,9 @@ export interface IntelligenceClient {
   inspectionCatalog(): Promise<v1.InspectionCatalog>;
   assess(request: z.infer<typeof v1.assessRequest>): Promise<v1.AiAssessment>;
   forecast(request: v1.ForecastInput): Promise<v1.ForecastResult>;
+  knowledgeCorpus(known: Record<string, string>): Promise<v1.KnowledgeCorpus>;
+  embedQuery(text: string): Promise<{ model: string; vector: number[] }>;
+  ask(request: z.infer<typeof v1.assistantAskInternal>): Promise<v1.CentralAnswer>;
 }
 
 /** Upstream payload failed the shared contract (status -1): a service defect, never the caller's fault. */
@@ -59,6 +62,24 @@ export function intelligenceClient(baseUrl: string, timeoutMs: number, fetchImpl
     async assess(request) {
       // Deterministic assistant; it reads evidence back from this API and never actuates anything.
       return validated(v1.aiAssessment, await call("/assistant/assess", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+      }));
+    },
+    async knowledgeCorpus(known) {
+      // B4: allowlisted, secret-screened documents whose index key changed, with local embeddings.
+      return validated(v1.knowledgeCorpus, await call("/knowledge/corpus", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ known }),
+      }));
+    },
+    async embedQuery(text) {
+      const body = validated(v1.queryEmbedding, await call("/knowledge/embed", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ texts: [text] }),
+      }));
+      return { model: body.model, vector: body.vectors[0] };
+    },
+    async ask(request) {
+      // B5-B7 central assistant: deterministic plan, bounded evidence, optional single LLM synthesis; never actuates.
+      return validated(v1.centralAnswer, await call("/assistant/ask", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
       }));
     },

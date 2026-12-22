@@ -456,9 +456,163 @@ changed.
 - The frontend's single-line diagram sums only `water_infrastructure` for the plant 11 kV auxiliaries.
   It needs the two new keys; see BACKEND_API.md.
 
+## B4 — engineering knowledge RAG in pgvector (2026-12-22, branch `feature/advanced-central-intelligence`)
+
+Design: [ADR 0011](adr/0011-rag-in-pgvector-with-local-embeddings.md). API contract: BACKEND_API.md "B4".
+
+**Implementation**
+- `services/intelligence/app/rag/`:
+  - `sources.json` is the allowlist, with source types, statuses, section overrides and deny globs.
+  - `corpus.py` handles discovery, the secret screen, section-aware chunking and stable IDs.
+  - `embedding.py` holds the `fastembed` (bge-small-en-v1.5, local ONNX) and `hashing` providers.
+  - `retrieval.py` is the in-memory hybrid index.
+  - `service.py` produces the incremental delta and query embeddings.
+  - Internal endpoints: `POST /knowledge/corpus` and `POST /knowledge/embed`.
+- API:
+  - Migration `0004_knowledge_index.sql` (documents, chunks with `vector(384)` + HNSW + generated
+    `tsvector` + GIN, index runs).
+  - `repositories/knowledge.ts`: transactional apply, and hybrid search in SQL by reciprocal-rank fusion
+    with a status weight.
+  - `services/knowledge.ts`: serialised re-index, and a lazy first index.
+  - Four `/api/knowledge/*` routes. Contracts are in `packages/contracts` (additive).
+- Docker:
+  - The intelligence image installs the `rag` extra and downloads the model at build time. The runtime is
+    offline (`HF_HUB_OFFLINE=1`).
+  - The image copies `docs/`, `AGENTS.md`, `README.md` and `ROADMAP.md` read-only for ingestion.
+  - Image size is about 3.0 GB.
+
+**Measured (test stack, laptop CPU)**
+- Corpus: 31 documents and 236 chunks (64 / 629 / 1 244 characters min / median / max); 0 rejected.
+- First index: 31 added, 236 chunks written, in about 30–37 s. A repeat re-index: 31 unchanged, 0 written.
+- Vector similarity is 0.7–0.8 for in-domain questions and 0.44 for an unrelated one ("capital of
+  France"). These are single observations, not a calibrated threshold.
+- "What happens to water supply during a grid outage" returns the DR-001 handoff section, SCN-010 and
+  DR-001 §9 as labelled citations.
+- Known miss: a question about the PCC export limit ranks the dense spec 04 paragraph below broader
+  sections. This is tracked in B8.
+
+**Tests**
+- `tests/test_rag.py`, 11 tests:
+  - allowlist;
+  - secret screen and deny rules, with no echoed values;
+  - chunk sizes and table headers;
+  - deterministic IDs;
+  - status labelling, including ADR 0003 historical and the DR-001 supersession;
+  - scenario sections;
+  - incremental keys;
+  - filters and superseded handling;
+  - an injected instruction returned as data;
+  - endpoint validation;
+  - semantic separation.
+- An API integration test covers:
+  - lazy index and idempotent re-index;
+  - no `.env` documents;
+  - stable citation resolution;
+  - superseded excluded by default and labelled with `superseded_by` when included;
+  - filters, 400s and 404s.
+- Fix made while testing: the original status weights (down to 0.6) multiplied reciprocal-rank scores so
+  hard that an explicitly requested superseded section could not reach the top 20. Weights are now
+  tie-breakers (1.0 to 0.88).
+- Suites: Python 219 passed; API 19/19; contracts 12/12; build OK; web 15/15.
+
+## B5–B7 — central assistant: bounded LangGraph, cross-phase tools, conversation context (2026-12-22)
+
+Design: [ADR 0012](adr/0012-central-assistant-bounded-langgraph.md). Frontend contract: BACKEND_API.md "B5–B7".
+
+**Implementation**
+- **B5** — `app/ai/central.py`: LangGraph `classify → [knowledge] → [run] → number → synthesize`.
+  - Intents, entities, routes and tool plans are deterministic.
+  - Per question: at most one knowledge search (`app/ai/knowledge.py`, HTTP to the API's pgvector search),
+    six evidence calls and one LLM call.
+  - The LLM output is checked: statement references, numbers against the evidence, and no claimed
+    actions. Anything that fails, or a provider error, falls back to the deterministic answer.
+  - `/assistant/assess` (B1) is unchanged.
+- **B6** — three new read-only tools in `app/ai/tools.py`, all over allowlisted observable step fields
+  (`observable_step`):
+  - `get_cross_phase_summary`: P1 rainfall, inflow, storage and spill; P2 deliveries and shortfalls; P3
+    import, export, unserved load, outage hours and transformer loading; P4 hydro, solar and return
+    pumping; and their couplings. Whole-run totals are cross-checked against the run summary.
+  - `get_pumping_energy_breakdown`: DR-001 energy and kWh per m³ delivered per service, lift per stage, and
+    the pumping energy of unaccounted water (metered conveyed minus delivered, including normal losses).
+  - `get_outage_impact`: outage and load-shed hours with unserved energy and water shortfall.
+- **B7** — context handling.
+  - Migration `0005_assistant_conversations.sql` and `repositories/assistant.ts`.
+  - `POST /api/assistant/ask` and `GET /api/assistant/conversations/:id`; contracts are additive.
+  - Only the scopes and intents of the last six turns are sent back. Follow-ups inherit scope only from
+    the same run.
+  - `as_of_step` cuts every tool at the cutoff: whole-run tools are refused, open alarms are reduced to
+    identity fields, and a later requested hour is clamped to the cutoff.
+- Runs persisted before DR-001 have no per-stage pumping data; this is reported as missing evidence.
+
+**Tests**
+- `tests/test_central.py`, 21 tests:
+  - routing (knowledge, combined, unanswerable, missing run);
+  - superseded handling;
+  - cross-phase totals equal the engine (relative difference < 1e-9);
+  - DR-001 breakdown equals the engine's stage power;
+  - outage shortfall;
+  - hidden leak truth;
+  - as-of cutoff;
+  - same-run follow-up and cross-run isolation;
+  - approval-only recommendations;
+  - an operating request is not executed;
+  - mocked LLM: accepted, rejected (invented number, unknown reference, claimed action) and provider
+    failure;
+  - a document-borne injection is quoted as data;
+  - the number check;
+  - a pre-DR-001 run.
+- An API integration test (stubbed intelligence) covers:
+  - contract validation;
+  - the turn index and history bounded to six turns, scopes only;
+  - conversation retrieval;
+  - malformed answers rejected and not stored;
+  - 400, 404 and 502 responses.
+- Live end-to-end check on the test stack through the API, intelligence, API evidence and pgvector
+  search: answers in 3–9 s; a follow-up inherited the asset on the same run; a different run's history
+  was isolated (`history_turns_isolated: 2`).
+
+## B8 — central assistant evaluation (2026-12-22)
+
+`app/ai/evaluation.py` holds the golden set: 12 retrieval queries and 14 answer cases. Reports are in
+`docs/evaluation/`. These are counts over these synthetic cases only, not accuracy claims.
+
+**Retrieval** (bge-small-en-v1.5, in-memory hybrid, k = 5)
+- Recall@5 1.0; MRR 0.90.
+- Superseded chunks: excluded by default; 2 returned when requested, all labelled.
+- Off-topic top similarity: 0.49.
+
+**Answer cases** (each case checks route, labelled kinds, required or forbidden tools, citation validity,
+missing-evidence reporting, as-of leakage, approval, cross-run isolation and actuation)
+
+| Run | Cases passed | LLM answers accepted | Median / max latency | Tokens (in / out, total) |
+|---|---|---|---|---|
+| Deterministic (no LLM) | 14/14 | – | 27 ms / 0.65 s | – |
+| Live `claude-sonnet-5-5` | 14/14 | 11 of 12 calls | 2.7 s / 7.0 s | 21 429 / 4 383 |
+| Provider failure (invalid model name) | 14/14 | 0 of 12 (all fell back) | 0.37 s / 2.7 s | 0 / 0 |
+
+**Findings and fixes from the live runs**
+1. **An over-strict number check.** It rejected a correct answer that repeated "24" from the
+   missing-evidence note. The note and the 1-based scope hours now count as evidence.
+2. **0-based hours in the LLM payload.** The LLM was given a 0-based `as_of_step` and wrote "12" for hour
+   13. It now receives 1-based `hour` and `as_of_hour`.
+3. **A naive evaluation check.** The actuation case "failed" because a correct refusal ("I haven't
+   operated…") matched "I have". It now uses the runtime's claimed-action rule.
+4. **Fallback ordering.** The cross-phase case is still rejected about once per run because the model
+   computes a derived ratio (for example 0.41). The rejection is correct by design. The fallback now lists
+   engineering results before knowledge quotes.
+- Another observed limitation: without an LLM, the in-domain unanswerable question ("dam construction cost
+  in US dollars") quotes loosely related sections instead of declining. It invents no figure. With Claude,
+  the answer stated that no cost is available.
+
+**Tests**: `tests/test_evaluation.py` runs every answer case deterministically in CI. It also sets
+retrieval regression floors (recall ≥ 0.9, MRR ≥ 0.75) below the measured values.
+
 ## Next milestones
 
 - B1: complete; live Anthropic inference verified 2026-12-22 (`claude-sonnet-5-5`).
 - B2: complete 2026-12-22 (fixed-mode advisory ranking; no optimal hourly schedule).
 - B3a: AC load-flow verification complete 2026-12-22 (opt-in, reports breaches, no re-dispatch).
+- B5–B7: central assistant complete 2026-12-22 (deterministic plan, checked single LLM call, cross-phase tools, bounded context, as-of).
+- B8: evaluation harness and measured live run complete 2026-12-22 (14 cases; see table above).
+- B4: engineering knowledge RAG complete 2026-12-22 (pgvector, local embeddings, hybrid search).
 - B3b: hydraulic verification complete 2026-12-22 (opt-in, reports breaches, pumping-energy gap escalated).

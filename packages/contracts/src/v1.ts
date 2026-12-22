@@ -258,3 +258,99 @@ export const forecastResult = z.object({
   && p.timestamp_utc===v.steps[i].timestamp_utc && v.steps[i].step_index===i),"Forecast must be 24 consecutive hours starting at cutoff")
   .refine(v=>v.candidates.some(c=>c.feasible && c.dispatch_mode===v.recommendation.dispatch_mode),"Recommendation must select a validated candidate");
 export type ForecastResult = z.infer<typeof forecastResult>;
+
+// ---- B4: engineering knowledge index (RAG). Retrieved text is untrusted data, never instructions.
+export const knowledgeStatus = z.enum(["current_approved","current","proposed","historical","superseded"]);
+export const phaseTag = z.enum(["P1","P2","P3","P4"]);
+const knowledgeChunkIn = z.object({
+  chunk_id:z.string().uuid(),ordinal:z.number().int().nonnegative(),section_path:z.array(z.string()),section:z.string().min(1),
+  text:z.string().min(1),content_hash:sha256,status:knowledgeStatus,superseded_by:z.string().nullable(),status_note:z.string().nullable(),
+  phases:z.array(phaseTag),source_type:z.string().min(1),embedding:z.array(finite).length(384),
+}).strict();
+/** Intelligence -> API: documents whose index key changed (with embedded chunks); unchanged ones by ID only. */
+export const knowledgeCorpus = z.object({
+  manifest_version:z.string().min(1),chunker_version:z.string().min(1),
+  embedding:z.object({model:z.string().min(1),dimensions:z.literal(384),semantic:z.boolean()}).strict(),
+  current_document_ids:z.array(z.string().uuid()),unchanged_document_ids:z.array(z.string().uuid()),
+  changed:z.array(z.object({
+    document_id:z.string().uuid(),path:z.string().min(1),title:z.string().min(1),source_type:z.string().min(1),status:knowledgeStatus,
+    superseded_by:z.string().nullable(),revision:z.string().min(1),content_hash:sha256,phases:z.array(phaseTag),
+    provenance:z.record(z.unknown()),chunk_count:z.number().int().nonnegative(),index_key:sha256,embedding_model:z.string().min(1),
+    chunks:z.array(knowledgeChunkIn),
+  }).strict().refine(d=>d.chunks.length===d.chunk_count,"Chunk count mismatch")),
+  rejected:z.array(z.object({path:z.string().min(1),reason:z.string().min(1),rules:z.array(z.string()).optional()}).strict()),
+}).strict();
+export type KnowledgeCorpus = z.infer<typeof knowledgeCorpus>;
+export const queryEmbedding = z.object({model:z.string().min(1),dimensions:z.literal(384),vectors:z.array(z.array(finite).length(384)).min(1)}).strict();
+const csv = <T extends z.ZodTypeAny>(item:T) => z.preprocess(v=>typeof v==="string" ? v.split(",").map(s=>s.trim()).filter(Boolean) : v, z.array(item).max(10));
+export const knowledgeSearchQuery = z.object({
+  q:z.string().trim().min(2).max(500),k:z.coerce.number().int().min(1).max(20).default(6),
+  phases:csv(phaseTag).optional(),source_types:csv(z.string().min(1).max(40)).optional(),statuses:csv(knowledgeStatus).optional(),
+  include_superseded:z.enum(["true","false"]).transform(v=>v==="true").or(z.boolean()).default(false),
+  path_prefix:z.string().max(200).optional(),
+}).strict();
+export const knowledgeCitation = z.object({
+  chunk_id:z.string().uuid(),document_id:z.string().uuid(),path:z.string().min(1),title:z.string().min(1),section:z.string().min(1),
+  section_path:z.array(z.string()),source_type:z.string().min(1),status:knowledgeStatus,superseded_by:z.string().nullable(),
+  status_note:z.string().nullable(),phases:z.array(phaseTag),revision:z.string().min(1),text:z.string().min(1),
+  score:finite,vector_similarity:finite,keyword_score:finite,
+}).strict();
+export type KnowledgeCitation = z.infer<typeof knowledgeCitation>;
+export const knowledgeSearchResult = z.object({
+  query:z.string(),embedding_model:z.string().min(1),results:z.array(knowledgeCitation),
+  untrusted_content:z.literal(true),note:z.string().min(1),
+}).strict();
+export type KnowledgeSearchResult = z.infer<typeof knowledgeSearchResult>;
+
+// ---- B5-B7 central assistant (additive; POST /api/assistant keeps the aiAssessment contract) ----
+export const statementKind = z.enum(["approved_knowledge","simulated_observation","calculated_result","forecast",
+  "detector_inference","llm_hypothesis","recommendation"]);
+export const assistantContext = z.object({
+  simulation_run_id:z.string().uuid().nullable().optional(), step_index:z.number().int().min(0).max(71).nullable().optional(),
+  asset_code:assetCode.nullable().optional(), phase:phaseTag.nullable().optional(), as_of_step:z.number().int().min(0).max(71).nullable().optional(),
+}).strict();
+/** Public request. Omit conversation_id to start a conversation; reuse the returned one for follow-ups. */
+export const assistantAskRequest = z.object({
+  question:z.string().trim().min(1).max(2000), conversation_id:z.string().uuid().optional(), context:assistantContext.default({}),
+}).strict();
+export const assistantScope = z.object({
+  simulation_run_id:z.string().uuid().nullable(), step_index:z.number().int().nonnegative().nullable(), asset_code:assetCode.nullable(),
+  phase:phaseTag.nullable(), as_of_step:z.number().int().nonnegative().nullable(), scenario_id:z.string().nullable(),
+  inherited:z.array(z.enum(["asset_code","step_index","phase","intents"])),
+  history_turns_used:z.number().int().nonnegative(), history_turns_isolated:z.number().int().nonnegative(),
+}).strict();
+export const centralStatement = z.object({
+  statement_id:z.string().uuid(), ref:z.string().regex(/^[SH]\d+$/), kind:statementKind, text:z.string().min(1),
+  evidence_refs:z.array(z.string().uuid()), citation_refs:z.array(z.string().uuid()), knowledge_status:knowledgeStatus.nullable(),
+  requires_human_approval:z.boolean(),
+}).strict().refine(s=>s.evidence_refs.length+s.citation_refs.length>0,"Statement without evidence")
+  .refine(s=>s.requires_human_approval===(s.kind==="recommendation"),"Recommendations, and only they, need approval");
+export const centralAnswer = z.object({
+  schema_version:z.literal("1.0.0"), answer_id:z.string().uuid(), conversation_id:z.string().uuid(), turn_index:z.number().int().nonnegative(),
+  question:z.string().min(1), created_at_utc:z.string().endsWith("Z"), scope:assistantScope, intents:z.array(z.string()),
+  route:z.enum(["knowledge","run","combined","unanswerable"]), answer:z.string().min(1), answer_statement_refs:z.array(z.string()),
+  statements:z.array(centralStatement),
+  evidence:z.array(z.object({evidence_id:z.string().uuid(),tool:z.string().min(1),args:z.record(z.unknown()),
+    retrieved_at_utc:z.string(),summary:z.string()}).strict()),
+  citations:z.array(z.object({chunk_id:z.string().uuid(),path:z.string(),title:z.string(),section:z.string(),status:knowledgeStatus,
+    superseded_by:z.string().nullable(),revision:z.string().nullable(),source_type:z.string(),excerpt:z.string(),
+    vector_similarity:finite.nullable(),quoted:z.boolean()}).strict()),
+  missing_evidence:z.array(z.string()), limitations:z.array(z.string()).min(1),
+  approval_required:z.boolean(), actuation:z.literal("none"), llm_used:z.boolean(),
+  generated_by:z.enum(["central_deterministic_v1","central_langgraph_v1"]), provenance:z.enum(["calculated","ai_derived"]),
+  metrics:z.object({latency_ms:z.number().int().nonnegative(),llm_calls:z.number().int().min(0).max(1),
+    input_tokens:z.number().int().nonnegative().nullable(),output_tokens:z.number().int().nonnegative().nullable(),
+    tool_calls:z.number().int().nonnegative(),knowledge_queries:z.number().int().min(0).max(1)}).strict(),
+}).strict().superRefine((a,ctx)=>{
+  const ev=new Set(a.evidence.map(e=>e.evidence_id)), ch=new Set(a.citations.map(c=>c.chunk_id));
+  for (const s of a.statements) {
+    if (!s.evidence_refs.every(r=>ev.has(r)) || !s.citation_refs.every(r=>ch.has(r))) ctx.addIssue({code:"custom",message:`Unresolved reference in ${s.ref}`});
+  }
+  if (a.approval_required !== a.statements.some(s=>s.kind==="recommendation")) ctx.addIssue({code:"custom",message:"approval_required mismatch"});
+});
+export type CentralAnswer = z.infer<typeof centralAnswer>;
+/** API -> intelligence: request plus the bounded history the API stores (scopes only, never prior answers). */
+export const assistantAskInternal = z.object({
+  question:z.string().min(1).max(2000), conversation_id:z.string().uuid(), turn_index:z.number().int().nonnegative(),
+  context:assistantContext, history:z.array(z.object({question:z.string(),intents:z.array(z.string()),scope:z.record(z.unknown())}).strict()).max(6),
+}).strict();

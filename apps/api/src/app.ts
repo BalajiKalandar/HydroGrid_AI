@@ -10,6 +10,10 @@ import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
 import { projectForecastHistory } from "./services/forecast.js";
+import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js";
+import { getChunk, listDocuments, searchKnowledge, UNTRUSTED_NOTE } from "./repositories/knowledge.js";
+import { conversationContext, getConversation, saveTurn } from "./repositories/assistant.js";
+import { randomUUID } from "node:crypto";
 
 export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[] };
 class NotFound extends Error {}
@@ -151,7 +155,35 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     await persistAssessment(pool, assessment);
     res.json(assessment);
   }));
+  // B5-B7 central assistant: knowledge + run evidence, labelled statements, bounded per-conversation context.
+  app.post("/api/assistant/ask", route(async (req, res) => {
+    const request = v1.assistantAskRequest.parse(req.body);
+    const runId = request.context.simulation_run_id ?? null;
+    if (runId) found(await getRun(pool, runId), "Run");
+    await ensureKnowledgeIndex(deps);
+    const conversationId = request.conversation_id ?? randomUUID();
+    const { turnIndex, history } = await conversationContext(pool, conversationId);
+    const result = await intelligence.ask({ question: request.question, conversation_id: conversationId, turn_index: turnIndex,
+      context: request.context, history });
+    await saveTurn(pool, result);
+    res.json(result);
+  }));
+  app.get("/api/assistant/conversations/:conversationId", route(async (req, res) =>
+    res.json(found(await getConversation(pool, uuid.parse(req.params.conversationId)), "Conversation"))));
   app.get("/api/runs/:runId/assessments", route(async (req, res) => res.json(await listAssessments(pool, uuid.parse(req.params.runId)))));
+
+  // B4 knowledge index (RAG): allowlisted engineering documents in pgvector; retrieved text is untrusted data.
+  app.post("/api/knowledge/reindex", route(async (_req, res) => res.json(await reindexKnowledge(deps))));
+  app.get("/api/knowledge/documents", route(async (_req, res) => res.json(await listDocuments(pool))));
+  app.get("/api/knowledge/chunks/:chunkId", route(async (req, res) =>
+    res.json({ ...found(await getChunk(pool, uuid.parse(req.params.chunkId)), "Chunk"), untrusted_content: true })));
+  app.get("/api/knowledge/search", route(async (req, res) => {
+    const query = v1.knowledgeSearchQuery.parse(req.query);
+    await ensureKnowledgeIndex(deps);
+    const { model, vector } = await intelligence.embedQuery(query.q);
+    const results = await searchKnowledge(pool, query, vector, model);
+    res.json(v1.knowledgeSearchResult.parse({ query: query.q, embedding_model: model, results, untrusted_content: true, note: UNTRUSTED_NOTE }));
+  }));
 
   // Demo preparation and reset (synthetic data only; registry and schema are never touched)
   app.get("/api/demo", (_req, res) => res.json({

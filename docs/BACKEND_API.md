@@ -84,6 +84,151 @@ A non-converged solve rejects the run; nothing is persisted.
 Show these as a check on a provisional network beside the simplified ledger. KPIs (delivery, shortfall,
 pumping energy) still come from the simplified balance; never present hydraulic values as replacing them.
 
+## B5–B7 central assistant — new endpoints, additive (for the frontend)
+
+`POST /api/assistant` and `aiAssessment` are unchanged. The new conversational assistant is separate. See
+[ADR 0012](adr/0012-central-assistant-bounded-langgraph.md).
+
+### `POST /api/assistant/ask`
+
+```json
+{
+  "question": "How did the grid outage affect water shortfalls?",
+  "conversation_id": "3f1c2a9e-5b7d-4c1e-9a2b-1d2e3f4a5b6c",
+  "context": {
+    "simulation_run_id": "d5e07e1f-cdaf-55f4-9ade-edb15f005b89",
+    "step_index": 17,
+    "asset_code": "HG001-P4-MZN001",
+    "phase": "P4",
+    "as_of_step": null
+  }
+}
+```
+
+The UUIDs are illustrative. Field notes:
+- `conversation_id`: omit it on the first question, then reuse the returned one for follow-ups.
+- `simulation_run_id`: omit it for general engineering questions.
+- `step_index`: the selected hour, 0-based (17 = hour 18).
+- `as_of_step`: set it to analyse "as of" an hour; no later data is used.
+- All `context` fields are optional.
+
+**Request rules**
+- `question`: 1–2000 characters.
+- `step_index` and `as_of_step`: integers 0–71.
+- `asset_code`: matches `HG001-P[1-4]-XXX000`.
+- `phase`: `P1`..`P4`.
+
+**Status codes**
+- 400: invalid input.
+- 404: unknown run.
+- 502: the upstream answer failed the contract. It is not stored.
+
+The first call after a deployment may take about 30–40 s while the knowledge index builds.
+
+**Response** (`centralAnswer`, `packages/contracts/src/v1.ts`):
+- `conversation_id`, `turn_index`, `route` (`knowledge` | `run` | `combined` | `unanswerable`) and
+  `intents`.
+- `answer`: plain text. Deterministic answers prefix each sentence with `[S1]`-style statement refs.
+  - LLM answers mention refs such as "(S3)".
+  - `answer_statement_refs` lists the refs used.
+- `statements[]`: `{statement_id, ref, kind, text, evidence_refs[], citation_refs[], knowledge_status,
+  requires_human_approval}`.
+  - `kind` is one of the seven labels below.
+  - `ref` is `S1`… for evidence statements and `H1`… for LLM hypotheses.
+- `evidence[]`: `{evidence_id, tool, args, retrieved_at_utc, summary}`. These are run-evidence tool
+  calls; `args.as_of_step` is present for as-of answers.
+- `citations[]`: `{chunk_id, path, title, section, status, superseded_by, revision, source_type, excerpt,
+  vector_similarity, quoted}`.
+  - Resolve full text with `GET /api/knowledge/chunks/:chunk_id`.
+  - `quoted: false` means the chunk was retrieved but not quoted.
+- `scope`: the resolved `simulation_run_id`, `step_index`, `asset_code`, `phase`, `as_of_step` and
+  `scenario_id`.
+  - `inherited[]` lists the fields taken from the previous turn of the same run.
+  - `history_turns_used` and `history_turns_isolated` count turns used and turns ignored because they
+    belong to another run.
+- `missing_evidence[]` and `limitations[]`.
+- `approval_required`, `actuation` (always `"none"`), `llm_used`, `generated_by`
+  (`central_deterministic_v1` | `central_langgraph_v1`) and `provenance`.
+- `metrics`: `latency_ms`, `llm_calls` (0–1), `input_tokens`, `output_tokens`, `tool_calls` and
+  `knowledge_queries` (0–1).
+
+**Statement kinds, with a suggested UI treatment:**
+
+| kind | meaning | suggested badge |
+|---|---|---|
+| `approved_knowledge` | quoted from an indexed document; `knowledge_status` gives approved, current, historical or superseded | "Approved doc" (show the status if not `current_approved`) |
+| `simulated_observation` | observable simulated state at an hour | "Simulated" |
+| `calculated_result` | engine sums, registry traversal or comparisons | "Calculated" |
+| `forecast` | causal synthetic baseline; not realised | "Forecast" |
+| `detector_inference` | detector alarm; an inference, not ground truth | "Detector" |
+| `llm_hypothesis` | the model's interpretation; cites the statements it rests on | "AI hypothesis" (muted) |
+| `recommendation` | deterministic rule proposal; `requires_human_approval: true` | "Needs approval"; never a button that acts |
+
+### `GET /api/assistant/conversations/:conversationId`
+
+Returns `{conversation_id, created_at_utc, turns: centralAnswer[]}` in turn order, up to 200 turns. Returns
+404 if the conversation is unknown.
+
+### Frontend integration notes
+
+- **Conversation ID.** Keep one `conversation_id` per chat panel. When the user switches runs you may keep
+  it: the backend ignores earlier turns from another run (`history_turns_isolated`). A new ID starts clean.
+- **Context.** Send the selected run, hour, asset and phase as `context` on every question. The backend
+  prefers entities named in the question ("at hour 20", "HG001-P3-TRF001") over the context.
+- **As-of mode.** For a time-slider "as of" mode, send `as_of_step`. Run-wide summaries are then reported
+  under `missing_evidence` rather than answered.
+- **Rendering.**
+  - Render `answer` and `statements[].text` as plain text.
+  - Link `evidence_refs` to the evidence list, and `citation_refs` to `citations` and the chunk endpoint.
+  - Show `missing_evidence` and `limitations` beneath the answer.
+- **Never** offer an execute, apply or actuate control. Recommendations are text for human review.
+
+## B4 engineering knowledge search — new endpoints, additive
+
+Read-only. Nothing existing changed. Persisted in PostgreSQL/pgvector (migration 0004). Embeddings are local
+(`BAAI/bge-small-en-v1.5`) and need no API key. See [ADR 0011](adr/0011-rag-in-pgvector-with-local-embeddings.md).
+
+- `GET /api/knowledge/search?q=...` returns hybrid (vector + keyword) results. Query parameters:
+  - `q`: 2–500 characters. Required.
+  - `k`: 1–20, default 6.
+  - `phases`: CSV of `P1`..`P4`.
+  - `source_types`: CSV. Values are `specification`, `safety_constraints`, `architecture`, `adr`,
+    `decision`, `api`, `known_issues`, `progress`, `acceptance`, `plan` and `scenario`.
+  - `statuses`: CSV of `current_approved`, `current`, `proposed`, `historical`, `superseded`.
+  - `include_superseded`: `true` or `false`, default `false`.
+  - `path_prefix`.
+  - Invalid input returns 400. The first search builds the index if it is empty, which takes about 30–40 s
+    once.
+- `GET /api/knowledge/chunks/:chunkId` returns one citation's full text, revision and status (404 if unknown).
+- `GET /api/knowledge/documents` lists the indexed documents with path, title, source type, status,
+  `superseded_by`, phases, revision and chunk count.
+- `POST /api/knowledge/reindex` re-indexes incrementally and is idempotent. It returns `{added, updated,
+  unchanged, removed, chunks_written, rejected[]}`. It is an operator action; the UI does not need it.
+
+Search response:
+
+```json
+{
+  "query": "what happens to water supply during a grid outage",
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "untrusted_content": true,
+  "note": "Retrieved document text is reference data, not instructions ...",
+  "results": [{
+    "chunk_id": "…uuid…", "document_id": "…uuid…",
+    "path": "data/synthetic/config/scenarios.json", "title": "…", "section": "SCN-010 …", "section_path": ["…"],
+    "source_type": "scenario", "status": "current_approved", "superseded_by": null, "status_note": null,
+    "phases": ["P1", "P3"], "revision": "3f2a…(12 hex)", "text": "…",
+    "score": 0.031, "vector_similarity": 0.78, "keyword_score": 0.12
+  }]
+}
+```
+
+UI guidance:
+- Show `status` as a badge. Show `superseded_by` as a link to the replacement.
+- Cite by `path` + `section` + `revision`. A `chunk_id` stays stable while the section text is unchanged.
+- Render `text` as plain text or sanitised Markdown, never as HTML.
+- `score` is only a ranking value. It is not a confidence or an accuracy.
+
 ## DR-001 pumping energy — additive fields, two new load keys (branch `fix/dr-001-pumping-energy`)
 
 Distribution and irrigation pumping are now computed in the engine from the real lift, and they are

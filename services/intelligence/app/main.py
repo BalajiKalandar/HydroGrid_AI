@@ -2,11 +2,14 @@ import os
 import urllib.error
 from uuid import UUID
 from fastapi import FastAPI, HTTPException
-from pydantic import Field
+from pydantic import Field, field_validator
 from .config import read_config
 from .contracts import AiAssessment, Contract, RunRequest
 from .ai.orchestrator import assess
 from .ai.evidence import HttpEvidence
+from .ai.central import answer as central_answer
+from .ai.knowledge import HttpKnowledge
+from typing import Literal
 from .registry import registry, identity_digest, VERSION
 from .simulation import run_simulation, SimulationValidationError
 from .simulation.mapping import metric_records
@@ -15,6 +18,7 @@ from .monitoring import monitoring
 from .inspection import catalog
 from .forecast_contracts import ForecastInput, ForecastResult
 from .forecasting import forecast
+from .rag.service import corpus_delta, embed_queries
 
 app = FastAPI(title="HydroGrid Intelligence")
 
@@ -56,6 +60,69 @@ def assistant_assess(request: AssessRequest):
     except urllib.error.URLError as error:
         raise HTTPException(status_code=503, detail=f'Evidence source unreachable: {error.reason}')
     return AiAssessment.model_validate(result).model_dump(mode='json')
+
+
+class AskContext(Contract):
+    simulation_run_id: UUID | None = None
+    step_index: int | None = Field(default=None, ge=0, le=71)
+    asset_code: str | None = Field(default=None, pattern=r'^HG001-P[1-4]-[A-Z]{3}\d{3}$')
+    phase: Literal['P1', 'P2', 'P3', 'P4'] | None = None
+    as_of_step: int | None = Field(default=None, ge=0, le=71)
+
+
+class HistoryTurn(Contract):
+    question: str = Field(max_length=2000)
+    intents: list[str] = Field(max_length=12)
+    scope: dict
+
+
+class AskRequest(Contract):
+    question: str = Field(min_length=1, max_length=2000)
+    conversation_id: UUID
+    turn_index: int = Field(ge=0)
+    context: AskContext = Field(default_factory=AskContext)
+    history: list[HistoryTurn] = Field(default_factory=list, max_length=6)
+
+
+@app.post("/assistant/ask")
+def assistant_ask(request: AskRequest):
+    """B5-B7 central assistant over approved knowledge and run evidence. Labelled statements; never actuates."""
+    base = os.environ.get('API_URL', 'http://api:3001')
+    try:
+        return central_answer(request.question, request.context.model_dump(mode='json'), [h.model_dump(mode='json') for h in request.history],
+                              HttpEvidence(base), HttpKnowledge(base), conversation_id=str(request.conversation_id),
+                              turn_index=request.turn_index)
+    except urllib.error.HTTPError as error:
+        raise HTTPException(status_code=404 if error.code == 404 else 502, detail=f'Evidence unavailable: {error.code}')
+    except urllib.error.URLError as error:
+        raise HTTPException(status_code=503, detail=f'Evidence source unreachable: {error.reason}')
+
+
+class CorpusRequest(Contract):
+    known: dict[str, str] = Field(default_factory=dict, max_length=2000)
+
+
+class EmbedRequest(Contract):
+    texts: list[str] = Field(min_length=1, max_length=8)
+
+    @field_validator('texts')
+    @classmethod
+    def bounded(cls, texts):
+        if any(not t.strip() or len(t) > 2000 for t in texts):
+            raise ValueError('Each text must be 1..2000 characters')
+        return texts
+
+
+@app.post("/knowledge/corpus")
+def knowledge_corpus(request: CorpusRequest):
+    """B4: allowlisted, secret-screened documents whose index key changed, with chunk embeddings."""
+    return corpus_delta(request.known)
+
+
+@app.post("/knowledge/embed")
+def knowledge_embed(request: EmbedRequest):
+    """B4: query embeddings for the API's pgvector search (same local model as the corpus)."""
+    return embed_queries(request.texts)
 
 
 @app.get("/simulation/scenarios")
