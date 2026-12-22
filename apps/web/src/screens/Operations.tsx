@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query';
 import { errorText, stepsQuery, useComparison, useComparisons, useCreateComparison, useDemo, useResetDemo, useScenarios, useSeedDemo } from '../api.ts';
 import { useApp } from '../store.ts';
 import { TimeChart } from '../components/Chart.tsx';
+import { ForecastPanel } from '../components/ForecastPanel.tsx';
 import { Badge, Card, Empty, PageHeader, TABLE } from '../components/ui.tsx';
 import { MODE_COLOR, MODE_DASHED } from '../lib/palette.ts';
 import { BarChart3, FlaskConical, GitCompareArrows, Lightbulb, PlayCircle } from 'lucide-react';
@@ -33,8 +34,9 @@ export function Operations() {
   const comparison = useComparison(comparisonId);
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Operations" title="Dispatch mode comparison"><Badge tone="amber">synthetic · simulated</Badge><Badge tone="slate">advisory only · no actuation</Badge></PageHeader>
+      <PageHeader eyebrow="Operations" title="Dispatch comparison and look-ahead"><Badge tone="amber">synthetic · simulated</Badge><Badge tone="slate">advisory only · no actuation</Badge></PageHeader>
       <DemoPanel />
+      <ForecastPanel />
       <NewComparison />
       <History selected={comparisonId} onSelect={setComparison} />
       {!comparison.data ? <Empty>Run or select a comparison to see export versus recirculation side by side.</Empty> : <ComparisonView data={comparison.data} />}

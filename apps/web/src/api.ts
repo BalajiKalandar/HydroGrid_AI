@@ -106,6 +106,14 @@ export function useAssess() {
   });
 }
 
+/** B2 causal 24 h forecast from a completed run: advisory, not persisted, no events, never actuates. */
+export function useForecast() {
+  return useMutation({
+    mutationFn: ({ runId, ...body }: { runId: string; as_of_step: number; objective: v1.ForecastResult['recommendation']['objective'] }) =>
+      api<v1.ForecastResult>(`/api/runs/${runId}/forecast`, { method: 'POST', body: JSON.stringify(body) }),
+  });
+}
+
 export function useCreateComparison() {
   const client = useQueryClient();
   return useMutation({

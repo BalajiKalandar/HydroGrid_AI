@@ -5,7 +5,8 @@ import { CHROME } from '../lib/palette.ts';
 import { useApp } from '../store.ts';
 
 export interface SeriesSpec {
-  name: string; data: number[]; color: string; type?: 'line' | 'bar'; area?: boolean; stack?: string;
+  /** null = no value for that hour (drawn as a gap, never as zero). */
+  name: string; data: (number | null)[]; color: string; type?: 'line' | 'bar'; area?: boolean; stack?: string;
   /** 1 = draw in a second panel below with its own y-scale (small multiples; never a dual-axis chart). */
   axis?: 0 | 1; dashed?: boolean;
 }
