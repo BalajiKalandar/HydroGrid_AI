@@ -105,6 +105,9 @@ class Tools:
         # Compact evidence excludes full engineering traces and synthetic assumed event schedules.
         data = {k: result[k] for k in ('forecast_id', 'issued_at_utc', 'horizon_hours', 'model_version',
             'data_basis', 'points', 'recommendation', 'validation', 'solvers', 'limitations')}
+        if result.get('schedule'):  # advisory hourly modes: the mode list and totals only, never an executable plan
+            data['schedule'] = {k: result['schedule'][k] for k in ('hourly_modes', 'base_mode', 'changed_hours',
+                'requires_human_approval', 'executable', 'water_shortfall_m3', 'electricity_unserved_wh', 'spill_m3', 'net_export_wh')}
         return self._item('get_forecast', {'step': step}, {'available': True, **data},
             f"24 h synthetic baseline issued {result['issued_at_utc']}; candidate mode {result['recommendation']['dispatch_mode']} requires human review")
 

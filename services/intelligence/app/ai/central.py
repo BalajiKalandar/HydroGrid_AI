@@ -52,7 +52,7 @@ INTENTS = {
     'simulation': ('state', 'at hour', 'level', 'storage', 'reservoir', 'running', 'generation', 'import', 'export', 'status', 'tank'),
     'asset': ('asset', 'equipment', 'transformer', 'turbine', 'pump unit', 'depends on', 'dependenc', 'upstream', 'downstream'),
     'anomaly': ('anomal', 'alarm', 'leak', 'fault', 'trip', 'detect', 'abnormal', 'overload'),
-    'forecast': ('forecast', 'predict', 'next 24', 'tomorrow', 'lookahead', 'expected next'),
+    'forecast': ('forecast', 'predict', 'next 24', 'tomorrow', 'lookahead', 'expected next', 'schedule', 'each hour', 'hourly mode'),
     'comparison': ('compare', 'comparison', 'versus', ' vs ', 'which mode', 'better mode', 'dispatch mode'),
     'cross_phase': ('cross-phase', 'cross phase', 'rainfall', 'affect', 'impact', 'consequence', 'coupling', 'fpv', 'solar',
                     'return pump', 'pumping', 'outage', 'shortfall', 'leakage', 'water and energy', 'blackout', 'load shed',
@@ -275,6 +275,17 @@ def statements_for(item, as_of):
     elif tool == 'get_forecast':
         if d.get('available'):
             add('forecast', f"{item['summary']}. Synthetic causal baseline from earlier hours only; not a realised value.")
+            s = d.get('schedule')
+            if s and s['changed_hours']:
+                runs, start = [], 0
+                for h in range(1, 25):
+                    if h == 24 or s['hourly_modes'][h] != s['hourly_modes'][start]:
+                        runs.append(f"+{start}–{h} h {s['hourly_modes'][start].replace('_', ' ')}")
+                        start = h
+                add('forecast', f"Advisory hourly schedule ({s['changed_hours']} of 24 hours differ from {s['base_mode'].replace('_', ' ')}): "
+                                f"{'; '.join(runs)}. Ranked no worse than the fixed mode; requires human approval, not executable.")
+            elif s:
+                add('forecast', f"Advisory hourly schedule: no hour improves on {s['base_mode'].replace('_', ' ')}; keep the fixed mode.")
     elif tool == 'compare_dispatch_modes':
         if d:
             for c in d[:1]:
