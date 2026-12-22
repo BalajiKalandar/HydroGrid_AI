@@ -56,6 +56,8 @@ class RunRequest(Contract):
     manual_pump_fraction: FiniteFloat | None = Field(default=None, ge=0, le=1)
     # B3: opt-in AC load-flow verification of the committed dispatch (provisional network); default off.
     ac_load_flow: StrictBool = False
+    # B3b: opt-in steady-state hydraulic verification of the committed supply (provisional network); default off.
+    hydraulic_network: StrictBool = False
 
     @model_validator(mode='after')
     def valid_request(self):

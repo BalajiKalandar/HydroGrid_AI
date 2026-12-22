@@ -1,6 +1,8 @@
 """M6 telemetry and detection: noise models, missing semantics, detections, isolation from truth, scoring."""
 import copy
 import inspect
+import statistics
+import uuid
 from functools import lru_cache
 import pytest
 from pydantic import ValidationError
@@ -88,10 +90,20 @@ def test_no_false_alarms_without_faults(scenario_id, mode):
     ('SCN-006', 'grid_priority', 'unit_unavailable_suspected', 'HG001-P2-TRB001', 2),
 ])
 def test_faults_detected_from_observations(scenario_id, mode, category, asset, max_delay):
+    """Detection over 20 pinned noise draws, independent of the run ID (which changes with any engine code or
+    input change). Every draw must detect the fault with no false positives; the delay bound applies to the
+    median. Measured over 200 draws (2026-12-22): SCN-006 delay <= 2 h in 165/200, tail to 7 h; SCN-007
+    <= 12 h in 197/200, tail 30 h; SCN-008 always 6 h; SCN-010 always 0 h; recall 1, no false positives."""
     m = mon(scenario_id, mode)
     assert any(a['category'] == category and a['asset_code'] == asset for a in m['anomalies'])
-    e = m['detection_evaluation']
-    assert e['recall'] == 1.0 and e['false_positive_detections'] == 0 and e['mean_detection_delay_h'] <= max_delay
+    delays = []
+    for i in range(20):
+        draw = copy.deepcopy(run(scenario_id, mode))
+        draw['simulation_run_id'] = str(uuid.UUID(int=i * 7919 + 17))
+        e = monitoring(draw)['detection_evaluation']
+        assert e['recall'] == 1.0 and e['false_positive_detections'] == 0, f'draw {i}'
+        delays.append(e['mean_detection_delay_h'])
+    assert statistics.median(delays) <= max_delay, delays
 
 
 def test_unobservable_faults_are_reported_as_missed():

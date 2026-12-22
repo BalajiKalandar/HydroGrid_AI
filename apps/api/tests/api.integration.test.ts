@@ -406,3 +406,26 @@ test("opt-in AC load flow persists verification results without changing the dis
   });
   assert.equal((await http("POST", "/api/runs", runRequest("SCN-001", "hybrid", APR, 2, { ac_load_flow: "yes" }))).status, 400);
 });
+
+test("opt-in hydraulic network persists verification results without changing the supply", async () => {
+  const off = await intelligence.run(runRequest("SCN-009", "hybrid", APR, 14) as any);
+  const created = await http("POST", "/api/runs", runRequest("SCN-009", "hybrid", APR, 14, { hydraulic_network: true }));
+  assert.ok([200, 201].includes(created.status));
+  const id = created.body.run.simulation_run_id;
+  assert.notEqual(id, off.simulation_run_id, "hydraulic request has its own run identity");
+  const run = await http("GET", `/api/runs/${id}`);
+  assert.equal(run.body.request.hydraulic_network, true);
+  assert.equal(run.body.solvers.water_network, "simplified_mass_balance_fallback");
+  assert.match(run.body.solvers.water_network_hydraulic_verification, /^wntr_steady_state_hydraulic_verification/);
+  const h = run.body.summary.hydraulic;
+  assert.equal(h.steps_solved, 14);
+  assert.ok(h.max_continuity_residual_m3_s <= 1e-6);
+  assert.ok(h.hydraulic_pumping_wh > h.simplified_pumping_wh);
+  const steps = await http("GET", `/api/runs/${id}/steps`);
+  steps.body.forEach((s: any, i: number) => {
+    assert.equal(s.hydraulic.status, "solved");
+    assert.deepEqual(s.supply, off.steps[i].supply, "supply ledger unchanged by hydraulic verification");
+  });
+  assert.ok(steps.body[13].hydraulic.service.MZN001.leak_m3_s > 0, "leak event active from hour 12");
+  assert.equal((await http("POST", "/api/runs", runRequest("SCN-001", "hybrid", APR, 2, { hydraulic_network: "yes" }))).status, 400);
+});

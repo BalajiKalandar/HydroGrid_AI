@@ -1,5 +1,12 @@
 ﻿# Development status
 
+## Backend B3b track — 2026-12-22
+
+Opt-in steady-state hydraulic verification (`hydraulic_network: true`, WNTR 1.5.0) of the committed supply on a
+provisional network: required pump lifts, pumping power, zone pressures, pressure-dependent leakage, with breaches
+reported, never corrected. Non-convergence rejects the run (no fallback). Finding for review: on the registry
+terrain distribution pumping is about 5x the 30 m surrogate. Details in [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md).
+
 ## Backend B3a track — 2026-12-22
 
 Opt-in AC load-flow verification (`ac_load_flow: true`, pandapower 3.5.6) on a provisional representative

@@ -115,3 +115,17 @@ test('AC load flow is an opt-in boolean and its summary is strictly typed',()=>{
  assert.equal(simulationSummary.safeParse({...base,electrical_ac:{...ac,unexpected:1}}).success,false);
  assert.equal(simulationSummary.safeParse({...base,electrical_ac:{...ac,steps_solved:-1}}).success,false);
 });
+
+test('hydraulic network is an opt-in boolean and its summary is strictly typed',()=>{
+ const request={schema_version:'1.0.0',scenario_id:'SCN-009',dispatch_mode:'hybrid',duration_hours:24,start_utc:'2025-04-17T00:00:00Z'};
+ assert.ok(runRequest.safeParse({...request,hydraulic_network:true,ac_load_flow:true}).success);
+ assert.equal(runRequest.safeParse({...request,hydraulic_network:1}).success,false);
+ const base={energy_wh:{},water_m3:{},storage_m3:{},steps_with_unserved_load:0,steps_with_water_shortfall:0,flags:[],reasons:[]};
+ const hyd={solver:'wntr_steady_state_hydraulic_verification',network_status:'provisional_screening_parameters_not_approved',steps_solved:24,
+  steps_with_violations:4,steps_with_warnings:0,violation_counts:{pumping_power_not_served:4},min_service_pressure_m:24.4,max_service_pressure_m:39.4,
+  max_velocity_m_s:1.0,max_required_lift_m:177.6,hydraulic_pumping_wh:5.6e7,simplified_pumping_wh:1.1e7,service_delivered_delta_m3:0,
+  leakage_delta_m3:166.4,max_continuity_residual_m3_s:0};
+ assert.ok(simulationSummary.safeParse({...base,hydraulic:hyd}).success);
+ assert.equal(simulationSummary.safeParse({...base,hydraulic:{...hyd,extra:1}}).success,false);
+ assert.equal(simulationSummary.safeParse({...base,hydraulic:{...hyd,max_required_lift_m:'high'}}).success,false);
+});
