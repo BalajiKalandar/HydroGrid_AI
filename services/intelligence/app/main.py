@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import Field
 from .config import read_config
 from .contracts import AiAssessment, Contract, RunRequest
-from .ai.assistant import assess
+from .ai.orchestrator import assess
 from .ai.evidence import HttpEvidence
 from .registry import registry, identity_digest, VERSION
 from .simulation import run_simulation, SimulationValidationError
@@ -45,7 +45,7 @@ class AssessRequest(Contract):
 
 @app.post("/assistant/assess")
 def assistant_assess(request: AssessRequest):
-    """Deterministic (no-LLM) assessment over persisted evidence read from the API. Never actuates."""
+    """Optional LLM explanation over persisted evidence, with deterministic fallback. Never actuates."""
     evidence = HttpEvidence(os.environ.get('API_URL', 'http://api:3001'))
     try:
         result = assess(request.question, str(request.simulation_run_id), request.step_index, evidence)

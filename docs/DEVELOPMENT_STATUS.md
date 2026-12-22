@@ -1,5 +1,12 @@
 ﻿# Development status
 
+## Backend B1 track — 2026-12-22
+
+Optional LangChain/LangGraph assistant on `feature/backend-intelligence` preserves deterministic
+fallback, citations and approval-gated engineering actions. Anthropic selected, shared integration
+approved/implemented; live inference deferred until the user's key is available. See [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md) for tests
+and [BACKEND_API.md](BACKEND_API.md) for the backward-compatible frontend handoff.
+
 ## M7 implementation update — 2026-12-22
 
 M7 complete. All MVP milestones M0–M7 are implemented. Acceptance against spec 06 is automated
