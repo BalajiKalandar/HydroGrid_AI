@@ -62,5 +62,11 @@
       {"id": "MZN003-MZN002", "from": "MZN003", "to": "MZN002", "length_m": 1345.0, "diameter_m": 0.15, "hazen_williams_c": 130.0},
       {"id": "SRV005-IND001", "from": "SRV005", "to": "IND001", "length_m": 500.0, "diameter_m": 0.3, "hazen_williams_c": 130.0}
     ]
+  },
+  "service_storage": {
+    "status": "provisional (DR-002): screening operating rule, not designed or approved",
+    "note": "Aggregate service-tank storage per water service. Capacities are the registry design_parameters.capacity_m3. Initial and target levels, the emergency reserve and the refill rule are provisional assumptions recorded in DR-002.",
+    "municipal": {"tanks": ["SRV001", "SRV002", "SRV003", "SRV004"], "capacity_m3": 4000.0, "initial_fraction": 0.8, "target_fraction": 0.8, "reserve_fraction": 0.2, "note": "4 x 1000 m3 municipal service tanks"},
+    "industrial": {"tanks": ["SRV005"], "capacity_m3": 2000.0, "initial_fraction": 0.8, "target_fraction": 0.8, "reserve_fraction": 0.2, "note": "1 x 2000 m3 industrial service tank"}
   }
 }

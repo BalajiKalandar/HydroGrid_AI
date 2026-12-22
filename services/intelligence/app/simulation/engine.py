@@ -14,18 +14,20 @@ from ..config import load_case, read_config, canonical_sha256
 from ..contracts import RunRequest
 from ..phases.watershed import reservoir as p1
 from ..phases.energy import generation as p2
+from ..phases.energy.generation import solve_increasing
 from ..phases.energy.allocation import allocate
 from ..phases.grid import network as p3
 from ..phases.grid import acflow
 from ..phases.water import network as p4
 from ..phases.water import hydraulics
 from ..phases.water import pumping as p4pump
+from ..phases.water import storage as p4tank
 from .inputs import window
 from .mapping import interval_end
 from .settings import dispatch_settings, scenarios, require_hour_utc
 from .validation import validate_step, SimulationValidationError
 
-ENGINE_VERSION = 'HG001-engine-m2-1.1.1-dr001'
+ENGINE_VERSION = 'HG001-engine-m2-1.2.0-dr002'
 # Plant-side loads on the 11 kV bus BUS001 (the UI single-line diagram uses the same list).
 PLANT_11KV_LOADS = ('return_pump', 'water_infrastructure', 'water_distribution_pumping', 'irrigation_pumping', 'station_auxiliary')
 RUN_NAMESPACE = UUID('7760d429-7d92-5ab8-b5b6-e4d56987625f')
@@ -34,7 +36,8 @@ LIMITATIONS = [
     'Synthetic fictional case; no calibration to real measurements and no real-world accuracy claimed.',
     'Electrical network: simplified active-power balance with a 2% loss surrogate, not an AC load flow; voltages and reactive power not computed.',
     'Distribution and irrigation pumping power from dynamic lift (DR-001): radial Hazen-Williams mains, provisional pipe sizes and residual '
-    'pressures, 75% provisional efficiency. Service-tank storage is not credited: pumped supply stops when its pumping power is unavailable. '
+    'pressures, 75% provisional efficiency. Service-tank storage (DR-002, provisional) bridges pumping-power shortfalls down to a 20% '
+    'reserve and is refilled with leftover pumping power; tanks are aggregated per service and water quality is not modelled. '
     'Treatment and auxiliary load (water_infrastructure) follows a daily profile, not the treated flow.',
     'Water network: simplified mass balance, not a WNTR/EPANET pressure solution; service tanks and pressures not simulated.',
     'Rule-based dispatch; 24 h forecast lookahead and candidate optimisation deferred.',
@@ -94,7 +97,8 @@ def _context(req, scenario=None):
     ac = acflow.AcNetwork(read_config('config/electrical_network.json'), case['grid']) if req.ac_load_flow else None
     hyd = hydraulics.HydraulicNetwork(water_network, w, case['provisional'], rho, g) if req.hydraulic_network else None
     return {'case': case, 'settings': settings, 'scenario': scenario, 'request': req, 'dt': dt, 'rho': rho, 'g': g,
-            'demand': read_config('config/demand.json')['categories'], 'pumping': pumping, 'ac': ac, 'hyd': hyd}
+            'demand': read_config('config/demand.json')['categories'], 'pumping': pumping, 'ac': ac, 'hyd': hyd,
+            'storage': water_network.get('service_storage')}
 
 
 def _availability(ctx, step):
@@ -158,6 +162,15 @@ def step(ctx, k, row, state):
         reasons.append('lower_low_essential_supply_only')
     reqs = p4.requirements(w, dt, av['leak_m3_s'])
     supply_requested, water_fractions = p4.allocate_supply(lower_pre - lw['min_storage_m3'], reqs, essential_only)
+    # DR-002: service tanks; refill towards target is requested on top of demand and served last.
+    store = ctx['storage']
+    by_cat = {r['category']: r for r in reqs}
+    tanks = ({svc: state.get(f'tank_{svc}_m3', lvl) for svc, lvl in p4tank.initial_levels(store).items()} if store else {})
+    refill_requested = (p4tank.refill_requests(store, tanks, by_cat, supply_requested,
+                                               lower_pre - lw['min_storage_m3'] - sum(v['withdrawal_m3'] for v in supply_requested.values()))
+                        if store else {})
+    demand_supply = supply_requested
+    supply_requested = p4tank.with_refill(supply_requested, refill_requested, by_cat) if store else supply_requested
     requested_withdrawal = sum(v['withdrawal_m3'] for v in supply_requested.values())
     if av['leak_m3_s'] > 0:
         reasons.append('pipeline_leak_active')
@@ -233,14 +246,37 @@ def step(ctx, k, row, state):
 
     # E1 (DR-001): pumped deliveries limited to the pumping power served in this step, in water priority order.
     served_pumping = {cat: bal['served_w'][cat] for cat in p4pump.LOADS}
+    released = {svc: 0.0 for svc in tanks}
+    refilled = dict(refill_requested)
     if all(served_pumping[c] >= pumping_requested[c] for c in p4pump.LOADS):
         supply, fractions = supply_requested, water_fractions
     else:
         fractions, _ = ctx['pumping'].limit_to_power(reqs, water_fractions, served_pumping, dt, lower_stage, p4.service)
-        supply = {r['category']: supply_requested[r['category']] if fractions[r['category']] == water_fractions[r['category']]
+        supply = {r['category']: demand_supply[r['category']] if fractions[r['category']] == water_fractions[r['category']]
                   else p4.finish(r, p4.service(r, fractions[r['category']])) for r in reqs}
         if any(fractions[c] < water_fractions[c] for c in fractions):
             reasons.append('water_delivery_limited_by_pumping_power')
+        if store:
+            # DR-002: tanks release the treated volume pumping could not lift, down to the reserve (gravity, no power).
+            for svc in p4tank.SERVICES:
+                if fractions[svc] < water_fractions[svc]:
+                    g_ = p4tank.group(store, svc)
+                    supply[svc], released[svc] = p4tank.release(
+                        by_cat[svc], supply[svc], demand_supply[svc], tanks[svc] - g_['capacity_m3'] * g_['reserve_fraction'],
+                        p4.service, p4.finish, fractions[svc], water_fractions[svc])
+            if any(v > 0 for v in released.values()):
+                reasons.append('water_supplied_from_service_tanks')
+            # Leftover water-distribution pumping power refills the tanks (served last).
+            budget = served_pumping['water_distribution_pumping']
+            power = lambda x: p4pump.PumpingModel.totals(ctx['pumping'].stages(p4pump.flows_m3_s(
+                p4tank.with_refill(supply, {k: x * v for k, v in refill_requested.items()}, by_cat), dt), lower_stage))['water_distribution_pumping']
+            x = solve_increasing(power, budget, 0.0, 1.0, tolerance=1e-12) if sum(refill_requested.values()) > 0 and power(0.0) < budget else 0.0
+            refilled = {k: x * v for k, v in refill_requested.items()}
+            supply = p4tank.with_refill(supply, refilled, by_cat)
+    tanks_end = {svc: tanks[svc] + refilled.get(svc, 0.0) - released[svc] for svc in tanks}
+    if store and any(tanks_end[svc] <= p4tank.group(store, svc)['capacity_m3'] * p4tank.group(store, svc)['reserve_fraction'] + 1e-6
+                     and released[svc] > 0 for svc in tanks):
+        reasons.append('service_tank_reserve_reached')
     stages = ctx['pumping'].stages(p4pump.flows_m3_s(supply, dt), lower_stage)
     pumping_used = p4pump.PumpingModel.totals(stages)
     withdrawal = sum(v['withdrawal_m3'] for v in supply.values())
@@ -271,7 +307,8 @@ def step(ctx, k, row, state):
     hydro_delivered_w = hydro['power_w'] - bal['curtailed_hydro_w']
 
     next_state = {'upper_m3': upper_end, 'lower_m3': lower_end, 'upper_recycled_m3': recycled_end,
-                  'transit_to_upper_m3': pump_m3, 'transit_to_lower_m3': turbine_m3 + spill_u}
+                  'transit_to_upper_m3': pump_m3, 'transit_to_lower_m3': turbine_m3 + spill_u,
+                  **{f'tank_{svc}_m3': v for svc, v in tanks_end.items()}}
     n_t, n_p, n_b = int(case['hydro']['unit_count']), int(case['pump']['unit_count']), int(case['solar']['block_count'])
     upper_in = natural + fu['direct_rain_m3'] + fu['exposed_runoff_m3'] + arrival_u
     upper_outflow = turbine_m3 + spill_u + fu['evaporation_m3'] + fu['seepage_m3']
@@ -282,6 +319,7 @@ def step(ctx, k, row, state):
     stores_start = U + L + arrival_u + arrival_l
     stores_end = upper_end + lower_end + next_state['transit_to_upper_m3'] + next_state['transit_to_lower_m3']
     ledger = sum(v['delivered_m3'] + v['treatment_reject_m3'] + v['distribution_loss_m3'] + v['leakage_m3'] for v in supply.values())
+    tank_change = sum(refilled.values()) - sum(released.values())
     record = {
         'step_index': k, 'timestamp_utc': row['timestamp_utc'], 'interval_end_utc': interval_end(row['timestamp_utc'], dt),
         'hour_ist': hour_ist, 'active_events': av['events'], 'reasons': sorted(set(reasons)), 'flags': sorted(set(flags)),
@@ -308,6 +346,11 @@ def step(ctx, k, row, state):
         'irrigation_pumping_w': pumping_used['irrigation_pumping'],
         'pumping_lower_stage_m': lower_stage,
         'pumping_stages': stages,
+        # DR-002 service tanks (aggregate per service; m3 of treated water)
+        'service_storage': {svc: {'start_m3': tanks[svc], 'end_m3': tanks_end[svc], 'release_m3': released[svc],
+                                  'refill_m3': refilled.get(svc, 0.0), 'capacity_m3': p4tank.group(store, svc)['capacity_m3'],
+                                  'reserve_m3': p4tank.group(store, svc)['capacity_m3'] * p4tank.group(store, svc)['reserve_fraction']}
+                            for svc in tanks},
         # Phase 2 generation
         'hydro_flow_m3_s': hydro['flow_m3_s'], 'hydro_net_head_m': hydro['net_head_m'], 'hydro_power_w': hydro['power_w'],
         'hydro_unit_status': ['running' if i in hydro['units_running'] else ('faulted' if i not in av['turbines'] else 'standby') for i in range(n_t)],
@@ -337,7 +380,7 @@ def step(ctx, k, row, state):
         'residual_upper_m3': (upper_end - U) - (upper_in - upper_outflow),
         'residual_lower_m3': (lower_end - L) - (lower_in - lower_outflow),
         'residual_system_m3': (stores_end - stores_start) - (external_in - external_out),
-        'residual_supply_ledger_m3': withdrawal - ledger,
+        'residual_supply_ledger_m3': withdrawal - (ledger + tank_change),
         'residual_electricity_w': bal['residual_w'],
         # Served electrical pumping power minus power used by the delivered water (E1 coupling); ~0.
         'residual_pumping_power_w': sum(served_pumping.values()) - sum(pumping_used.values()),
@@ -506,7 +549,8 @@ def run_simulation(request, scenario=None):
     rows = window(start, req.duration_hours)
     initial = {'upper_m3': scenario.initial_state.upper_storage_m3 or case['upper']['initial_storage_m3'],
                'lower_m3': scenario.initial_state.lower_storage_m3 or case['lower']['initial_storage_m3'],
-               'upper_recycled_m3': 0.0, 'transit_to_upper_m3': 0.0, 'transit_to_lower_m3': 0.0}
+               'upper_recycled_m3': 0.0, 'transit_to_upper_m3': 0.0, 'transit_to_lower_m3': 0.0,
+               **({f'tank_{svc}_m3': v for svc, v in p4tank.initial_levels(ctx['storage']).items()} if ctx['storage'] else {})}
     state, steps = dict(initial), []
     for k, row in enumerate(rows):
         record, state = step(ctx, k, row, state)

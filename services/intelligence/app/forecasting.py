@@ -75,7 +75,8 @@ def _prepare(req):
     # irrigation pumping follow from the forecast water service and the dynamic lift inside the engine step.
     initial = dict(upper_m3=last.upper_storage_end_m3, lower_m3=last.lower_storage_end_m3,
         upper_recycled_m3=last.upper_recycled_end_m3, transit_to_upper_m3=last.transit_to_upper_end_m3,
-        transit_to_lower_m3=last.transit_to_lower_end_m3)
+        transit_to_lower_m3=last.transit_to_lower_end_m3,
+        **{k: v for k, v in (('tank_municipal_m3', last.tank_municipal_end_m3), ('tank_industrial_m3', last.tank_industrial_end_m3)) if v is not None})
     inflow = mean(h.natural_inflow_m3 for h in req.history[-6:])
     reduction = case['solar']['planning_area_m2'] * case['solar']['covered_evaporation_reduction_fraction']
     rows = []

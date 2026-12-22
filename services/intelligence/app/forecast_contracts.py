@@ -22,6 +22,9 @@ class ForecastHistory(Contract):
     transit_to_upper_end_m3: Nonnegative
     transit_to_lower_end_m3: Nonnegative
     upper_recycled_end_m3: Nonnegative
+    # DR-002 service-tank levels at the end of the hour (absent for runs persisted before DR-002).
+    tank_municipal_end_m3: Nonnegative | None = None
+    tank_industrial_end_m3: Nonnegative | None = None
     natural_inflow_m3: Nonnegative
     rainfall_mm: Nonnegative
     poa_w_m2: Nonnegative

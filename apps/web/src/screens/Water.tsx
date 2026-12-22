@@ -1,4 +1,4 @@
-import { Droplet, Gauge, Table, Zap } from 'lucide-react';
+import { Container, Droplet, Gauge, Table, Zap } from 'lucide-react';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { HydraulicVerification } from '../components/HydraulicVerification.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
@@ -78,7 +78,8 @@ function Monitoring() {
             ...CATEGORIES.map(([c, label, color]) => ({ name: label, data: series.supplyDeliveredM3(c), color, type: 'bar' as const, stack: 'd' })),
             { name: 'Leakage (simulated truth)', data: series.leakageM3, color: ENTITY.leakage, dashed: true }]} />
         </Card>
-        <Card className="lg:col-span-2" icon={Zap} title="Distribution pumping power" subtitle={split ? 'MW from dynamic lift; plant-side 11 kV load' : 'MW; run predates the water / irrigation split'}>
+        <ServiceTanks steps={steps as unknown as { service_storage?: Record<string, TankHour> }[]} step={step} labels={series.labels} />
+        <Card icon={Zap} title="Distribution pumping power" subtitle={split ? 'MW from dynamic lift; plant-side 11 kV load' : 'MW; run predates the water / irrigation split'}>
           <TimeChart labels={series.labels} step={step} yName="MW" series={split ? [
             { name: 'Water distribution', data: series.waterDistributionPumpingMw, color: ENTITY.municipal, area: true, stack: 'p' },
             { name: 'Irrigation', data: series.irrigationPumpingMw, color: ENTITY.agricultural, area: true, stack: 'p' }] : [
@@ -86,5 +87,25 @@ function Monitoring() {
         </Card>
       </div>
     </div>
+  );
+}
+
+type TankHour = { start_m3: number; end_m3: number; release_m3: number; refill_m3: number; capacity_m3: number; reserve_m3: number };
+
+/** DR-002 service-tank storage (provisional): level, gravity release during pumping-power shortfalls, refill. */
+function ServiceTanks({ steps, step, labels }: { steps: { service_storage?: Record<string, TankHour> }[]; step: number; labels: string[] }) {
+  const now = steps[Math.min(step, steps.length - 1)]?.service_storage;
+  if (!now) return <Card icon={Container} title="Service tanks"><p className="text-sm text-ink-3">This run predates DR-002: service-tank storage was not simulated. Re-run it to see tank levels.</p></Card>;
+  const level = (svc: string) => steps.map(s => s.service_storage?.[svc]?.end_m3 ?? 0);
+  const hint = (svc: string) => { const t = now[svc]; return `${m3(t.end_m3)} of ${m3(t.capacity_m3)}${t.release_m3 > 0 ? ` · releasing ${m3(t.release_m3)}` : t.refill_m3 > 0 ? ` · refilling ${m3(t.refill_m3)}` : ''}`; };
+  return (
+    <Card icon={Container} title="Service tanks (DR-002, provisional)" subtitle={`Municipal ${hint('municipal')} · industrial ${hint('industrial')}`}>
+      <TimeChart labels={labels} step={step} yName="m³" series={[
+        { name: 'Municipal (SRV001–004)', data: level('municipal'), color: ENTITY.municipal },
+        { name: 'Industrial (SRV005)', data: level('industrial'), color: ENTITY.industrial }]}
+        thresholds={[{ value: now.municipal.reserve_m3, label: 'municipal reserve', color: ENTITY.municipal },
+          { value: now.industrial.reserve_m3, label: 'industrial reserve', color: ENTITY.industrial }]} />
+      <p className="mt-1 text-xs text-ink-3">Tanks bridge pumping-power shortfalls by gravity down to a 20 % reserve and refill with leftover pumping power. Aggregate per service; levels, reserve and refill rule are provisional assumptions.</p>
+    </Card>
   );
 }

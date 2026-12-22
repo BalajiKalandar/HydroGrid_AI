@@ -357,3 +357,15 @@ Keep the frontend's independent stack until integration; no implicit repointing 
   (datum HG001-VD-01, ellipsoid offset unresolved). Cached by the API for the process lifetime.
 - `GET /api/geography/catchments` → GeoJSON FeatureCollection (EPSG:4326) of the prescribed subcatchments
   `SCT001…` with `target_area_m2`, `area_m2`, `provenance`, `delineation`. No river network is generated.
+
+## DR-002 service tanks — additive fields (engine 1.2.0)
+
+- Each step has `service_storage: {municipal|industrial: {start_m3, end_m3, release_m3, refill_m3, capacity_m3,
+  reserve_m3}}` (treated water, aggregate per service). Absent on runs persisted before DR-002.
+- `supply.municipal` / `supply.industrial` may carry `tank_release_m3` (served from the tank by gravity, no pumping
+  power, no withdrawal this hour) and `tank_refill_m3` (pumped into the tank; included in `conveyed_m3` and
+  `withdrawal_m3`). Ledger: `withdrawal = delivered + loss + leakage + reject + refill − release`.
+- `initial_state` / `final_state` gain `tank_municipal_m3` and `tank_industrial_m3`.
+- New reasons: `water_supplied_from_service_tanks`, `service_tank_reserve_reached`.
+- Forecast history items may carry `tank_municipal_end_m3` / `tank_industrial_end_m3`.
+- Engine version change: every run ID changes; re-run Prepare demo.

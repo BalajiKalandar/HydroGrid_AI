@@ -2,6 +2,7 @@
 #   docker compose -f docker-compose.yml -f tools/dev/compose.dev.yaml up -d --wait
 # web:          Vite HMR with polling (edits in apps/web/src or packages/contracts/src appear in the browser).
 # intelligence: uvicorn --reload with polling (edits in services/intelligence/app reload in a few seconds).
+# intelligence also sees data/synthetic (read-only), so config edits apply after a reload.
 # api:          source mounted; run `docker compose restart api` after an API change (tsx starts in ~3 s).
 # Rebuild images (plain `docker compose up -d --build`) after dependency, Dockerfile or docs-corpus changes.
 services:
@@ -22,3 +23,4 @@ services:
     volumes:
       - ./services/intelligence/app:/workspace/services/intelligence/app
       - ./services/intelligence/tests:/workspace/services/intelligence/tests
+      - ./data/synthetic:/workspace/data/synthetic:ro

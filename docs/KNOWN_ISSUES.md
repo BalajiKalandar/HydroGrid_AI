@@ -46,8 +46,9 @@ Open:
 - The transmission mains are radial and their sizes and residual pressures are provisional.
 - One provisional efficiency (75%); no pump curves or variable-speed drives.
 - Treatment load is a profile, not driven by flow.
-- Service tanks get no storage credit, so an outage stops pumped supply at once. Real tanks would bridge
-  a few hours.
+- Service tanks: credited since DR-002 with provisional levels (80 % start and target, 20 % reserve), aggregated
+  per service; per-tank hydraulics, refill rate limits and water quality are not modelled. Refill is limited by
+  treatment headroom, so tanks take about 16 h to recover after a 4-hour outage (SCN-010).
 - `case.json` `provisional.distribution_head_m` (30 m) is kept for contract compatibility but is unused.
 
 No capacity was changed, and none is proposed.

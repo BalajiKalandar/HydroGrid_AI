@@ -22,6 +22,7 @@ Scope, stated plainly:
 - Steady state per hour: tank levels, transients, water quality and wastewater are not simulated.
 """
 import math
+from .storage import ServiceStorage
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 SOLVER = 'wntr_steady_state_hydraulic_verification'
@@ -128,6 +129,7 @@ class NetworkConfig(_Strict):
     leak: dict[str, float]
     transmission: _Transmission
     distribution: _Distribution
+    service_storage: ServiceStorage | None = None  # DR-002 (engine only; WNTR keeps fixed-head tanks)
 
     @model_validator(mode='after')
     def consistent(self):

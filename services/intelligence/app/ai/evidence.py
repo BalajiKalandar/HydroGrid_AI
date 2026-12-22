@@ -29,6 +29,7 @@ STEP_FIELDS = ('step_index', 'timestamp_utc', 'interval_end_utc', 'reasons', 'fl
                'upper_storage_start_m3', 'upper_storage_end_m3', 'lower_storage_start_m3', 'lower_storage_end_m3',
                'natural_inflow_m3', 'turbine_release_m3', 'upper_spill_m3', 'lower_spill_m3', 'pump_withdrawal_m3',
                'pump_return_arrival_m3', 'supply_withdrawal_m3', 'supply', 'water_distribution_pumping_w', 'irrigation_pumping_w',
+               'service_storage',  # DR-002 tank levels are metered by operators
                'pumping_stages', 'hydro_power_w', 'hydro_unit_status', 'solar_ac_w', 'curtailed_solar_w', 'curtailed_hydro_w',
                'pump_power_w', 'pump_unit_status', 'load_demand_w', 'load_served_w', 'load_unserved_w', 'import_w', 'export_w',
                'losses_w', 'main_transformer_loading_fraction', 'distribution_transformer_loading_fraction',

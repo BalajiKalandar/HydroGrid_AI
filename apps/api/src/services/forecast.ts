@@ -1,6 +1,11 @@
 import { v1 } from "@hydrogrid/contracts";
 
 /** Whitelist historical fields before sending to intelligence. Never forward events, run summaries or future steps. */
+function tankLevels(s: v1.SimulationStep) {
+  const t = (s as { service_storage?: Record<string, { end_m3: number }> }).service_storage;
+  return t?.municipal && t?.industrial ? { tank_municipal_end_m3: t.municipal.end_m3, tank_industrial_end_m3: t.industrial.end_m3 } : {};
+}
+
 export function projectForecastHistory(steps: v1.SimulationStep[]) {
   const direct = ["step_index","timestamp_utc","interval_end_utc","upper_storage_start_m3","upper_storage_end_m3",
     "lower_storage_end_m3","transit_to_upper_end_m3","transit_to_lower_end_m3","upper_recycled_end_m3",
@@ -13,5 +18,7 @@ export function projectForecastHistory(steps: v1.SimulationStep[]) {
     water_demand_m3:Object.fromEntries(["environment","municipal","industrial","agricultural"]
       .map(k=>[k,(s.supply as Record<string,{target_delivery_m3:number}>)[k].target_delivery_m3])),
     grid_outage:s.reasons.includes("grid_outage_safe_shutdown_no_islanding"),
+    // DR-002 tank levels at the cutoff hour; omitted for runs persisted before DR-002.
+    ...tankLevels(s),
   }));
 }

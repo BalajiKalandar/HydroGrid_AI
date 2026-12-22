@@ -13,7 +13,7 @@
     "config/hydrology.json": "b69f896ab7caedfc15ee595c3190b5f70db1a9a050fd737f916aa366b8b07740",
     "config/scenarios.json": "1b939b4ed89122a49738c987afc7a278ad68edab1c01e648b75b0f42dc62c6d1",
     "config/telemetry.json": "717c905e46fac66826895af95fd83a7b58bf081c11c2d2c5fbdfb7f610eed6c1",
-    "config/water_network.json": "8319eb4aea19c68c162704d706a61e60c7ef3171c75db9ed2afaa606477afe90",
+    "config/water_network.json": "2befac68338d828a3177df864304e54e05b4bf8d3ec03bd8ba5ea6271346ad48",
     "config/weather.json": "d04aa916e1453cb4d814579d312ef1e7fc828e8351e276f9cac8105da477c784"
   },
   "validation": "M0 contracts and reference values; not simulation validation",

@@ -4,7 +4,8 @@ CHECKS = ['upper/lower/system water residuals', 'supply ledger residual', 'elect
           'non-negative stores and transit', 'full-storage bounds', 'minimum storage not breached by withdrawals',
           'turbine and pump ratings, flow and head envelopes', 'import/export limits, never simultaneous',
           'solar AC rating and zero at night', 'return pump never shed', 'grid outage safe shutdown',
-          'pumped deliveries use exactly the served pumping power (DR-001 E1)']
+          'pumped deliveries use exactly the served pumping power (DR-001 E1)',
+          'service tanks within capacity and released no lower than the reserve (DR-002)']
 
 
 class SimulationValidationError(ValueError):
@@ -68,5 +69,10 @@ def validate_step(s, case, upper_pre, lower_pre):
     if any(e['event_type'] == 'grid_outage' for e in s['active_events']):
         if s['generation_used_w'] > eps or s['import_w'] > eps or s['export_w'] > eps or s['pump_power_w'] > eps:
             errors.append('grid outage without safe shutdown')
+    for svc, t in (s.get('service_storage') or {}).items():  # DR-002 tank bounds; release never below the reserve
+        if t['end_m3'] < -eps or t['end_m3'] > t['capacity_m3'] + eps:
+            errors.append(f'{svc} service tank outside capacity')
+        if t['release_m3'] > 0 and t['end_m3'] < t['reserve_m3'] - eps:
+            errors.append(f'{svc} service tank released below reserve')
     if errors:
         raise SimulationValidationError(f"Step {s['step_index']} failed validation: {errors}", {'step_index': s['step_index'], 'errors': errors})

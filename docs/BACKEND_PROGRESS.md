@@ -607,6 +607,21 @@ missing-evidence reporting, as-of leakage, approval, cross-run isolation and act
 **Tests**: `tests/test_evaluation.py` runs every answer case deterministically in CI. It also sets
 retrieval regression floors (recall ≥ 0.9, MRR ≥ 0.75) below the measured values.
 
+## DR-002 — service-tank storage credit (2026-12-22)
+
+Provisional model requested by the owner; see [DR-002](decisions/DR-002-service-tank-storage.md).
+- `app/phases/water/storage.py`: aggregate municipal (4 000 m³) and industrial (2 000 m³) tanks; pumping power serves
+  demand first, tanks release the unpumped treated volume by gravity down to a 20 % reserve, leftover water-distribution
+  pumping power refills towards 80 %. Config `water_network.json` `service_storage` (manifest re-hashed).
+- Engine `HG001-engine-m2-1.2.0-dr002`: step field `service_storage`, state keys `tank_municipal_m3` /
+  `tank_industrial_m3`, supply entries carry `tank_release_m3` / `tank_refill_m3`; supply ledger residual includes the
+  tank change; validation checks tank bounds and the reserve. Forecast history carries optional tank levels.
+- Measured (hybrid, 48 h): SCN-001…009 never touch the tanks (ledger and pumping residuals 0). SCN-010 grid outage:
+  4 hours on tanks, 2 249 m³ released (municipal low 1 876 m³ of 4 000, industrial low 674 of 2 000, both above reserve),
+  municipal and industrial fully served; the remaining 5 479 m³ shortfall is irrigation only (no tanks); refilled after
+  about 16 h. Max |supply-ledger residual| 4.5e-13 m³.
+- UI: Water screen "Service tanks" chart; assistant evidence includes tank levels.
+
 ## Next milestones
 
 - B1: complete; live Anthropic inference verified 2026-12-22 (`claude-sonnet-5-5`).

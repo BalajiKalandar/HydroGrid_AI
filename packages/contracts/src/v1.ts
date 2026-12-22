@@ -222,6 +222,7 @@ export const forecastHistory = z.object({
   step_index:z.number().int().min(0).max(71),timestamp_utc:utc,interval_end_utc:utc,
   upper_storage_start_m3:nonNegative,upper_storage_end_m3:nonNegative,lower_storage_end_m3:nonNegative,
   transit_to_upper_end_m3:nonNegative,transit_to_lower_end_m3:nonNegative,upper_recycled_end_m3:nonNegative,
+  tank_municipal_end_m3:nonNegative.optional(),tank_industrial_end_m3:nonNegative.optional(), // DR-002, absent before it
   natural_inflow_m3:nonNegative,rainfall_mm:nonNegative,poa_w_m2:nonNegative,air_temperature_c:finite,upper_evaporation_m3:nonNegative,
   load_demand_w:forecastLoads,water_demand_m3:forecastWater,hydro_unit_status:z.array(unitStatus).length(2),
   pump_unit_status:z.array(unitStatus).length(2),distribution_transformers_available:z.number().int().min(0).max(2),grid_outage:z.boolean(),
