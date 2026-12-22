@@ -3,6 +3,57 @@
 Updated 2026-12-21 after the user authorized an all-Docker stack and deferred
 pgvector.
 
+## Project Studio (HG-PDS v1.0) — 2026-12-23
+
+See [PROJECT_STUDIO_API.md](PROJECT_STUDIO_API.md) and [specifications/project-studio](specifications/project-studio/).
+
+**Engine scope.**
+
+- **Topology.** Only T1 is supported: 1 upper and 1 lower reservoir, exactly 2 identical turbines, exactly 2 identical
+  return pumps, 1–10 FPV blocks, 1 main and 2 distribution transformers, 4 municipal, 1 industrial and 1–5 agricultural
+  zones, and the 4 treatment roles. Anything else is rejected at L6, never adapted.
+- **Weather.** `weather.csv` is summarised to monthly rainfall climatology, sub-catchment factors and annual ET. Hourly
+  weather is regenerated synthetically for 2025, and kit air temperature is not used. `solar_weather.csv` is validated
+  but not used: irradiance is pvlib clear-sky at the project anchor.
+- **Demand.** The demand profile phase is fixed to IST (UTC+5:30), with `display_timezone` `Asia/Kolkata`, whatever the
+  manifest timezone. `electrical_demand.csv` hourly values are validated only.
+- **Calendar.** Only the 2025 calendar can be simulated.
+- **Copied method settings.** Dispatch rules, telemetry, climate multipliers, solver blocks and event offsets are copied
+  from HG-001 into every bundle.
+
+**Identities.**
+
+- Engine-internal slot codes `HG001-P{phase}-{SLOT}` are kept for every project. They are mapped to project asset IDs via
+  `source_ids` / `design_parameters.source_asset_id` (ADR 0013).
+- Run IDs changed for HG-001 as well, because the code hash includes `forcing.py`. The demo must be re-seeded.
+
+**Data, knowledge and AI.**
+
+- Kit documents in `.md` and `.txt` are not indexed into upload search, because the upload service allows only CSV,
+  JSON, GeoJSON, PDF, PNG and JPEG. Kit document indexing also needs object storage configured.
+- The approved RAG corpus is HG-001 only. Knowledge search for any other project returns no results, by design: there is
+  no cross-project fallback.
+- Terrain relief and inspection imagery exist only for built-in HG-001; project twins render flat and have no
+  inspection images.
+- The Central AI system prompt and its fallback texts still say "HG-001".
+- `POST /api/runs/:id/forecast` and `POST /api/assistant` (B1 assess) are not bundle-scoped, so they answer **409** for
+  project runs instead of using the HG-001 configuration. Central AI (`/api/assistant/ask`) is project-scoped.
+- `POST /api/assistant/ask` answers **409** for a non-built-in project without a frozen version, so it never falls back
+  to HG-001 evidence.
+
+**Jobs.**
+
+- Cancellation takes effect only at stage boundaries. The engine call cannot be interrupted, and a cancel request made
+  once persistence has started has no effect.
+- The job worker is in-process and claims jobs with SKIP LOCKED. Its startup step marks every `running` job as failed,
+  which is only safe with one API process.
+
+**Uploads and tooling.**
+
+- An L1-rejected project upload returns **201** with `status: "rejected"`, not 422.
+- The API dev container has no hot reload; rebuild or restart it after API changes.
+- No automated tests exist for Project Studio yet (see HEAVY_TESTS).
+
 ## Forecast schedule and DR-002 follow-ups — 2026-12-22
 
 - **Hourly schedule.** Forecasts carry an advisory hourly mode schedule: each hour tries every automatic mode and

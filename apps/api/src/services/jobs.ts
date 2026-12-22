@@ -145,7 +145,7 @@ export async function executeJob(deps: Deps, job: { job_id: string; project_id: 
   }
 }
 
-/** Poll for queued jobs (FOR UPDATE SKIP LOCKED: safe with several API replicas). Returns a stop function. */
+/** Poll for queued jobs (FOR UPDATE SKIP LOCKED). Single API process only: startup marks every running job as failed. Returns a stop function. */
 export function startJobWorker(deps: Deps, intervalMs = 1500) {
   let stopped = false, busy = false;
   // Jobs left 'running' by a previous process cannot resume mid-engine-call: mark them failed so they can be rerun.

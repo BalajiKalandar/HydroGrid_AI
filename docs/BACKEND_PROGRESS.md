@@ -622,6 +622,51 @@ Provisional model requested by the owner; see [DR-002](decisions/DR-002-service-
   about 16 h. Max |supply-ledger residual| 4.5e-13 m³.
 - UI: Water screen "Service tanks" chart; assistant evidence includes tank levels.
 
+## Project Studio — HG-PDS v1.0 backend (2026-12-23, uncommitted on `main`)
+
+Multiple independent projects on the existing services. Specifications:
+[specifications/project-studio](specifications/project-studio/). API: [PROJECT_STUDIO_API.md](PROJECT_STUDIO_API.md).
+Decision: [ADR 0013](adr/0013-project-bundles-and-engine-slot-mapping.md).
+
+**Intelligence (`app/pds/`).**
+
+- `catalogue.py`: 58 datasets with R/C/O codes, `TOPOLOGY_LIMITS` (T1) and upload `LIMITS`.
+- `parse.py`: L1–L4 per file:
+  - ZIP traversal, symlink, nested-archive and bomb checks;
+  - XLSX macro and external-link rejection, formula detection;
+  - signatures;
+  - GeoJSON and GeoTIFF checks.
+- `bundle.py`:
+  - `compile_kit`: L5 feasibility, L6 readiness, required assumptions, per-version UUID namespace, and a registry with
+    `source_ids`;
+  - `resolve_slots`;
+  - `export_hg001`.
+- `kits.py`: blank, XLSX, HG-001, HG-003, invalid-fixture and dictionary packages.
+- `/pds/*` endpoints and the `BundleScope` middleware (`X-HydroGrid-Bundle`). `config.read_config` honours the bundle
+  ContextVar.
+- `forcing.py` reads the weather seed and the solar tilt and azimuth from configuration, and handles n sub-catchments.
+- Assistant scope: `project_id`, `version_id` and `builtin`.
+
+**API.**
+
+- Migration 0010 adds projects, files, datasets, approvals, reports, immutable versions (trigger) and jobs. The registry
+  is keyed by `(case_id, asset_code)`. Runs, comparisons, uploads and conversations gain `project_id`.
+- `services/projects.ts`: ingest, validate, approve, freeze (registry synced before the version row; dataset version
+  `<CODE>-v<n>-assets`).
+- `services/jobs.ts`: 7 stages, SKIP LOCKED worker, cancellation at stage boundaries.
+- `project_id` filters on runs, comparisons, uploads, knowledge search and the assistant.
+
+**Manual verification (2026-12-23; synthetic; not accuracy claims).**
+
+| Check | Result |
+|---|---|
+| HG-001 export → HG-002 import | Ready with 0 required assumptions after approval. 24 h SCN-001 hybrid matches HG-001 to a max relative step difference of 1.98e-9 |
+| HG-003 kit | 26 required assumptions, then ready. Warnings: L5 return pump ≈ 3.83 MW needed at nominal head vs a 3 MW rating; L4 DEM has no NoData value |
+| API smoke job (HG-003 SCN-001 24 h hybrid) | Completed. Max residuals: upper 3.9e-9 m³, lower 5.4e-10 m³, system 5.2e-9 m³, supply ledger 0, electricity 1.1e-9 W |
+
+**Open.** No automated tests; heavy suites not re-run; demo needs re-seeding (run IDs changed). Limitations are in
+KNOWN_ISSUES (Project Studio).
+
 ## Next milestones
 
 - B1: complete; live Anthropic inference verified 2026-12-22 (`claude-sonnet-5-5`).

@@ -236,6 +236,7 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const id = uuid.parse(req.params.runId);
     const q = v1.forecastRequest.parse(req.body);
     const run = found(await getRun(pool, id), "Run");
+    if ((run as { project_id?: string }).project_id !== BUILTIN_PROJECT) throw new ProjectError(409, "Forecasts are available for the built-in HG-001 project only");
     if (q.as_of_step > run.duration_hours - 1)
       throw new InsufficientHistory(`Run has ${run.duration_hours} completed steps; as_of_step must be at most ${run.duration_hours - 1}`);
     // SQL bounds the source data: no future history, summaries or fault plans cross the service boundary.
@@ -335,7 +336,8 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
   // Central AI: deterministic assistant over persisted evidence; assessments are stored, nothing is actuated
   app.post("/api/assistant", route(async (req, res) => {
     const request = v1.assessRequest.parse(req.body);
-    found(await getRun(pool, request.simulation_run_id), "Run");
+    const assessed = found(await getRun(pool, request.simulation_run_id), "Run") as { project_id?: string };
+    if (assessed.project_id !== BUILTIN_PROJECT) throw new ProjectError(409, "Run assessment is available for the built-in HG-001 project only; use Central AI");
     const assessment = await intelligence.assess(request);
     await persistAssessment(pool, assessment);
     res.json(assessment);
@@ -354,6 +356,8 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (!scope.rowCount) throw new NotFound("Project not found");
     const versionId = run?.version_id ?? scope.rows[0].version_id;
     const builtin = scope.rows[0].builtin;
+    // Without a frozen version a project has no registry; never fall back to HG-001 evidence.
+    if (!builtin && !versionId) throw new ProjectError(409, "This project has no frozen twin version yet");
     if (builtin) await ensureKnowledgeIndex(deps);
     const conversationId = request.conversation_id ?? randomUUID();
     // One turn at a time per conversation (single API process): concurrent questions queue instead of colliding on turn_index.

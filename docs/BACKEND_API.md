@@ -435,3 +435,19 @@ Keep the frontend's independent stack until integration; no implicit repointing 
 - `DELETE /api/runs/:runId` (operator when auth is on) deletes one run with its steps, metrics, observations, alarms,
   acknowledgements and assessments (cascade). 409 while a saved comparison references the run. 204 on success.
 - `DELETE /api/comparisons/:comparisonId` (operator when auth is on) deletes the comparison record; its runs are kept.
+
+## Project Studio (2026-12-23, migration 0010)
+
+- Full reference: [PROJECT_STUDIO_API.md](PROJECT_STUDIO_API.md). New routes are under `/api/pds/*`, `/api/projects*`,
+  `/api/versions/:id*` and `/api/jobs/:id*`. Specifications are in
+  [specifications/project-studio](specifications/project-studio/).
+- **Additive query parameters.** `project_id` is accepted on `GET /api/runs` (plus `version_id`), `GET /api/comparisons`,
+  `POST /api/uploads`, `GET /api/uploads`, `GET /api/uploads/search` and `GET /api/knowledge/search`. `project_id` is
+  also accepted in the body of `POST /api/assistant/ask`. Each one defaults to the built-in HG-001 project, so existing
+  clients see the same data as before.
+- **Contracts relaxed.**
+  - `case_id` now accepts the project-code pattern, and `scenario_id` accepts `SCN-nnn`.
+  - Asset `horizontal_crs` and `vertical_datum_id` are free.
+  - Asset codes keep `HG001-P{phase}-{SLOT}`, which is engine-internal; see ADR 0013.
+- **Unchanged.** `POST /api/runs` and `POST /api/comparisons` still run HG-001 synchronously. Other projects run through
+  jobs.

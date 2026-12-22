@@ -178,7 +178,8 @@ export async function ingestFile(deps: Deps, projectId: string, filename: string
     deps.log.warn({ err, projectId }, "project documents stored but not indexed");
     return 0;
   }) : 0;
-  return { file_id: fileId, status: "accepted", datasets: applied, unmatched, documents_indexed: indexed };
+  const partial = unmatched.length > 0 || (applied as { status: string }[]).some(a => a.status === "conflict");
+  return { file_id: fileId, status: partial ? "partial" : "accepted", datasets: applied, unmatched, documents_indexed: indexed };
 }
 
 async function indexProjectDocuments(deps: Deps, projectId: string, docs: (PdsEntry & { content_b64: string })[], user: string | null) {

@@ -52,7 +52,7 @@ export function SingleLine({ step }: { step: Step }) {
     <svg viewBox="0 0 960 430" className="w-full" role="img" aria-label="Single-line diagram">
       <style>{`.sld-flow{animation:sld 0.9s linear infinite}@keyframes sld{to{stroke-dashoffset:-16}}@media (prefers-reduced-motion:reduce){.sld-flow{animation:none}}`}</style>
       {/* Generation into the 11 kV pooling bus */}
-      {s.generators.map((g, i) => <g key={g.code}><Flow x1={80 + i * 130} y1={66} x2={80 + i * 130} y2={130} w={g.power_w} /><Box x={28 + i * 130} y={20} title={`${g.label} hydro 6 MW`} value={MWs(g.power_w)} status={g.status} code={g.code} /></g>)}
+      {s.generators.map((g, i) => <g key={g.code}><Flow x1={80 + i * 130} y1={66} x2={80 + i * 130} y2={130} w={g.power_w} /><Box x={28 + i * 130} y={20} title={`${g.label} hydro`} value={MWs(g.power_w)} status={g.status} code={g.code} /></g>)}
       <Flow x1={340} y1={66} x2={340} y2={130} w={s.solar.power_w} /><Box x={288} y={20} title="FPV array AC" value={MWs(s.solar.power_w)} status={s.solar.status} code="HG001-P2-SPP001" />
       {bus(130, 20, 520, '11 kV pooling bus', 122)}
       {s.pumps.map((p, i) => <g key={p.code}><Flow x1={80 + i * 130} y1={130} x2={80 + i * 130} y2={186} w={p.power_w} /><Box x={28 + i * 130} y={186} title={`${p.label} return pump`} value={MWs(p.power_w)} status={p.status} code={p.code} /></g>)}
@@ -67,7 +67,7 @@ export function SingleLine({ step }: { step: Step }) {
         value={s.pcc.direction === 'import' ? `← ${MWs(s.pcc.import_w)}` : s.pcc.direction === 'export' ? `→ ${MWs(s.pcc.export_w)}` : '0 MW'} status={s.pcc.status} code={s.pcc.code} />
       {/* Distribution transformers and consumers */}
       {s.distribution.map((d, i) => <g key={d.code}><Flow x1={570 + i * 150} y1={260} x2={570 + i * 150} y2={300} w={d.available ? toDistribution : 0} energised={d.available} />
-        <Box x={518 + i * 150} y={300} title={`${d.label} 10 MVA${d.available ? '' : ' · OUT'}`} value={d.available ? `${(d.loading * 100).toFixed(0)}%` : 'out of service'} status={d.status} code={d.code} /></g>)}
+        <Box x={518 + i * 150} y={300} title={`${d.label} distribution${d.available ? '' : ' · OUT'}`} value={d.available ? `${(d.loading * 100).toFixed(0)}%` : 'out of service'} status={d.status} code={d.code} /></g>)}
       {s.consumers.map((c, i) => (
         <Box key={c.category} x={500 + i * 115} y={370} w={108} h={46} title={c.category}
           value={c.unserved_w > 1e-6 ? `${MWs(c.served_w)} (−${(c.unserved_w / 1e6).toFixed(2)})` : MWs(c.served_w)} status={c.status} />

@@ -49,3 +49,22 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
 - 2026-12-22 CSV upload plot (`/api/uploads/:id/series`): type-checks only.
 - 2026-12-22 unacknowledged-alarm badge; user management (list, create, role change, delete): type-checks only.
 - 2026-12-22 single-run and comparison delete: type-checks only.
+- 2026-12-23 Project Studio (HG-PDS v1.0, migration 0010, uncommitted): no automated tests. The following manual checks
+  were done on the live stack:
+  - HG-001 → kit → HG-002 round trip (max relative step difference 1.98e-9);
+  - the HG-003 kit (26 assumptions, then ready);
+  - one API smoke job (HG-003 SCN-001 24 h hybrid, residuals ≤ 5.2e-9).
+
+  H1–H6 have not been re-run, and run IDs changed (code hash includes `forcing.py`), so the demo must be re-seeded.
+  The following tests are deferred; see [06-acceptance](specifications/project-studio/06-acceptance.md):
+  - **PS-H1**: the full invalid-fixture matrix per layer (`invalid` package) through the API;
+  - **PS-H2**: the 100 MB ZIP limit (at and above), the 500-entry and 400 MB-uncompressed limits, and the
+    compression-ratio bomb;
+  - **PS-H3**: concurrent jobs and SKIP LOCKED claim order; cancel at each stage, including mid-run of a comparison; an
+    API restart while a job is running;
+  - **PS-H4**: every HG-003 scenario at 72 h in every dispatch mode;
+  - **PS-H5**: cross-project isolation checks for runs, comparisons, uploads and upload search, knowledge search and the
+    assistant (run and conversation from another project);
+  - **PS-H6**: a browser walk-through of the five Project Studio screens and project switching on the operational
+    screens;
+  - **PS-H7**: the HG-002 duplicate flow in the UI (duplicate, approve, freeze, run, compare with HG-001).

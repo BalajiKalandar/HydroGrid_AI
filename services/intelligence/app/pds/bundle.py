@@ -2,8 +2,9 @@
 
 compile_kit(): normalised kit datasets → engine bundle (the same files as data/synthetic, plus registry.json),
   with L4–L6 findings and the list of engine parameters that still need an explicitly approved assumption.
-  Every engine number comes from uploaded data or an approved assumption. Nothing is copied from HG-001:
-  HG-001 values appear only as labelled *suggestions* on unresolved assumptions.
+  Every site value comes from uploaded data or an approved assumption; HG-001 site values appear only as labelled
+  *suggestions* on unresolved assumptions. Method settings (dispatch rules and lookahead, telemetry, solver blocks,
+  weather model multipliers) are shared engine defaults taken from the HG-001 configuration, not site data.
 
 export_hg001(): the built-in HG-001 configuration written as an HG-PDS kit (D3). Values with no kit column are
   written to assumptions.json, so compile_kit(export_hg001()) reproduces HG-001's engine inputs (HG-002 test).

@@ -18,6 +18,7 @@ migrations, synthetic configuration, shared contracts, `package.json` dependenci
 | Performance pass | done | Lazy screens and Cesium map, modular ECharts, map / twin render loops paused off screen or in a hidden tab, reduced-motion support |
 | DR-001 frontend follow-ups | done | Pumping loads on the plant 11 kV bus (single-line, map flows, P3 load chart), P4 water vs irrigation pumping split, F5 view on `engine_*` names |
 | F3 Engineering twins | done | Three.js / R3F twins for dam + hydropower, floating solar, pooling substation and return pumping, driven by engine steps, telemetry and alarms |
+| Project Studio (HG-PDS v1.0) | built, not browser-tested | Five Project Studio screens, header project/version selector, project-scoped queries, project twins run via jobs |
 
 ## F1 — Professional UI/UX (2026-12-22)
 
@@ -391,3 +392,35 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
   differences (scenario, mode, manual fraction, what-if count, start, duration) and, for the same window, hourly
   overlays of upper storage, water shortfall and unserved electricity. Client-side from persisted KPIs and steps.
 - KPI rows moved to `lib/kpiRows.ts` (shared with the mode comparison); `lib/runDiff.ts` is node:test covered.
+
+## Project Studio screens (2026-12-23, uncommitted on `main`)
+
+The screens are in `screens/ProjectStudio.tsx`, lazily loaded as one chunk. Specifications:
+[03-project-architecture](specifications/project-studio/03-project-architecture.md).
+
+- **Navigation.** A new "Project Studio" group with five screens:
+  - **Projects**: list, create, duplicate, archive or restore.
+  - **Data Workspace**: template downloads, drag-and-drop upload with progress, catalogue table with preview and remove,
+    file history.
+  - **Data Validation**: six layer tiles, required assumptions with value and justification and approve-selected,
+    findings filtered by layer, approved assumptions with revoke, freeze.
+  - **Twin Configuration**: versions, summary, scenarios, configuration excerpt, slot → project ID map.
+  - **Simulation Jobs**: submit, list with cancel and re-run, detail with logs and links to the run or comparison. Job
+    statuses are `queued`, `running`, `completed`, `failed` and `cancelled`.
+- **Header.**
+  - `ProjectSelector` (project and version) and a `ScopeCaption` subtitle replace the fixed "HG-001" caption.
+  - Operational screens are wrapped in `NeedsVersion` when the project has no frozen version.
+- **State (`store.ts`).**
+  - `projectId` and `versionId` are persisted in `localStorage` (`hydrogrid.scope`).
+  - `setScope` clears the run, step, asset, comparison and pending AI question, and stops playback.
+- **Queries (`api.ts`).**
+  - Scenarios, assets and the registry graph read `/api/versions/:id/*` for non-built-in versions.
+  - Runs, comparisons, uploads, knowledge search and assistant requests carry `project_id`.
+  - Terrain is requested only for built-in HG-001.
+  - New runs and comparisons on project versions are submitted as jobs, and the UI waits for the result.
+- **Components.**
+  - The asset panel shows the project asset ID with the engine slot code beside it.
+  - The single-line diagram no longer shows HG-001 ratings in its labels (FPV, main transformer, generators,
+    distribution transformers).
+- **Tests.** Not run: no web unit tests were added and the visual check was not re-run. A browser walk-through is
+  deferred (HEAVY_TESTS PS-H6).
