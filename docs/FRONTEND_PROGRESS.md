@@ -156,12 +156,11 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
 
 ## Integration notes
 
-- No dependency or lockfile changes: `three`, `@react-three/fiber` and `@react-three/drei` are already declared in
-  `apps/web/package.json`.
-- **R4 (integration, needs approval for a shared-file change)**: declare `"@types/three": "0.187.0"` as an `apps/web`
-  devDependency (the package is already in `pnpm-lock.yaml` transitively). Until then `apps/web/tsconfig.json` has a
-  temporary `compilerOptions.paths` entry mapping `three` to the hoisted `@types/three` folder; remove it once the
-  devDependency is declared.
+- Dependencies: `three`, `@react-three/fiber` and `@react-three/drei` were already declared in `apps/web/package.json`.
+  **R4 resolved (approved 2026-12-22)**: `"@types/three": "0.187.0"` added as an `apps/web` devDependency; the
+  `pnpm-lock.yaml` change is three lines in the `apps/web` importer (the package was already locked transitively), and
+  `pnpm install --frozen-lockfile` passes. The temporary `tsconfig.json` `paths` bridge was removed. Integration note:
+  rebuild the web image / reinstall after merging so `node_modules` picks up the declared package.
 - `tools/frontend-stack/compose.override.yaml` is new and only used by the frontend agent; it adds the dev-server origin
   (`:25174`) to `CORS_ORIGINS` through compose environment, not through API code.
 - The visual-check and acceptance selectors were preserved (button names via `aria-label`, `select[aria-label="Simulation run"]`,
