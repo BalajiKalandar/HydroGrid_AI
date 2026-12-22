@@ -6,6 +6,7 @@ export interface ObjectStore {
   put(key: string, data: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<Buffer>;
   removeAll(prefix: string): Promise<void>;
+  remove?(key: string): Promise<void>;
 }
 
 export function minioStore(options: { endPoint: string; port: number; accessKey: string; secretKey: string; bucket: string }): ObjectStore {
@@ -26,6 +27,9 @@ export function minioStore(options: { endPoint: string; port: number; accessKey:
       const chunks: Buffer[] = [];
       for await (const chunk of stream) chunks.push(chunk as Buffer);
       return Buffer.concat(chunks);
+    },
+    async remove(key) {
+      await client.removeObject(options.bucket, key);
     },
     async removeAll(prefix) {
       if (!(await client.bucketExists(options.bucket))) return;

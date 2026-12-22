@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LogOut, Lock, Waves } from 'lucide-react';
-import { authConfig, errorText, signIn } from '../api.ts';
+import { KeyRound, LogOut, Lock, Waves } from 'lucide-react';
+import { authConfig, changePassword, errorText, signIn } from '../api.ts';
 import { getSession, onSession, setSession } from '../lib/session.ts';
 import { Button } from './ui.tsx';
 
@@ -55,6 +55,13 @@ export function UserChip() {
   return (
     <div className="flex items-center gap-2 border-l border-line pl-3 text-xs text-ink-2">
       <span><b className="text-ink">{session.username}</b> · {session.role}</span>
+      <button className="rounded p-1 text-ink-3 hover:bg-panel-3 hover:text-ink" aria-label="Change password" title="Change password" onClick={async () => {
+        const current = window.prompt('Current password');
+        if (!current) return;
+        const next = window.prompt('New password (12+ characters)');
+        if (!next) return;
+        try { await changePassword(current, next); window.alert('Password changed.'); } catch (err) { window.alert(errorText(err)); }
+      }}><KeyRound size={14} /></button>
       <button className="rounded p-1 text-ink-3 hover:bg-panel-3 hover:text-ink" aria-label="Sign out" title="Sign out" onClick={() => setSession(null)}><LogOut size={14} /></button>
     </div>
   );

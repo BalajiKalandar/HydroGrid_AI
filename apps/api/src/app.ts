@@ -9,14 +9,14 @@ import { IntegrityError, imageObjectKey, inspectionEvaluation, listAssessments, 
 import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
 import { unpublishedRuns } from "./services/outbox.js";
-import { getUpload, indexUpload, listUploads, MAX_UPLOAD_BYTES, searchUploads, storeUpload, UploadRejected } from "./services/uploads.js";
+import { deleteUpload, getUpload, indexUpload, listUploads, MAX_UPLOAD_BYTES, searchUploads, storeUpload, UploadRejected } from "./services/uploads.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
 import { projectForecastHistory } from "./services/forecast.js";
 import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js";
 import { getChunk, listDocuments, searchKnowledge, UNTRUSTED_NOTE } from "./repositories/knowledge.js";
 import { conversationContext, getConversation, saveTurn } from "./repositories/assistant.js";
 import { randomUUID } from "node:crypto";
-import { createUser, issueToken, listUsers, login, ROLES, verifyToken, type Principal, type Role } from "./services/auth.js";
+import { changePassword, createUser, issueToken, listUsers, login, ROLES, verifyToken, type Principal, type Role } from "./services/auth.js";
 
 export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[]; auth?: { required: boolean; secret?: string } };
 class NotFound extends Error {}
@@ -69,7 +69,7 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (!auth.required || OPEN.has(req.path) || req.method === "OPTIONS") return next();
     const p = principal(req);
     if (!p) return res.status(401).json({ error: "unauthorized", message: "Sign in required" });
-    if (!["GET", "HEAD"].includes(req.method) && p.role !== "operator") return res.status(403).json({ error: "forbidden", message: "Operator role required" });
+    if (!["GET", "HEAD"].includes(req.method) && p.role !== "operator" && req.path !== "/api/auth/password") return res.status(403).json({ error: "forbidden", message: "Operator role required" });
     res.locals.principal = p;
     next();
   });
@@ -91,6 +91,11 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     });
     res.status(201).json({ ...stored, ...index });
   }));
+  app.delete("/api/uploads/:uploadId", route(async (req, res) => {
+    if (!deps.uploads) throw new Unavailable("Object storage is not configured");
+    if (!(await deleteUpload(pool, deps.uploads, uuid.parse(req.params.uploadId)))) throw new NotFound("Upload not found");
+    res.status(204).end();
+  }));
   app.get("/api/uploads/search", route(async (req, res) => {
     const q = z.string().trim().min(2).max(500).parse(req.query.q);
     const { model, vector } = await intelligence.embedQuery(q);
@@ -103,6 +108,14 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (!deps.uploads) throw new Unavailable("Object storage is not configured");
     res.set({ "content-type": u.content_type, "content-disposition": `attachment; filename="${u.filename.replace(/"/g, "")}"`,
       "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'" }).send(await deps.uploads.get(u.object_key));
+  }));
+  // Any signed-in user may change their own password (POST is allowed for viewers on this route only).
+  app.post("/api/auth/password", route(async (req, res) => {
+    const p = principal(req);
+    if (!p) throw new Unauthorized("Sign in required");
+    const body = z.object({ current_password: z.string().min(1).max(256), new_password: z.string().min(12).max(256) }).strict().parse(req.body);
+    if (!(await changePassword(pool, p.username, body.current_password, body.new_password))) throw new Unauthorized("Current password is wrong");
+    res.status(204).end();
   }));
   app.get("/api/auth/users", route(async (req, res) => {
     if (principal(req)?.role !== "operator") throw new Forbidden("Operator role required");

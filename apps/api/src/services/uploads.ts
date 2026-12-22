@@ -97,6 +97,14 @@ export async function listUploads(pool: pg.Pool) {
   return rows;
 }
 
+/** Delete metadata (chunks cascade) and the stored object. Returns false if the upload does not exist. */
+export async function deleteUpload(pool: pg.Pool, store: ObjectStore, id: string): Promise<boolean> {
+  const { rows } = await pool.query<{ object_key: string }>("DELETE FROM uploads WHERE upload_id = $1 RETURNING object_key", [id]);
+  if (!rows[0]) return false;
+  await store.remove?.(rows[0].object_key);
+  return true;
+}
+
 export async function getUpload(pool: pg.Pool, id: string) {
   const { rows } = await pool.query("SELECT filename, content_type, object_key FROM uploads WHERE upload_id = $1", [id]);
   return rows[0] ?? null;

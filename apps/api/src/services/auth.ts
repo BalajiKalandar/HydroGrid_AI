@@ -61,6 +61,12 @@ export async function listUsers(pool: pg.Pool) {
   return rows;
 }
 
+export async function changePassword(pool: pg.Pool, username: string, current: string, next: string): Promise<boolean> {
+  if (!(await login(pool, username, current))) return false;
+  await pool.query("UPDATE api_users SET password_hash = $2 WHERE username = $1", [username, await hashPassword(next)]);
+  return true;
+}
+
 /** First start with auth on: create the operator account named by AUTH_BOOTSTRAP_USER if no user exists yet. */
 export async function bootstrapOperator(pool: pg.Pool, username?: string, password?: string): Promise<"created" | "exists" | "skipped"> {
   const { rows } = await pool.query<{ n: string }>("SELECT count(*) AS n FROM api_users");

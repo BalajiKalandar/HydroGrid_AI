@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Search, Upload } from 'lucide-react';
-import { errorText, imageUrl, listUploads, searchUploads, uploadFile } from '../api.ts';
+import { Download, Search, Trash2, Upload } from 'lucide-react';
+import { deleteUpload, errorText, imageUrl, listUploads, searchUploads, uploadFile } from '../api.ts';
 import { useSession } from './Auth.tsx';
 import { istLabel } from '../lib/format.ts';
 import { Badge, Button, Card, Empty, TABLE } from './ui.tsx';
@@ -38,6 +38,7 @@ export function Uploads() {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string>();
   const upload = useMutation({ mutationFn: uploadFile, onSuccess: () => client.invalidateQueries({ queryKey: ['uploads'] }) });
+  const remove = useMutation({ mutationFn: deleteUpload, onSuccess: () => client.invalidateQueries({ queryKey: ['uploads'] }) });
   const enabled = list.data?.enabled && session?.role === 'operator';
   return (
     <Card icon={Upload} title="Uploaded files" subtitle="User-supplied, unverified; stored privately and not used by the simulation">
@@ -66,7 +67,9 @@ export function Uploads() {
               <td className="tabular-nums text-ink-2">{u.indexed_chunks ? `${u.indexed_chunks} chunks` : '—'}</td>
               <td className="text-ink-2">{u.uploaded_by}</td>
               <td className="text-xs text-ink-3">{istLabel(u.created_at)}</td>
-              <td><a className="inline-flex items-center gap-1 text-xs text-accent hover:underline" href={imageUrl(`/api/uploads/${u.upload_id}/content`)}><Download size={12} /> download</a></td>
+              <td><a className="inline-flex items-center gap-1 text-xs text-accent hover:underline" href={imageUrl(`/api/uploads/${u.upload_id}/content`)}><Download size={12} /> download</a>
+                {session?.role === 'operator' && <button className="ml-2 rounded p-0.5 text-ink-3 hover:text-red-300" aria-label={`Delete ${u.filename}`} title="Delete"
+                  onClick={() => { if (window.confirm(`Delete ${u.filename}? This removes the file and its search index.`)) remove.mutate(u.upload_id); }}><Trash2 size={12} /></button>}</td>
             </tr>))}</tbody>
         </table>)}
       {!!list.data?.uploads.some(u => u.indexed_chunks) && <UploadSearch />}

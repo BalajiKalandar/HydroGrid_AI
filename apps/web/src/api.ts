@@ -104,6 +104,9 @@ export const searchUploads = (q: string) => api<{ note: string; results: UploadH
 export const listUploads = () => api<{ enabled: boolean; max_bytes: number; uploads: UploadItem[] }>('/api/uploads');
 export const uploadFile = (file: File) => api<UploadItem>(`/api/uploads?filename=${encodeURIComponent(file.name)}`,
   { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' } });
+export const deleteUpload = (id: string) => api<null>(`/api/uploads/${id}`, { method: 'DELETE' });
+export const changePassword = (current_password: string, new_password: string) =>
+  api<null>('/api/auth/password', { method: 'POST', body: JSON.stringify({ current_password, new_password }) });
 export const authConfig = () => api<{ required: boolean }>('/api/auth/config');
 export const signIn = async (username: string, password: string): Promise<Session> =>
   api<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
