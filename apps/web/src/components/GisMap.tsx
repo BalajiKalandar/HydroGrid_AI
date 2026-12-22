@@ -6,7 +6,8 @@ import type { AssetFeature, Step } from '../lib/types.ts';
 import { PHASE_COLOR, PHASE_NAME, POWER_FLOW, WATER_FLOW, stateStyle } from '../lib/gisStyle.ts';
 import { ENTITY, STATUS } from '../lib/palette.ts';
 import { activity, formatFlow, linkFlow, type LinkFlow } from '../lib/networkFlows.ts';
-import { FlowMaterialProperty } from '../lib/cesiumFlow.ts';
+import { FlowMaterialProperty, setFlowMotion } from '../lib/cesiumFlow.ts';
+import { useOnScreen, useReducedMotion } from '../lib/visibility.ts';
 import { istLabel } from '../lib/format.ts';
 import { useRegistryGraph } from '../api.ts';
 import { useApp } from '../store.ts';
@@ -91,6 +92,22 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
     return () => { cancelAnimationFrame(frame); handler.destroy(); v.destroy(); viewer.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Render only while the map is on screen and the tab is visible. With reduced motion the flow pulses stand still and
+  // Cesium renders on demand (camera moves, entity changes) instead of 30 frames per second.
+  const onScreen = useOnScreen(container);
+  const reducedMotion = useReducedMotion();
+  useEffect(() => {
+    const v = viewer.current;
+    if (!v) return;
+    setFlowMotion(!reducedMotion);
+    v.scene.requestRenderMode = reducedMotion;
+    v.scene.maximumRenderTimeChange = Infinity;
+    v.useDefaultRenderLoop = onScreen;
+    if (onScreen) v.scene.requestRender();
+  }, [onScreen, reducedMotion]);
+  // Any prop change (step, selection, layers) may restyle entities: make sure an on-demand scene redraws.
+  useEffect(() => { viewer.current?.scene.requestRender(); });
 
   function describe(id: string, at: { x: number; y: number }): Hover | undefined {
     const s = latest.current.step;

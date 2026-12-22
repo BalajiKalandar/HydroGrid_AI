@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { Suspense, lazy, useMemo, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Bot, ChevronsLeft, ChevronsRight, Droplets, Globe, Network, Scale, Waves, Zap, type LucideIcon } from 'lucide-react';
@@ -9,15 +9,23 @@ import { RunBar, StepTimeline } from './components/RunBar.tsx';
 import { Status } from './components/ui.tsx';
 import { activeAt } from './lib/health.ts';
 import { PHASE_COLOR } from './lib/palette.ts';
-import { Overview } from './screens/Overview.tsx';
-import { Watershed } from './screens/Watershed.tsx';
-import { Generation } from './screens/Generation.tsx';
-import { Electrical } from './screens/Electrical.tsx';
-import { Water } from './screens/Water.tsx';
-import { Operations } from './screens/Operations.tsx';
-import { CentralAI } from './screens/CentralAI.tsx';
+// Each screen is its own chunk, loaded on first visit (or on hover / focus of its nav button), so the shell and the
+// default screen do not wait for the other six screens, the Cesium map or the equipment twins.
+function screen<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
+  let pending: Promise<unknown> | undefined;
+  const preload = () => (pending ??= load());
+  return { view: lazy(() => load().then(m => ({ default: m[name] }))), preload };
+}
+const Overview = screen(() => import('./screens/Overview.tsx'), 'Overview');
+const Watershed = screen(() => import('./screens/Watershed.tsx'), 'Watershed');
+const Generation = screen(() => import('./screens/Generation.tsx'), 'Generation');
+const Electrical = screen(() => import('./screens/Electrical.tsx'), 'Electrical');
+const Water = screen(() => import('./screens/Water.tsx'), 'Water');
+const Operations = screen(() => import('./screens/Operations.tsx'), 'Operations');
+const CentralAI = screen(() => import('./screens/CentralAI.tsx'), 'CentralAI');
 
-interface ScreenDef { id: ScreenId; label: string; caption: string; icon: LucideIcon; view: () => React.JSX.Element; phase?: number }
+type LazyScreen = ReturnType<typeof screen>;
+interface ScreenDef { id: ScreenId; label: string; caption: string; icon: LucideIcon; view: LazyScreen; phase?: number }
 const GROUPS: { title: string; screens: ScreenDef[] }[] = [
   { title: 'System', screens: [{ id: 'overview', label: 'Overview', caption: 'Integrated GIS twin', icon: Globe, view: Overview }] },
   { title: 'Phases', screens: [
@@ -32,6 +40,7 @@ const GROUPS: { title: string; screens: ScreenDef[] }[] = [
   ] },
 ];
 const SCREENS = GROUPS.flatMap(g => g.screens);
+const preload = (id: ScreenId) => void SCREENS.find(s => s.id === id)?.view.preload();
 
 function App() {
   const { screen, setScreen, navCollapsed, toggleNav, runId, step } = useApp();
@@ -42,7 +51,7 @@ function App() {
     for (const a of activeAt(anomalies.data ?? [], step)) out[a.phase_id] = (out[a.phase_id] ?? 0) + 1;
     return out;
   }, [anomalies.data, step]);
-  const View = SCREENS.find(s => s.id === screen)!.view;
+  const View = SCREENS.find(s => s.id === screen)!.view.view;
   return (
     <div className="flex h-screen flex-col">
       <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-line bg-panel px-4">
@@ -72,7 +81,7 @@ function App() {
                   const active = screen === id;
                   const alarms = phase ? alarmsByPhase[phase] ?? 0 : 0;
                   return (
-                    <button key={id} onClick={() => setScreen(id)} aria-current={active ? 'page' : undefined} aria-label={label} title={label}
+                    <button key={id} onClick={() => setScreen(id)} onMouseEnter={() => preload(id)} onFocus={() => preload(id)} aria-current={active ? 'page' : undefined} aria-label={label} title={label}
                       className={`group relative mb-0.5 flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left transition-colors ${active ? 'bg-sky-500/10 text-ink' : 'text-ink-2 hover:bg-panel-3 hover:text-ink'}`}>
                       {active && <span className="absolute inset-y-1 left-0 w-[3px] rounded-full bg-accent" aria-hidden />}
                       <span className="relative grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line bg-panel-2"
@@ -96,7 +105,9 @@ function App() {
             {navCollapsed ? <ChevronsRight size={14} /> : <><ChevronsLeft size={14} /> Collapse</>}
           </button>
         </nav>
-        <main className="workspace-grid min-w-0 flex-1 overflow-y-auto p-5"><View /></main>
+        <main className="workspace-grid min-w-0 flex-1 overflow-y-auto p-5">
+          <Suspense fallback={<div className="p-6 text-sm text-ink-3" role="status">Loading screen…</div>}><View /></Suspense>
+        </main>
       </div>
       <StepTimeline />
     </div>

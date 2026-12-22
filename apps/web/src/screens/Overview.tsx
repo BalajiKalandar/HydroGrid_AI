@@ -1,9 +1,8 @@
-import { useMemo } from 'react';
+import { Suspense, lazy, useMemo } from 'react';
 import { Activity, AlertOctagon, BatteryCharging, Database, Gauge } from 'lucide-react';
 import { useAnomalies, useAssets } from '../api.ts';
 import { activeAt, CATEGORY_LABEL } from '../lib/health.ts';
 import { useApp } from '../store.ts';
-import { GisMap } from '../components/GisMap.tsx';
 import { AssetPanel } from '../components/AssetPanel.tsx';
 import { TimeChart } from '../components/Chart.tsx';
 import { Card, Empty, PageHeader, Stat, Status } from '../components/ui.tsx';
@@ -11,6 +10,11 @@ import { ENTITY } from '../lib/palette.ts';
 import { mcm, mw, mwh, pct, signedMwh, m3 } from '../lib/format.ts';
 import type { Step } from '../lib/types.ts';
 import { RunBadges, useRunData } from './common.tsx';
+
+// Cesium (≈4 MB) is its own chunk: KPIs and charts render while the map loads. The download starts as soon as this
+// screen's module loads, in parallel with the asset registry request, instead of after it.
+const loadMap = import('../components/GisMap.tsx');
+const GisMap = lazy(() => loadMap.then(m => ({ default: m.GisMap })));
 
 export function Overview() {
   const assets = useAssets();
@@ -35,7 +39,10 @@ export function Overview() {
         </div>
       )}
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
-        {assets.data ? <GisMap features={assets.data.features} step={current} selectedId={assetId} onSelect={setAsset} alarms={alarms} />
+        {assets.data ? (
+          <Suspense fallback={<div className="grid h-[600px] place-items-center rounded-lg border border-line bg-[#070b11] text-xs text-ink-3" role="status">Loading map…</div>}>
+            <GisMap features={assets.data.features} step={current} selectedId={assetId} onSelect={setAsset} alarms={alarms} />
+          </Suspense>)
           : <Empty>{assets.isError ? 'Asset registry unavailable — is the API running?' : 'Loading registry…'}</Empty>}
         <div className="space-y-4">
           {current && <SystemNow s={current} />}

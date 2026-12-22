@@ -12,6 +12,7 @@ migrations, synthetic configuration, shared contracts, `package.json` dependenci
 | F2 Advanced GIS | done | Dark Cesium map, registry network layer with engine-driven animated flows, 2D / 3D relief, layers, hover tooltips, fly-to, legend, playback overlay |
 | F5 Hydraulic network verification | done | WNTR pressures, pumped-main lift/power and breaches on P4, pumping-energy gap vs ledger (DR-001) |
 | F4 Backend intelligence in the UI | done | AC load-flow verification (P3), 24 h forecast with mode ranking (Operations), LLM / rules authorship on Central AI |
+| Performance pass | done | Lazy screens and Cesium map, modular ECharts, map / twin render loops paused off screen or in a hidden tab, reduced-motion support |
 | DR-001 frontend follow-ups | done | Pumping loads on the plant 11 kV bus (single-line, map flows, P3 load chart), P4 water vs irrigation pumping split, F5 view on `engine_*` names |
 | F3 Engineering twins | done | Three.js / R3F twins for dam + hydropower, floating solar, pooling substation and return pumping, driven by engine steps, telemetry and alarms |
 
@@ -218,7 +219,39 @@ reproduces the engine choice with ties and rejected modes; assistant authorship)
 Screenshots: [AC summary](frontend/screenshots/f4-ac-verification.png) · [AC hour detail](frontend/screenshots/f4-ac-hour-detail.png) ·
 [forecast](frontend/screenshots/f4-forecast.png) · [assistant authorship](frontend/screenshots/f4-assistant.png)
 
-## How to run the frontend against an isolated stack
+## Performance pass (2026-12-22, branch feature/frontend-performance)
+
+Frontend only; no dependency, API or config changes.
+
+- **Code splitting.** Each of the seven screens is a lazy chunk, preloaded on hover or focus of its nav button.
+  Cesium (`GisMap`) is its own chunk; its download starts when the Overview module loads, in parallel with the asset
+  registry request. The main bundle went from 5.78 MB (one file) to 304 KB (94 KB gzip). Charts are 524 KB, the
+  map 4.3 MB and the twins 920 KB, each loaded only when needed.
+- **Modular ECharts** (`echarts/core` plus line, bar, grid, tooltip, legend, markLine, axisPointer and the canvas
+  renderer) instead of the full `echarts` package.
+- **Render loops follow visibility** (`lib/visibility.ts`). The Cesium default render loop stops when the map is off
+  screen or the tab is hidden. The R3F twins use `frameloop` `never` off screen (`data-frameloop` exposes it).
+- **Reduced motion** (`prefers-reduced-motion`). Map flow pulses stand still and Cesium renders on demand; twins use
+  `frameloop="demand"`, so orbiting and state changes still redraw. The CSS alarm pulse was already disabled.
+
+Measured with `tools/frontend-stack/perf-measure.mjs`: production build via `vite preview`, headless Chromium with
+software WebGL, so CPU is main-thread task time and only relative. Both builds were measured with the same script.
+
+| Metric | Baseline (main @ e1353e4) | After |
+|---|---|---|
+| JS before first screen | 1597 KB, 1 file | 1403 KB, 11 files, Cesium included (shell needs ≈ 94 KB gzip) |
+| App shell ready (API ready shown) | 1.0–1.7 s | 0.4–0.6 s |
+| Map canvas ready | 2.2–4.4 s | 2.4–2.7 s |
+| CPU, Overview with map visible | 73–83 ms/s | 77 ms/s |
+| CPU, map scrolled fully out of view | 210 ms/s | 0 ms/s |
+| CPU, P1 twin scrolled fully out of view | 964 ms/s | 7 ms/s |
+| CPU, P1 twin visible | 103–118 ms/s | 97–99 ms/s |
+
+The first baseline run's "offscreen" values (69 and 111 ms/s) were not valid: the views were still 41 % and 6 %
+visible at the 1000 px viewport. The script now records the visible fraction and uses a 560 px viewport for those
+phases. Visible-view cost is unchanged by design; the map and twins still animate while they are seen.
+
+
 
 Never touches the main development stack (`hydrogrid_ai`, ports 3001/5173) or the backend agent's stack.
 
