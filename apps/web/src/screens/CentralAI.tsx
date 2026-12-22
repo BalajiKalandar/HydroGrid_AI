@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { v1 } from '@hydrogrid/contracts';
-import { errorText, useAsk, useAssess, useAssessments, useAssets, useConversation, useKnowledgeSearch, useReady } from '../api.ts';
+import { errorText, useSourceIds, useAsk, useAssess, useAssessments, useAssets, useConversation, useKnowledgeSearch, useReady } from '../api.ts';
 import { useApp } from '../store.ts';
 import { Badge, Card, Empty, PageHeader } from '../components/ui.tsx';
 import { BookOpen, History as HistoryIcon, Library, MessageSquareText, RotateCcw, Search, ShieldCheck, Wrench } from 'lucide-react';
@@ -18,6 +18,7 @@ const CONFIDENCE_TONE = { high: 'green', medium: 'amber', low: 'red' } as const;
 /** Central AI: conversational assistant (B5–B7) over evidence and approved documents. Advisory only; never actuates. */
 export function CentralAI() {
   const [tab, setTab] = useState<'chat' | 'assess'>('chat');
+  const projectId = useApp(s => s.projectId);
   const ready = useReady();
   const llm = ready.data?.assistant;
   const tabClass = (t: string) => `rounded-md px-3 py-1.5 text-sm ${tab === t ? 'bg-panel-2 text-ink border border-accent' : 'text-ink-3 border border-line hover:text-ink'}`;
@@ -32,7 +33,7 @@ export function CentralAI() {
         <button className={tabClass('chat')} onClick={() => setTab('chat')}>Conversation</button>
         <button className={tabClass('assess')} onClick={() => setTab('assess')}>Run assessment (classic)</button>
       </div>
-      {tab === 'chat' ? <Conversation /> : <NeedsRun><Assistant /></NeedsRun>}
+      {tab === 'chat' ? <Conversation key={projectId} /> : <NeedsRun><Assistant /></NeedsRun>}
     </div>
   );
 }
@@ -42,10 +43,13 @@ const CHAT_EXAMPLES = ['Give me an overview of this run', 'Are we losing water a
 const CONVERSATION_KEY = 'hg.central.conversation';
 
 function Conversation() {
-  const { runId, step, assetId } = useApp();
+  const { runId, step, assetId, projectId } = useApp();
+  // One stored conversation per project: a conversation is bound to the project it started in.
+  const convKey = `${CONVERSATION_KEY}.${projectId}`;
+  const sourceIds = useSourceIds();
   const assets = useAssets();
   const feature = assets.data?.features.find(f => f.id === assetId);
-  const [conversationId, setConversationId] = useState<string | undefined>(() => localStorage.getItem(CONVERSATION_KEY) ?? undefined);
+  const [conversationId, setConversationId] = useState<string | undefined>(() => localStorage.getItem(convKey) ?? undefined);
   const restored = useConversation(conversationId);
   const [turns, setTurns] = useState<v1.CentralAnswer[]>([]);
   const [question, setQuestion] = useState('');
@@ -60,7 +64,7 @@ function Conversation() {
     useApp.setState({ pendingQuestion: undefined });
     void submit(q);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (restored.isError) { localStorage.removeItem(CONVERSATION_KEY); setConversationId(undefined); } }, [restored.isError]);
+  useEffect(() => { if (restored.isError) { localStorage.removeItem(convKey); setConversationId(undefined); } }, [restored.isError]);
   const context = {
     simulation_run_id: runId ?? null, step_index: runId ? step : null, as_of_step: runId && asOf ? step : null,
     asset_code: feature?.properties.asset_code ?? null,
@@ -71,15 +75,15 @@ function Conversation() {
     setQuestion('');
     const a = await ask.mutateAsync({ question: q.trim(), conversation_id: conversationId, context }).catch(() => undefined);
     if (!a) { setQuestion(q); return; }
-    if (a.conversation_id !== conversationId) { setConversationId(a.conversation_id); localStorage.setItem(CONVERSATION_KEY, a.conversation_id); }
+    if (a.conversation_id !== conversationId) { setConversationId(a.conversation_id); localStorage.setItem(convKey, a.conversation_id); }
     setTurns(t => [...t, a]);
   };
-  const reset = () => { localStorage.removeItem(CONVERSATION_KEY); setConversationId(undefined); setTurns([]); };
+  const reset = () => { localStorage.removeItem(convKey); setConversationId(undefined); setTurns([]); };
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
       <div className="space-y-4">
         <Card icon={MessageSquareText} title="Ask the central assistant"
-          subtitle={runId ? `Context: selected run · hour ${step + 1}${context.asset_code ? ` · ${context.asset_code}` : ''}` : 'No run selected: engineering-document questions only'}
+          subtitle={runId ? `Context: selected run · hour ${step + 1}${context.asset_code ? ` · ${sourceIds[context.asset_code] ?? context.asset_code}` : ''}` : 'No run selected: engineering-document questions only'}
           actions={<button className="flex items-center gap-1 text-xs text-ink-3 hover:text-ink" onClick={reset} title="Start a new conversation"><RotateCcw size={12} /> New conversation</button>}>
           <form className="flex gap-2" onSubmit={e => { e.preventDefault(); void submit(question); }}>
             <input className="flex-1 px-3 py-2 text-sm" value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about the run, an asset or the engineering documents"

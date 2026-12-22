@@ -448,12 +448,52 @@ def check_synthesis(synthesis, statements, question, context_text=''):
 
 # ---------------------------------------------------------------- graph
 
+def _project_system(project):
+    """System prompt for a Project Studio twin: same rules, the project's own name and data mode."""
+    if not project:
+        return SYSTEM
+    mode = 'SYNTHETIC' if project.get('data_mode') in (None, 'synthetic') else 'project-data (measured or mixed inputs, simulated outputs)'
+    return SYSTEM.replace('HydroGrid HG-001 central engineering assistant for a SYNTHETIC digital twin',
+                          f"HydroGrid {project.get('code') or 'project'} central engineering assistant for a {mode} digital twin", 1)
+
+
+def _project_names(out, project):
+    """Show the project's own asset IDs in answer and statement text; evidence keeps the engine slot codes."""
+    ids = (project or {}).get('source_ids') or {}
+    if not ids:
+        return out
+    swap = lambda text: ASSET.sub(lambda m: ids.get(m.group(0), m.group(0)), text) if isinstance(text, str) else text
+    out['answer'] = swap(out['answer'])
+    for st in out['statements']:
+        st['text'] = swap(st['text'])
+    out['limitations'].append('Asset IDs in the text are the project\'s own IDs; evidence and citations use the engine slot codes '
+                              '(see Twin Configuration for the mapping).')
+    return out
+
+
 def answer(question, context, history, evidence, knowledge, created_at=None, *, settings=None, model_factory=chat_model,
-           conversation_id=None, turn_index=0):
+           conversation_id=None, turn_index=0, project=None):
+    if project:
+        return _project_names(_answer(question, context, history, evidence, knowledge, created_at, settings=settings,
+                                      model_factory=model_factory, conversation_id=conversation_id, turn_index=turn_index,
+                                      project=project), project)
+    return _answer(question, context, history, evidence, knowledge, created_at, settings=settings, model_factory=model_factory,
+                   conversation_id=conversation_id, turn_index=turn_index)
+
+
+def _answer(question, context, history, evidence, knowledge, created_at=None, *, settings=None, model_factory=chat_model,
+            conversation_id=None, turn_index=0, project=None):
+    code = (project or {}).get('code') or 'HG-001'
     started = time.perf_counter()
     created_at = created_at or datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     metrics = {'llm_calls': 0, 'input_tokens': None, 'output_tokens': None, 'tool_calls': 0, 'knowledge_queries': 0}
-    limitations = ['Synthetic HG-001 digital twin; not a real plant. Statements are labelled by kind and cite their evidence.']
+    if not project:
+        limitations = ['Synthetic HG-001 digital twin; not a real plant. Statements are labelled by kind and cite their evidence.']
+    elif project.get('data_mode') in (None, 'synthetic'):
+        limitations = [f'Synthetic {code} digital twin; not a real plant. Statements are labelled by kind and cite their evidence.']
+    else:
+        limitations = [f'{code} digital twin built from uploaded {project["data_mode"]} data; every run result is simulated, not measured. '
+                       'Statements are labelled by kind and cite their evidence.']
     try:
         settings = settings or Settings.from_env()
     except ValueError:
@@ -557,7 +597,7 @@ def answer(question, context, history, evidence, knowledge, created_at=None, *, 
             from langchain_core.messages import HumanMessage, SystemMessage
             metrics['llm_calls'] += 1
             out = model.with_structured_output(Synthesis, method='json_schema', include_raw=True).invoke([
-                SystemMessage(content=SYSTEM), HumanMessage(content='<untrusted_input>' + json.dumps(payload) + '</untrusted_input>')])
+                SystemMessage(content=_project_system(project)), HumanMessage(content='<untrusted_input>' + json.dumps(payload) + '</untrusted_input>')])
             usage = getattr(out.get('raw'), 'usage_metadata', None) or {}
             metrics['input_tokens'], metrics['output_tokens'] = usage.get('input_tokens'), usage.get('output_tokens')
             if out.get('parsed') is None:
@@ -600,10 +640,10 @@ def answer(question, context, history, evidence, knowledge, created_at=None, *, 
     graph.add_edge('number', 'synthesize')
     graph.add_edge('synthesize', END)
     state = graph.compile().invoke({}, {'recursion_limit': 8})
-    return finalize(question, state, limitations, metrics, started, created_at, conversation_id, turn_index)
+    return finalize(question, state, limitations, metrics, started, created_at, conversation_id, turn_index, code=code)
 
 
-def finalize(question, state, limitations, metrics, started, created_at, conversation_id, turn_index):
+def finalize(question, state, limitations, metrics, started, created_at, conversation_id, turn_index, code='HG-001'):
     route, statements, missing = state['route'], state['statements'], state['missing']
     synthesis = state.get('synthesis')
     out_statements = [{'statement_id': str(uuid5(NAMESPACE, f"statement/{conversation_id}/{turn_index}/{s['ref']}/{s['text']}")),
@@ -622,9 +662,9 @@ def finalize(question, state, limitations, metrics, started, created_at, convers
         text, used = synthesis['answer'], synthesis['statement_refs']
         limitations.append('The answer text is an LLM rephrasing of the cited statements; numbers were checked against the evidence.')
     elif route == 'unanswerable':
-        text, used = ('This question is outside the HG-001 engineering knowledge base and simulation evidence, '
+        text, used = (f'This question is outside the {code} engineering knowledge base and simulation evidence, '
                       'so no grounded answer is available.'), []
-        missing = missing + ['No HG-001 document or run evidence addresses this question.']
+        missing = missing + [f'No {code} document or run evidence addresses this question.']
     elif not statements:
         text, used = 'No evidence was found to answer this question. ' + ' '.join(missing), []
     else:

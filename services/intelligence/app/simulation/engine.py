@@ -22,7 +22,7 @@ from ..phases.water import network as p4
 from ..phases.water import hydraulics
 from ..phases.water import pumping as p4pump
 from ..phases.water import storage as p4tank
-from .inputs import window
+from .inputs import YEAR_START, window
 from .mapping import interval_end
 from .settings import PhysicalEvent, dispatch_settings, scenarios, require_hour_utc
 from .validation import validate_step, SimulationValidationError
@@ -133,8 +133,15 @@ def _loads(ctx, row, hour_ist):
     overrides = ctx['scenario'].demand_overrides
     multiplier = overrides.electrical_load_multiplier if overrides.electrical_load_multiplier and int(hour_ist) in overrides.multiplier_hours_ist else 1.0
     loads = {}
+    t = require_hour_utc(row['timestamp_utc'])
     for cat in ('residential', 'commercial', 'industrial', 'agricultural', 'station_auxiliary', 'water_infrastructure'):
-        value = p3.profile_w(demand[cat], hour_ist, settings['demand_peak_hour_ist'][cat])
+        spec = demand[cat]
+        if spec.get('series_w'):  # uploaded full-year hourly demand (project bundles)
+            value = spec['series_w'][int((t - YEAR_START).total_seconds() // 3600)]
+        elif spec.get('profile_utc_hour_w'):  # uploaded design-day profile, by UTC hour
+            value = spec['profile_utc_hour_w'][t.hour]
+        else:
+            value = p3.profile_w(spec, hour_ist, settings['demand_peak_hour_ist'][cat])
         loads[cat] = value * multiplier if cat in p3.CONSUMER_CATEGORIES else value
     return loads, multiplier
 

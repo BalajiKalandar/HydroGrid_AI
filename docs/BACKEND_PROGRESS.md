@@ -622,7 +622,7 @@ Provisional model requested by the owner; see [DR-002](decisions/DR-002-service-
   about 16 h. Max |supply-ledger residual| 4.5e-13 m³.
 - UI: Water screen "Service tanks" chart; assistant evidence includes tank levels.
 
-## Project Studio — HG-PDS v1.0 backend (2026-12-23, uncommitted on `main`)
+## Project Studio — HG-PDS v1.0 backend (2026-12-23, on `main`)
 
 Multiple independent projects on the existing services. Specifications:
 [specifications/project-studio](specifications/project-studio/). API: [PROJECT_STUDIO_API.md](PROJECT_STUDIO_API.md).
@@ -676,3 +676,22 @@ KNOWN_ISSUES (Project Studio).
 - B8: evaluation harness and measured live run complete 2026-12-22 (14 cases; see table above).
 - B4: engineering knowledge RAG complete 2026-12-22 (pgvector, local embeddings, hybrid search).
 - B3b: hydraulic verification complete 2026-12-22 (opt-in, reports breaches, pumping-energy gap escalated).
+
+## Project Studio follow-ups A–E (2026-12-23)
+
+- **A: uploaded hourly data.**
+  - The compiler writes `config/forcing_series.json` when the kit's weather and solar series cover all 8,760 hours of
+    2025, and builds per-category demand profiles (`series_w` or `profile_utc_hour_w`).
+  - `forcing.py` and the engine use them; run summaries carry `forcing_source`.
+  - An HG-001 → HG-002 round trip matches to a maximum relative step difference of 5.2e-8.
+- **B: project-aware Central AI.**
+  - Ask receives `project_code`, `data_mode` and `source_ids`.
+  - The system prompt, limitations and fallback texts name the project, and slot codes are rewritten to project asset IDs.
+- **C: forecasts for project runs.** `POST /api/runs/:id/forecast` runs inside the run's version bundle
+  (`scopedIntelligence`). The scenario pattern is checked by `SCN-\d{3}`, not the HG-001 list.
+- **D: plant layouts (T2).**
+  - 1–4 turbines and 1–4 return pumps: mapping slots, per-unit telemetry, an N-unit unavailable rule, and generation
+    sums over all units.
+  - `kits.with_units()` builds test variants.
+  - `test_four_unit_layout_compiles_and_conserves` covers a 4-turbine / 3-pump plant.
+- **E: version reports.** `GET /api/versions/:id/report?format=json|csv|html` (`services/reports.ts`).

@@ -46,7 +46,7 @@ const event = (step: Step, type: string, target?: string) => (step.active_events
 
 export function hydroState(step: Step, design: Design = {}) {
   return {
-    units: [0, 1].map(i => {
+    units: step.hydro_unit_power_w.map((_, i) => {
       const code = `HG001-P2-TRB00${i + 1}`;
       const rated = rating(design, code, 'rated_power_w', 6e6);
       const power = step.hydro_unit_power_w[i] ?? 0;
@@ -87,7 +87,7 @@ export function substationState(step: Step, design: Design = {}) {
 }
 
 export function pumpingState(step: Step, design: Design = {}) {
-  const pumps = [0, 1].map(i => {
+  const pumps = step.pump_unit_power_w.map((_, i) => {
     const code = `HG001-P4-PMP00${i + 1}`;
     const rated = rating(design, code, 'rated_power_w', 5e6);
     const power = step.pump_unit_power_w[i] ?? 0;

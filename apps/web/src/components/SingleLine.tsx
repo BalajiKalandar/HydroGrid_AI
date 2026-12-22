@@ -6,6 +6,9 @@ import { useAssets } from '../api.ts';
 const MWs = (w: number) => `${(w / 1e6).toFixed(2)} MW`;
 const INK = '#e6edf3', INK2 = '#a3b3c3', INK3 = '#6f8296', WIRE = '#33475c', FLOW = '#38bdf8';
 
+// Unit columns share the 260 px left of the FPV/plant-load column; two units keep the original 130 px pitch.
+function col(i: number, n: number) { const pitch = 260 / Math.max(2, n); const w = n > 2 ? pitch - 8 : 104; const x = 28 + i * pitch; return { x, w, mid: x + w / 2 }; }
+
 function Box({ x, y, w = 104, h = 46, title, value, status, code }: { x: number; y: number; w?: number; h?: number; title: string; value: string; status: Status; code?: string }) {
   const { assetId, setAsset } = useApp();
   const assets = useAssets();
@@ -52,10 +55,10 @@ export function SingleLine({ step }: { step: Step }) {
     <svg viewBox="0 0 960 430" className="w-full" role="img" aria-label="Single-line diagram">
       <style>{`.sld-flow{animation:sld 0.9s linear infinite}@keyframes sld{to{stroke-dashoffset:-16}}@media (prefers-reduced-motion:reduce){.sld-flow{animation:none}}`}</style>
       {/* Generation into the 11 kV pooling bus */}
-      {s.generators.map((g, i) => <g key={g.code}><Flow x1={80 + i * 130} y1={66} x2={80 + i * 130} y2={130} w={g.power_w} /><Box x={28 + i * 130} y={20} title={`${g.label} hydro`} value={MWs(g.power_w)} status={g.status} code={g.code} /></g>)}
+      {s.generators.map((g, i) => { const c = col(i, s.generators.length); return <g key={g.code}><Flow x1={c.mid} y1={66} x2={c.mid} y2={130} w={g.power_w} /><Box x={c.x} w={c.w} y={20} title={s.generators.length > 2 ? g.label : `${g.label} hydro`} value={MWs(g.power_w)} status={g.status} code={g.code} /></g>; })}
       <Flow x1={340} y1={66} x2={340} y2={130} w={s.solar.power_w} /><Box x={288} y={20} title="FPV array AC" value={MWs(s.solar.power_w)} status={s.solar.status} code="HG001-P2-SPP001" />
       {bus(130, 20, 520, '11 kV pooling bus', 122)}
-      {s.pumps.map((p, i) => <g key={p.code}><Flow x1={80 + i * 130} y1={130} x2={80 + i * 130} y2={186} w={p.power_w} /><Box x={28 + i * 130} y={186} title={`${p.label} return pump`} value={MWs(p.power_w)} status={p.status} code={p.code} /></g>)}
+      {s.pumps.map((p, i) => { const c = col(i, s.pumps.length); return <g key={p.code}><Flow x1={c.mid} y1={130} x2={c.mid} y2={186} w={p.power_w} /><Box x={c.x} w={c.w} y={186} title={s.pumps.length > 2 ? p.label : `${p.label} return pump`} value={MWs(p.power_w)} status={p.status} code={p.code} /></g>; })}
       <Flow x1={340} y1={130} x2={340} y2={186} w={aux} /><Box x={288} y={186} title="Water plant loads" value={MWs(aux)} status="normal" />
       {/* Main transformer to 33 kV and PCC */}
       <Flow x1={470} y1={130} x2={470} y2={170} w={s.bus11.to_33kv_w} energised={!s.gridOutage} />

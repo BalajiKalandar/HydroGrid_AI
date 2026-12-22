@@ -358,8 +358,9 @@ BY_PATH = {d['path']: d for d in DATASETS}
 # Tested topology limits (T1). Anything outside is rejected by L6 readiness, never silently adapted.
 TOPOLOGY_LIMITS = {
     'reservoirs': {'upper': 1, 'lower': 1},
-    'turbines': {'min': 2, 'max': 2},
-    'return_pumps': {'min': 2, 'max': 2},
+    # T2 (feature D): 1-4 identical turbines and 1-4 identical return pumps; other counts stay fixed.
+    'turbines': {'min': 1, 'max': 4},
+    'return_pumps': {'min': 1, 'max': 4},
     'solar_blocks': {'min': 1, 'max': 10},
     'main_transformers': {'min': 1, 'max': 1},
     'distribution_transformers': {'min': 2, 'max': 2},

@@ -31,10 +31,10 @@ export function singleLineState(step: Step) {
   const distLoading = step.distribution_transformer_loading_fraction;
   return {
     gridOutage,
-    generators: [0, 1].map(i => ({ code: `HG001-P2-GEN00${i + 1}`, label: `G${i + 1}`, power_w: step.hydro_unit_power_w[i] ?? 0,
+    generators: step.hydro_unit_power_w.map((_, i) => ({ code: `HG001-P2-GEN00${i + 1}`, label: `G${i + 1}`, power_w: step.hydro_unit_power_w[i] ?? 0,
       status: unitStatus(step.hydro_unit_status[i] ?? 'standby') })),
     solar: { code: 'HG001-P2-SPP001', power_w: step.solar_ac_w, clipped_w: step.solar_clipped_w, status: (step.solar_ac_w > 0 ? 'normal' : 'off') as Status },
-    pumps: [0, 1].map(i => ({ code: `HG001-P4-PMP00${i + 1}`, label: `P${i + 1}`, power_w: step.pump_unit_power_w[i] ?? 0,
+    pumps: step.pump_unit_power_w.map((_, i) => ({ code: `HG001-P4-PMP00${i + 1}`, label: `P${i + 1}`, power_w: step.pump_unit_power_w[i] ?? 0,
       status: unitStatus(step.pump_unit_status[i] ?? 'standby') })),
     bus11: { local_uses_w: uses11kv, to_33kv_w: step.generation_used_w - uses11kv },
     mainTransformer: { code: 'HG001-P3-TRF001', loading: step.main_transformer_loading_fraction,

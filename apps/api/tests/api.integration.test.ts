@@ -172,6 +172,26 @@ test("run read endpoints: detail, steps, state and metrics", async () => {
   assert.equal((await http("GET", "/api/runs/not-a-uuid")).status, 400);
 });
 
+test("version report: JSON, CSV with one row per run, printable HTML; unknown version is 404", async () => {
+  const builtin = "6f1c9d2e-0001-5000-8000-0000000000a1";
+  const json = await http("GET", `/api/versions/${builtin}/report`);
+  assert.equal(json.status, 200);
+  assert.equal(json.body.project.project_code, "HG-001");
+  assert.ok(json.body.runs.some((r: any) => r.simulation_run_id === runId && r.conservation_passed === true));
+  assert.match(json.body.statement, /simulated/);
+  const csv = await fetch(`${base}/api/versions/${builtin}/report?format=csv`);
+  assert.match(csv.headers.get("content-type") ?? "", /text\/csv/);
+  assert.match(csv.headers.get("content-disposition") ?? "", /attachment; filename="HG-001-v1-report\.csv"/);
+  const lines = (await csv.text()).trim().split("\r\n");
+  assert.ok(lines[0].startsWith('"project_code","version_number"'));
+  assert.equal(lines.length, 1 + json.body.runs.length);
+  const html = await fetch(`${base}/api/versions/${builtin}/report?format=html`);
+  assert.match(html.headers.get("content-security-policy") ?? "", /default-src 'none'/);
+  assert.match(await html.text(), /<h1>HG-001/);
+  assert.equal((await http("GET", "/api/versions/00000000-0000-4000-8000-000000000000/report")).status, 404);
+  assert.equal((await http("GET", `/api/versions/${builtin}/report?format=pdf`)).status, 400);
+});
+
 test("invalid and rejected requests persist nothing", async () => {
   const before = await count("simulation_runs");
   assert.equal((await http("POST", "/api/runs", { ...runRequest("SCN-001", "manual", JAN) })).status, 400); // manual without fraction

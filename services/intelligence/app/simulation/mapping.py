@@ -9,12 +9,13 @@ from ..registry import identity
 SOLVER_MAPPING = {
     'upper_reservoir': 'HG001-P1-RES001', 'lower_reservoir': 'HG001-P1-RES002', 'penstock': 'HG001-P1-PST001',
     'upper_spillway': 'HG001-P1-SPW001', 'lower_spillway': 'HG001-P1-SPW002', 'environmental_outlet': 'HG001-P1-OUT001',
-    'turbine_1': 'HG001-P2-TRB001', 'turbine_2': 'HG001-P2-TRB002',
-    'generator_1': 'HG001-P2-GEN001', 'generator_2': 'HG001-P2-GEN002',
+    # Up to four hydro units and return pumps (topology T2); only the units a case has are ever mapped.
+    **{f'turbine_{i}': f'HG001-P2-TRB{i:03}' for i in range(1, 5)},
+    **{f'generator_{i}': f'HG001-P2-GEN{i:03}' for i in range(1, 5)},
     **{f'solar_block_{i}': f'HG001-P2-FPV{i:03}' for i in range(1, 11)},
     'pcc': 'HG001-P3-GRD001', 'pooling_bus': 'HG001-P3-BUS001', 'main_transformer': 'HG001-P3-TRF001',
     'distribution_transformer_1': 'HG001-P3-TRF002', 'distribution_transformer_2': 'HG001-P3-TRF003',
-    'return_pump_1': 'HG001-P4-PMP001', 'return_pump_2': 'HG001-P4-PMP002', 'return_pipeline': 'HG001-P4-RPL001',
+    **{f'return_pump_{i}': f'HG001-P4-PMP{i:03}' for i in range(1, 5)}, 'return_pipeline': 'HG001-P4-RPL001',
     'municipal_treatment': 'HG001-P4-WTP001', 'industrial_treatment': 'HG001-P4-ITP001',
     'municipal_wastewater': 'HG001-P4-STP001', 'industrial_wastewater': 'HG001-P4-ETP001',
     'industrial_consumers': 'HG001-P4-IND001',

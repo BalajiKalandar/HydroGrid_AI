@@ -68,14 +68,18 @@ def detect(observations, case, meta):
                       'expected': expected, 'threshold': threshold, 'mean_residual': mean, 'peak_residual': max(residuals)},
             magnitude={'value': mean, 'unit': 'm3/s', 'label': 'estimated unaccounted flow'}, confidence='high'))
 
-    # P2/P4 unit unavailable: one unit pinned at its rating while its twin stays idle (station saturated).
-    for units, rated in [(('HG001-P2-TRB001', 'HG001-P2-TRB002'), case['hydro']['rated_power_w_per_unit']),
-                         (('HG001-P4-PMP001', 'HG001-P4-PMP002'), case['pump']['rated_power_w_per_unit'])]:
+    # P2/P4 unit unavailable: every other unit pinned at its rating while this one stays idle (station saturated).
+    # A single-unit station has no sibling to compare with, so the rule cannot fire there.
+    n_t, n_p = int(case['hydro']['unit_count']), int(case['pump']['unit_count'])
+    for units, rated in [(tuple(f'HG001-P2-TRB{i:03}' for i in range(1, n_t + 1)), case['hydro']['rated_power_w_per_unit']),
+                         (tuple(f'HG001-P4-PMP{i:03}' for i in range(1, n_p + 1)), case['pump']['rated_power_w_per_unit'])]:
         power = {u: _series(observations, u, 'power') for u in units}
         for i, idle in enumerate(units):
-            busy = units[1 - i]
-            flags = {k: power[busy].get(k) is not None and power[idle].get(k) is not None
-                     and power[busy][k] >= 0.995 * rated and power[idle][k] <= 0.01 * rated for k in power[idle]}
+            busy = [u for u in units if u != idle]
+            if not busy:
+                continue
+            flags = {k: power[idle].get(k) is not None and all(power[b].get(k) is not None and power[b][k] >= 0.995 * rated for b in busy)
+                     and power[idle][k] <= 0.01 * rated for k in power[idle]}
             for start, end in _windows(flags, 2):
                 found.append(_anomaly(meta, category='unit_unavailable_suspected', code=idle, start=start, end=end, minimum=2,
                     severity='moderate', anomaly_type='contextual',
@@ -96,7 +100,8 @@ def detect(observations, case, meta):
 
     # P3 supply interruption: no exchange at the PCC and no local generation while load must exist.
     pcc = _series(observations, 'HG001-P3-GRD001', 'power')
-    gen = {k: sum(_series(observations, c, 'power').get(k) or 0.0 for c in ('HG001-P2-TRB001', 'HG001-P2-TRB002', 'HG001-P2-SPP001')) for k in pcc}
+    sources = [f'HG001-P2-TRB{i:03}' for i in range(1, n_t + 1)] + ['HG001-P2-SPP001']
+    gen = {k: sum(_series(observations, c, 'power').get(k) or 0.0 for c in sources) for k in pcc}
     flags = {k: v is not None and abs(v) < 50e3 and gen[k] < 50e3 for k, v in pcc.items()}
     for start, end in _windows(flags, 1):
         found.append(_anomaly(meta, category='supply_interruption', code='HG001-P3-GRD001', start=start, end=end, minimum=1,

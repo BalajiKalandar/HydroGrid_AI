@@ -106,7 +106,7 @@ def test_version_label_changes_asset_identities(hg003_kit):
     ('L3_duplicate_asset_id', 'L3'),
     ('L4_swapped_coordinates', 'L4'),
     ('L5_turbine_rating_infeasible', 'L5'),
-    ('L6_three_turbines_unsupported', 'L6'),
+    ('L6_five_turbines_unsupported', 'L6'),
 ])
 def test_invalid_kits_fail_their_layer(name, layer):
     fixtures, _ = kits.invalid_fixtures()
@@ -153,3 +153,22 @@ def test_bundle_scope_runs_project_engine(hg003_kit):
         scoped = {a['asset_id'] for a in registry()[0]}
     assert scoped and scoped.isdisjoint(builtin_codes)
     assert {a['asset_id'] for a in registry()[0]} == builtin_codes, 'scope must not leak after exit'
+
+
+def test_four_unit_layout_compiles_and_conserves(hg003_kit):
+    """T2: 1-4 turbines and 1-4 return pumps. Three/four-unit plants dispatch every unit and keep both balances closed."""
+    from app.config import bundle_scope
+    from app.simulation.engine import run_simulation
+    _, datasets = _parse_kit(kits.with_units(hg003_kit, 4, 3))
+    approvals, _ = _approve_all(datasets, 'HG-003')
+    out = compile_kit(datasets, 'HG-003', approvals, 'v1')
+    assert out['ready'] and not _errors(out['findings'], 'L6')
+    assert not [f for f in out['findings'] if 'no connections' in f['message']]
+    assert out['summary']['turbines'] == 4 and out['summary']['return_pumps'] == 3
+    req = {'schema_version': '1.0.0', 'scenario_id': 'SCN-001', 'start_utc': '2025-06-01T00:00:00Z', 'duration_hours': 24, 'dispatch_mode': 'hybrid'}
+    with bundle_scope(out['bundle']):
+        run = run_simulation(req)
+    assert {len(s['hydro_unit_power_w']) for s in run['steps']} == {4}
+    assert {len(s['pump_unit_power_w']) for s in run['steps']} == {3}
+    assert max(max(s['hydro_unit_power_w'][2:]) for s in run['steps']) > 0, 'units 3-4 must dispatch'
+    assert run['validation']['passed']

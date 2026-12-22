@@ -9,14 +9,19 @@ See [PROJECT_STUDIO_API.md](PROJECT_STUDIO_API.md) and [specifications/project-s
 
 **Engine scope.**
 
-- **Topology.** Only T1 is supported: 1 upper and 1 lower reservoir, exactly 2 identical turbines, exactly 2 identical
+- **Topology.** T2 is supported: 1 upper and 1 lower reservoir, 1–4 identical turbines, 1–4 identical
   return pumps, 1–10 FPV blocks, 1 main and 2 distribution transformers, 4 municipal, 1 industrial and 1–5 agricultural
-  zones, and the 4 treatment roles. Anything else is rejected at L6, never adapted.
-- **Weather.** `weather.csv` is summarised to monthly rainfall climatology, sub-catchment factors and annual ET. Hourly
-  weather is regenerated synthetically for 2025, and kit air temperature is not used. `solar_weather.csv` is validated
-  but not used: irradiance is pvlib clear-sky at the project anchor.
-- **Demand.** The demand profile phase is fixed to IST (UTC+5:30), with `display_timezone` `Asia/Kolkata`, whatever the
-  manifest timezone. `electrical_demand.csv` hourly values are validated only.
+  zones, and the 4 treatment roles. Anything else is rejected at L6, never adapted. A single-reservoir plant without
+  pumped return is a different system model, not a parameter change, and is not supported. The unit-unavailable
+  detection rule is skipped for single-unit stations (there is no twin unit to compare against).
+- **Weather.** When `weather.csv` / `solar_weather.csv` cover all 8,760 hours of 2025, the engine uses them as given:
+  per-catchment rainfall, area-weighted air temperature, RH, wind and (if supplied) reference ET; GHI is split with
+  ERBS and transposed to plane-of-array. Run summaries record `forcing_source` (`project_upload_*`). With partial
+  coverage the series is not used: an L3 warning says so and the monthly climatology plus synthetic hourly weather apply
+  (pvlib clear-sky for solar). The pre-2025 warm-up is always synthetic. Gaps are never interpolated or filled.
+- **Demand.** `electrical_demand.csv` drives the load profile: a full-year series is used hour by hour; otherwise the
+  mean day by UTC hour is used. Without demand rows the HG-001 cosine profile applies, with an L3 warning. An L5 warning
+  flags a profile mean more than 10 % from the loads' stated average. `display_timezone` comes from the manifest.
 - **Calendar.** Only the 2025 calendar can be simulated.
 - **Copied method settings.** Dispatch rules, telemetry, climate multipliers, solver blocks and event offsets are copied
   from HG-001 into every bundle.
@@ -35,9 +40,11 @@ See [PROJECT_STUDIO_API.md](PROJECT_STUDIO_API.md) and [specifications/project-s
   no cross-project fallback.
 - Terrain relief and inspection imagery exist only for built-in HG-001; project twins render flat and have no
   inspection images.
-- The Central AI system prompt and its fallback texts still say "HG-001".
-- `POST /api/runs/:id/forecast` and `POST /api/assistant` (B1 assess) are not bundle-scoped, so they answer **409** for
-  project runs instead of using the HG-001 configuration. Central AI (`/api/assistant/ask`) is project-scoped.
+- Central AI (`/api/assistant/ask`) names the project, its data mode and its project asset IDs; engine slot codes in
+  the answer text are replaced by the project's IDs. Chat history in the browser is kept per project.
+- `POST /api/runs/:id/forecast` runs against the run's own version bundle. `POST /api/assistant` (B1 assess) is not
+  bundle-scoped and answers **409** for project runs.
+- Project reports (`GET /api/versions/:id/report`) are HTML for print / save as PDF, plus CSV; no server-side PDF.
 - `POST /api/assistant/ask` answers **409** for a non-built-in project without a frozen version, so it never falls back
   to HG-001 evidence.
 

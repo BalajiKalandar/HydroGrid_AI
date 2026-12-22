@@ -272,6 +272,19 @@ export const datasetPreview = (projectId: string, path: string, rows = 20) =>
   api<{ path: string; format: string; row_count: number | null; preview: unknown }>(`/api/projects/${projectId}/datasets/preview?path=${encodeURIComponent(path)}&limit=${rows}`);
 
 const post = <T>(path: string, body: unknown = {}) => api<T>(path, { method: 'POST', body: JSON.stringify(body) });
+/** Project version report (feature E): CSV downloads; HTML opens in a new tab for print/save as PDF. Fetched with the session token. */
+export async function openVersionReport(versionId: string, format: 'html' | 'csv') {
+  const token = getSession()?.token;
+  const tab = format === 'html' ? window.open('', '_blank') : null;
+  const response = await fetch(`${BASE}/api/versions/${versionId}/report?format=${format}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  if (!response.ok) { tab?.close(); throw new ApiError(response.status, await response.json().catch(() => null)); }
+  const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? `report.${format}`;
+  const url = URL.createObjectURL(await response.blob());
+  if (tab) tab.location.href = url;
+  else Object.assign(document.createElement('a'), { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export const projectApi = {
   create: (body: { project_code?: string; name: string; description?: string; data_mode: 'synthetic' | 'measured' | 'mixed' }) => post<ProjectDetail>('/api/projects', body),
   update: (id: string, body: { name?: string; description?: string }) => api<ProjectDetail>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),

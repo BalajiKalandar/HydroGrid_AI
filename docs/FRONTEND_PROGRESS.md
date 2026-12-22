@@ -393,7 +393,7 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
   overlays of upper storage, water shortfall and unserved electricity. Client-side from persisted KPIs and steps.
 - KPI rows moved to `lib/kpiRows.ts` (shared with the mode comparison); `lib/runDiff.ts` is node:test covered.
 
-## Project Studio screens (2026-12-23, uncommitted on `main`)
+## Project Studio screens (2026-12-23, on `main`)
 
 The screens are in `screens/ProjectStudio.tsx`, lazily loaded as one chunk. Specifications:
 [03-project-architecture](specifications/project-studio/03-project-architecture.md).
@@ -424,3 +424,11 @@ The screens are in `screens/ProjectStudio.tsx`, lazily loaded as one chunk. Spec
     distribution transformers).
 - **Tests.** Not run: no web unit tests were added and the visual check was not re-run. A browser walk-through is
   deferred (HEAVY_TESTS PS-H6).
+
+## Project Studio follow-ups (2026-12-23)
+
+- **Twin Configuration → Versions.** Each version row has **Report** (opens a printable HTML report in a new tab; print
+  or save it as PDF) and **CSV** (run KPIs). Both are fetched with the session token.
+- **Central AI.** The conversation history is kept per project, and the subtitle shows the project asset ID.
+- **Unit-count-aware views.** The single-line diagram, hydro/pumping twin panels and Asset panel render 1–4 turbines and
+  return pumps from the step arrays.

@@ -15,8 +15,8 @@ export function liveValues(code: string, s: Step): [string, string][] {
   if (code === 'HG001-P1-RES001') return [['Storage', mcm(s.upper_storage_end_m3)], ['Level', `${s.upper_level_end_m.toFixed(2)} m`], ['Spill', m3(s.upper_spill_m3)]];
   if (code === 'HG001-P1-RES002') return [['Storage', mcm(s.lower_storage_end_m3)], ['Level', `${s.lower_level_end_m.toFixed(2)} m`], ['Overflow', m3(s.lower_spill_m3)]];
   if (code === 'HG001-P1-PST001') return [['Turbine flow', `${s.hydro_flow_m3_s.toFixed(2)} m³/s`], ['Net head', s.hydro_net_head_m ? `${s.hydro_net_head_m.toFixed(2)} m` : '—']];
-  if (/HG001-P2-(TRB|GEN)00[12]/.test(code)) { const i = unit('U'); return [['Status', s.hydro_unit_status[i]], ['Power', mw(s.hydro_unit_power_w[i])], ['Flow', `${s.hydro_unit_flow_m3_s[i].toFixed(2)} m³/s`]]; }
-  if (/HG001-P4-PMP00[12]/.test(code)) { const i = unit('P'); return [['Status', s.pump_unit_status[i]], ['Power', mw(s.pump_unit_power_w[i])], ['Head', s.pump_head_m ? `${s.pump_head_m.toFixed(1)} m` : '—']]; }
+  if (/HG001-P2-(TRB|GEN)00[1-4]/.test(code)) { const i = unit('U'); return [['Status', s.hydro_unit_status[i]], ['Power', mw(s.hydro_unit_power_w[i])], ['Flow', `${s.hydro_unit_flow_m3_s[i].toFixed(2)} m³/s`]]; }
+  if (/HG001-P4-PMP00[1-4]/.test(code)) { const i = unit('P'); return [['Status', s.pump_unit_status[i]], ['Power', mw(s.pump_unit_power_w[i])], ['Head', s.pump_head_m ? `${s.pump_head_m.toFixed(1)} m` : '—']]; }
   if (code === 'HG001-P4-RPL001') return [['Return flow', `${s.pump_flow_m3_s.toFixed(2)} m³/s`], ['Arrives upper', 'next hour']];
   if (/HG001-P2-FPV0\d\d/.test(code)) return [['Block AC', mw(s.solar_block_ac_w[unit('F')] ?? 0, 3)], ['Cell temperature', `${s.solar_cell_temperature_c.toFixed(1)} °C`]];
   if (code === 'HG001-P3-GRD001') return [['Import', mw(s.import_w)], ['Export', mw(s.export_w)]];

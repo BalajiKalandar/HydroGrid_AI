@@ -202,8 +202,8 @@ def export_hg001():
     for r in w.itertuples(index=False):
         for i, a in enumerate(sct):
             wrows.append({'timestamp_utc': r.timestamp_utc, 'catchment_id': a['asset_code'], 'rainfall_mm': float(r.rainfall_mm * f[i]),
-                          'air_temperature_c': round(float(r.temperature_c), 3), 'relative_humidity_pct': round(float(r.relative_humidity_fraction * 100), 2),
-                          'wind_speed_m_s': round(float(r.wind_m_s), 3), 'evaporation_mm': float(r.reference_et_mm)})
+                          'air_temperature_c': float(r.temperature_c), 'relative_humidity_pct': float(r.relative_humidity_fraction * 100),
+                          'wind_speed_m_s': float(r.wind_m_s), 'evaporation_mm': float(r.reference_et_mm)})
     kit['01_watershed/weather.csv'] = wrows
     res = []
     for role, key, slot in (('upper', 'upper', 'RES001'), ('lower', 'lower', 'RES002')):
@@ -251,8 +251,8 @@ def export_hg001():
                                                'azimuth_deg': so['azimuth_deg']} for a in fpv]
     kit['02_generation/inverters.csv'] = [{'asset_id': f'INV{i + 1:03}', 'solar_block_id': a['asset_code'], 'ac_rating_w': so['ac_capacity_w'] / n,
                                            'efficiency_fraction': so['inverter_efficiency'], 'bus_id': 'BUS001'} for i, a in enumerate(fpv)]
-    kit['02_generation/solar_weather.csv'] = [{'timestamp_utc': r.timestamp_utc, 'ghi_w_m2': round(float(r.ghi_w_m2), 3),
-                                               'air_temperature_c': round(float(r.temperature_c), 3), 'wind_speed_m_s': round(float(r.wind_m_s), 3)}
+    kit['02_generation/solar_weather.csv'] = [{'timestamp_utc': r.timestamp_utc, 'ghi_w_m2': float(r.ghi_w_m2),
+                                               'air_temperature_c': float(r.temperature_c), 'wind_speed_m_s': float(r.wind_m_s)}
                                               for r in w.itertuples(index=False)]
     # ---- electrical -------------------------------------------------------------------------------------
     role = {'GRD001': 'grid', 'BUS001': 'pooling', 'BUS002': 'regional'}
@@ -790,7 +790,8 @@ def compile_kit(datasets, project_code, approvals, version_label='v1'):
     hydrology = _hydrology(ctx)
     weather = _weather(ctx, hg['config/weather.json'], sim)
     loads = ctx.rows('03_electrical/electrical_loads.csv')
-    demand, peak_hours = _demand(ctx, loads)
+    demand, peak_hours = _demand(ctx, loads, man.get('timezone') or 'UTC')
+    series = _forcing_series(ctx)
     dispatch = deepcopy(hg['config/dispatch.json'])
     dispatch['hybrid'] = {'storage_band_m3': disp_cfg.get('hybrid_storage_band_m3'), 'pump_fraction_at_target': disp_cfg.get('hybrid_pump_fraction_at_target')}
     dispatch['demand_peak_hour_ist'] = peak_hours
@@ -805,6 +806,8 @@ def compile_kit(datasets, project_code, approvals, version_label='v1'):
               'config/electrical_network.json': electrical, 'config/hydrology.json': hydrology, 'config/scenarios.json': scenarios,
               'config/telemetry.json': deepcopy(hg['config/telemetry.json']), 'config/water_network.json': water_network,
               'config/weather.json': weather}
+    if series:
+        bundle['config/forcing_series.json'] = series
 
     # ---------------- assumptions ----------------
     proposed = {a['parameter']: a for a in (ctx.doc('00_common/assumptions.json') or []) if isinstance(a, dict) and a.get('parameter')}
@@ -974,7 +977,96 @@ def _weather(ctx, hg_weather, sim):
     return out
 
 
-def _demand(ctx, loads):
+HOURS_2025 = 8760
+
+
+def _hour_index(ts):
+    """Hour of year 2025 (0-based) for an ISO UTC timestamp at interval start, or None outside 2025."""
+    from datetime import datetime, timezone
+    if not ts or not str(ts).startswith('2025-'):
+        return None
+    t = datetime(int(ts[0:4]), int(ts[5:7]), int(ts[8:10]), int(ts[11:13]), tzinfo=timezone.utc)
+    return int((t - datetime(2025, 1, 1, tzinfo=timezone.utc)).total_seconds() // 3600)
+
+
+def _full(values):
+    return values is not None and all(v is not None for v in values)
+
+
+def _forcing_series(ctx):
+    """Full-year 2025 hourly weather and solar resource from the kit, used directly by the engine (A1).
+
+    Used only when every hour of 2025 is present (for every catchment); otherwise the engine generates synthetic
+    hourly weather calibrated to the kit's monthly climatology and a finding says so."""
+    params = sorted(ctx.rows('01_watershed/catchment_parameters.csv'), key=lambda r: r.get('catchment_id') or '')
+    cids = [r.get('catchment_id') for r in params]
+    areas = np.array([r.get('area_m2') or 0.0 for r in params], dtype=float)
+    out = {'schema_version': '1.0.0', 'year': 2025, 'provenance': 'project_upload', 'interval': 'hourly, UTC interval start',
+           'catchment_ids': cids, 'weather': None, 'solar': None}
+    cols = ('rainfall_mm', 'air_temperature_c', 'relative_humidity_pct', 'wind_speed_m_s', 'evaporation_mm')
+    grid = {c: {k: [None] * HOURS_2025 for k in cols} for c in cids}
+    for r in ctx.rows('01_watershed/weather.csv'):
+        i, c = _hour_index(r.get('timestamp_utc')), r.get('catchment_id')
+        if i is None or c not in grid:
+            continue
+        for k in cols:
+            grid[c][k][i] = r.get(k)
+    if cids and areas.sum() > 0 and all(_full(grid[c]['rainfall_mm']) and _full(grid[c]['air_temperature_c']) for c in cids):
+        w = areas / areas.sum()
+        mean = lambda k: [float(x) for x in np.average(np.array([grid[c][k] for c in cids], dtype=float), axis=0, weights=w)]
+        out['weather'] = {'rainfall_mm_by_catchment': [[float(v) for v in grid[c]['rainfall_mm']] for c in cids],
+                          'air_temperature_c': mean('air_temperature_c'),
+                          'relative_humidity_pct': mean('relative_humidity_pct') if all(_full(grid[c]['relative_humidity_pct']) for c in cids) else None,
+                          'wind_speed_m_s': mean('wind_speed_m_s') if all(_full(grid[c]['wind_speed_m_s']) for c in cids) else None,
+                          'reference_et_mm': mean('evaporation_mm') if all(_full(grid[c]['evaporation_mm']) for c in cids) else None}
+    elif ctx.rows('01_watershed/weather.csv'):
+        ctx.warn('L3', 'weather.csv does not cover every hour of 2025 for every catchment; the engine will generate synthetic hourly '
+                 'weather calibrated to its monthly climatology', '01_watershed/weather.csv', 'timestamp_utc')
+    sol = {k: [None] * HOURS_2025 for k in ('ghi_w_m2', 'air_temperature_c', 'wind_speed_m_s')}
+    for r in ctx.rows('02_generation/solar_weather.csv'):
+        i = _hour_index(r.get('timestamp_utc'))
+        if i is not None:
+            for k in sol:
+                sol[k][i] = r.get(k)
+    if _full(sol['ghi_w_m2']) and _full(sol['air_temperature_c']):
+        out['solar'] = {'ghi_w_m2': [float(v) for v in sol['ghi_w_m2']], 'air_temperature_c': [float(v) for v in sol['air_temperature_c']],
+                        'wind_speed_m_s': [float(v) for v in sol['wind_speed_m_s']] if _full(sol['wind_speed_m_s']) else None}
+    elif ctx.rows('02_generation/solar_weather.csv'):
+        ctx.warn('L3', 'solar_weather.csv does not cover every hour of 2025; the engine will use clear-sky irradiance with synthetic cloud',
+                 '02_generation/solar_weather.csv', 'timestamp_utc')
+    return out if out['weather'] or out['solar'] else None
+
+
+def _demand_profiles(ctx, loads):
+    """Per-category electrical demand from electrical_demand.csv: a full 2025 hourly series, else a mean day by UTC hour."""
+    cat_of = {l.get('asset_id'): l.get('category') for l in loads}
+    series, days = {}, {}
+    for r in ctx.rows('03_electrical/electrical_demand.csv'):
+        c, ts, p = cat_of.get(r.get('load_id')), r.get('timestamp_utc'), r.get('active_power_w')
+        if c not in PROFILED or not ts or p is None:
+            continue
+        i = _hour_index(ts)
+        if i is not None:
+            series.setdefault(c, {}).setdefault(i, 0.0)
+            series[c][i] += p
+        days.setdefault(c, {}).setdefault((ts[:10], int(ts[11:13])), 0.0)
+        days[c][(ts[:10], int(ts[11:13]))] += p
+    out = {}
+    for c in days:
+        if len(series.get(c, {})) == HOURS_2025:
+            out[c] = {'series_w': [series[c][i] for i in range(HOURS_2025)]}
+            continue
+        by_hour = {}
+        for (_, h), v in days[c].items():
+            by_hour.setdefault(h, []).append(v)
+        if len(by_hour) == 24:
+            out[c] = {'profile_utc_hour_w': [sum(by_hour[h]) / len(by_hour[h]) for h in range(24)]}
+        else:
+            ctx.warn('L3', f'{c}: electrical_demand.csv covers {len(by_hour)} of 24 hours; the engine uses a raised-cosine profile', '03_electrical/electrical_demand.csv')
+    return out
+
+
+def _demand(ctx, loads, timezone_name='UTC'):
     cats, peaks = {}, {}
     for l in loads:
         c = l.get('category')
@@ -994,8 +1086,21 @@ def _demand(ctx, loads):
         peaks.setdefault(c, None)
         if cats[c]['average_w'] and cats[c]['peak_w'] and cats[c]['peak_w'] < cats[c]['average_w']:
             ctx.err('L5', f'{c}: peak below average', '03_electrical/electrical_loads.csv', 'peak_active_power_w')
-    return ({'schema_version': '1.0.0', 'provenance': 'project_upload', 'display_timezone': 'Asia/Kolkata',
-             'profiles': 'daily_cosine_normalized_to_category_average', 'categories': cats}, peaks)
+    # Uploaded hourly demand replaces the raised-cosine shape; its mean and peak become the category values.
+    profiles = _demand_profiles(ctx, loads)
+    for c, prof in profiles.items():
+        values = prof.get('series_w') or prof['profile_utc_hour_w']
+        mean_w, peak_w = float(np.mean(values)), float(np.max(values))
+        if cats[c]['average_w'] and abs(mean_w - cats[c]['average_w']) > 0.1 * cats[c]['average_w']:
+            ctx.warn('L5', f'{c}: mean of electrical_demand.csv ({mean_w / 1e6:.2f} MW) differs from electrical_loads average '
+                     f'({cats[c]["average_w"] / 1e6:.2f} MW) by more than 10 %; the hourly data are used', '03_electrical/electrical_demand.csv')
+        cats[c].update(prof, average_w=mean_w, peak_w=peak_w)
+        if peaks[c] is None:  # derived from the data: hour of the profile maximum, on the engine's IST interval-midpoint clock
+            day = prof.get('profile_utc_hour_w') or [float(np.mean(values[h::24])) for h in range(24)]
+            peaks[c] = float((int(np.argmax(day)) + 6) % 24)
+    source = 'uploaded hourly data where supplied, else daily raised cosine normalised to the category average'
+    return ({'schema_version': '1.0.0', 'provenance': 'project_upload', 'display_timezone': timezone_name,
+             'profiles': source if profiles else 'daily_cosine_normalized_to_category_average', 'categories': cats}, peaks)
 
 
 def _geography(ctx, man, project_code, sim, hg_geo, version_label='v1'):

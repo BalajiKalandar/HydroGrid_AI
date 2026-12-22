@@ -299,7 +299,12 @@ def test_run_window_and_request_bounds():
 
 def test_solver_mapping_and_metric_records():
     assets = {a['asset_code']: a for a in registry()[0]}
-    for code in SOLVER_MAPPING.values():
+    # Unit slots 3-4 (T2) exist only in registries of plants with that many units; HG-001 has two of each.
+    extra = {f'{k}_{i}' for k in ('turbine', 'generator', 'return_pump') for i in (3, 4)}
+    assert all(SOLVER_MAPPING[e] not in assets for e in extra)
+    for element, code in SOLVER_MAPPING.items():
+        if element in extra:
+            continue
         assert code in assets and not assets[code]['design_parameters'].get('aggregation_only')
     records = metric_records(run('SCN-009', 'water_priority'))
     assert len(records) == 48 * 24  # 2 storages, 2 generators, 2 pumps, 10 FPV blocks, PCC, pipeline, outlet, 4 zones, leakage

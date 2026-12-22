@@ -189,8 +189,23 @@ How `POST /api/assistant/ask` resolves its scope:
   version fails with **409** "This project has no frozen twin version yet".
 - Intelligence receives `project_id`, `version_id` and `builtin`.
 
-`GET /api/runs/:id/*` is addressed by run ID and is not project-filtered. `POST /api/runs/:id/forecast` and
-`POST /api/assistant` (B1 assess) answer **409** for runs outside built-in HG-001. `POST /api/runs` and `POST /api/comparisons` still run synchronously against built-in HG-001 only. The
+`GET /api/runs/:id/*` is addressed by run ID and is not project-filtered. `POST /api/runs/:id/forecast` uses the run's
+version bundle (same request and response as for HG-001). `POST /api/assistant` (B1 assess) answers **409** for runs
+outside built-in HG-001.
+
+### Version report
+
+`GET /api/versions/:versionId/report?format=json|csv|html` (default `json`); **404** for an unknown version. Read from
+stored rows only:
+
+- project and data mode, version hashes and compile summary
+- the frozen approved assumptions with who approved them
+- the validation report (counts plus warnings and errors)
+- every run of the version with conservation status and KPIs
+
+`csv` has one row per run (energy in MWh) and is an attachment, with formula-leading cells quoted against CSV
+injection. `html` is a self-contained page under a strict CSP; use the browser's print dialog to save it as PDF. Every
+run value is labelled simulated, and forecasts and AI answers are not included. `POST /api/runs` and `POST /api/comparisons` still run synchronously against built-in HG-001 only. The
 web client submits jobs for other projects.
 
 ## Internal intelligence endpoints (`services/intelligence/app/main.py`)

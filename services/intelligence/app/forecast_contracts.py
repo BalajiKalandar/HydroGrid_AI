@@ -51,7 +51,7 @@ class ForecastHistory(Contract):
 class ForecastInput(Contract):
     schema_version: Literal['1.0.0']
     simulation_run_id: UUID
-    scenario_id: Literal['SCN-001','SCN-002','SCN-003','SCN-004','SCN-005','SCN-006','SCN-007','SCN-008','SCN-009','SCN-010']
+    scenario_id: str = Field(pattern=r'^SCN-\d{3}$')
     as_of_step: int = Field(ge=23, le=71, strict=True)
     dispatch_mode: Mode
     manual_pump_fraction: FiniteFloat | None = Field(default=None, ge=0, le=1)

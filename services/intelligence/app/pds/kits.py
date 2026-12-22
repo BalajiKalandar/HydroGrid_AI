@@ -378,9 +378,11 @@ def invalid_fixtures():
     k['02_generation/turbines.csv'][1]['rated_power_w'] = 60e6
     fx['L5_turbine_rating_infeasible'] = k
     k = copy.deepcopy(base)
-    k['02_generation/turbines.csv'].append(dict(k['02_generation/turbines.csv'][0], asset_id='HG001-P2-TRB003'))
-    k['00_common/assets.csv'].append(dict(next(a for a in k['00_common/assets.csv'] if a['asset_id'] == 'HG001-P2-TRB001'), asset_id='HG001-P2-TRB003'))
-    fx['L6_three_turbines_unsupported'] = k
+    trb1 = next(a for a in k['00_common/assets.csv'] if a['asset_id'] == 'HG001-P2-TRB001')
+    for n in range(3, 6):  # five turbines: above the supported 1-4 (TOPOLOGY_LIMITS)
+        k['02_generation/turbines.csv'].append(dict(k['02_generation/turbines.csv'][0], asset_id=f'HG001-P2-TRB{n:03}'))
+        k['00_common/assets.csv'].append(dict(trb1, asset_id=f'HG001-P2-TRB{n:03}'))
+    fx['L6_five_turbines_unsupported'] = k
     k = copy.deepcopy(base)
     del k['01_watershed/reservoirs.csv']
     fx['L2_missing_required_dataset'] = k
@@ -402,6 +404,33 @@ def _zip_raw(entries):
         for n, b in entries.items():
             z.writestr(n, b)
     return buf.getvalue()
+
+
+def with_units(kit, turbines, pumps):
+    """Copy of a kit with extra turbine/generator and return-pump units cloned from unit 001 (rows, assets, connections)."""
+    k = copy.deepcopy(kit)
+    prefix = next(a['asset_id'] for a in k['00_common/assets.csv'] if a['asset_id'].endswith('-P2-TRB001'))[:-len('-P2-TRB001')]
+    conns = k['00_common/connections.csv']
+    next_id = max(int(c['connection_id'][1:]) for c in conns) + 1
+    def add(src, new, dataset=None):
+        nonlocal next_id
+        if dataset:
+            k[dataset].append(dict(next(r for r in k[dataset] if r['asset_id'] == src), asset_id=new))
+        k['00_common/assets.csv'].append(dict(next(a for a in k['00_common/assets.csv'] if a['asset_id'] == src), asset_id=new))
+        for c in [c for c in conns if src in (c['from_asset_id'], c['to_asset_id'])]:
+            swap = {src: new, src.replace('TRB', 'GEN'): new.replace('TRB', 'GEN')} if 'TRB' in src else {src: new}
+            row = dict(c, connection_id=f'C{next_id:04}', from_asset_id=swap.get(c['from_asset_id'], c['from_asset_id']),
+                       to_asset_id=swap.get(c['to_asset_id'], c['to_asset_id']))
+            if not any(r['from_asset_id'] == row['from_asset_id'] and r['to_asset_id'] == row['to_asset_id'] for r in conns):
+                conns.append(row)
+                next_id += 1
+    for i in range(3, turbines + 1):
+        add(f'{prefix}-P2-TRB001', f'{prefix}-P2-TRB{i:03}', '02_generation/turbines.csv')
+        add(f'{prefix}-P2-GEN001', f'{prefix}-P2-GEN{i:03}')
+    for i in range(3, pumps + 1):
+        add(f'{prefix}-P4-PMP001', f'{prefix}-P4-PMP{i:03}', '04_water_distribution/pumps.csv')
+        k['04_water_distribution/return_pumping.json']['pump_ids'].append(f'{prefix}-P4-PMP{i:03}')
+    return k
 
 
 @lru_cache(maxsize=4)

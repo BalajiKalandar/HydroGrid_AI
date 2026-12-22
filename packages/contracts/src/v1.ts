@@ -371,4 +371,7 @@ export const assistantAskInternal = z.object({
   question:z.string().min(1).max(2000), conversation_id:z.string().uuid(), turn_index:z.number().int().nonnegative(),
   context:assistantContext, history:z.array(z.object({question:z.string(),intents:z.array(z.string()),scope:z.record(z.unknown())}).strict()).max(6),
   project_id:z.string().uuid().optional(), version_id:z.string().uuid().nullable().optional(), builtin:z.boolean().optional(),
+  /** Wording and asset naming: project code, data mode and engine slot code -> project asset ID. */
+  project_code:z.string().max(20).optional(), data_mode:z.enum(["synthetic","measured","mixed"]).optional(),
+  source_ids:z.record(z.string()).optional(),
 }).strict();

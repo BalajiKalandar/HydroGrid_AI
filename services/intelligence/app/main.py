@@ -142,6 +142,9 @@ class AskRequest(Contract):
     project_id: UUID | None = None
     version_id: UUID | None = None
     builtin: bool = True
+    project_code: str | None = Field(default=None, max_length=20)
+    data_mode: Literal['synthetic', 'measured', 'mixed'] | None = None
+    source_ids: dict[str, str] = Field(default_factory=dict)
 
 
 @app.post("/assistant/ask")
@@ -153,6 +156,8 @@ def assistant_ask(request: AskRequest):
                               HttpEvidence(base, version_id=None if request.builtin else request.version_id),
                               HttpKnowledge(base, project_id=None if request.builtin else request.project_id),
                               conversation_id=str(request.conversation_id),
+                              project=None if request.builtin else {'code': request.project_code, 'data_mode': request.data_mode,
+                                                                    'source_ids': request.source_ids},
                               turn_index=request.turn_index)
     except urllib.error.HTTPError as error:
         raise HTTPException(status_code=404 if error.code == 404 else 502, detail=f'Evidence unavailable: {error.code}')

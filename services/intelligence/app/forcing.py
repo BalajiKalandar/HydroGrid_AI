@@ -1,9 +1,18 @@
-"""Seeded forcing and mass-conserving warmup; no observed or forecast truth claims."""
+"""Seeded forcing and mass-conserving warmup; no observed or forecast truth claims.
+
+Project bundles may carry uploaded full-year 2025 hourly weather and solar series (config/forcing_series.json);
+those are used as given for the run year. The warm-up year is always synthetic, calibrated to the monthly climatology."""
 import hashlib
 import numpy as np
 import pandas as pd
 import pvlib
-from .config import read_config
+from .config import active_bundle, read_config
+
+
+def uploaded_series():
+    """Uploaded hourly series of the active project bundle, or None (built-in HG-001, or incomplete coverage)."""
+    b = active_bundle()
+    return (b or {}).get('config/forcing_series.json')
 
 def rng(name):
     base=read_config('config/weather.json').get('seed',1001)
@@ -19,12 +28,17 @@ def weather(year):
         storm=r.gamma(.8,1,len(idx))*(r.random(len(idx))<(.30 if 6<=month<=9 else .08))
         if storm.sum()==0: storm[0]=1
         rain[idx]=target*storm/storm.sum()
+    s=uploaded_series() if year==2025 else None
+    ws,ss=(s or {}).get('weather'),(s or {}).get('solar')
+    if ws:
+        areas=np.array(geo['subcatchment_area_targets_m2'],dtype=float)
+        rain=np.average(np.array(ws['rainfall_mm_by_catchment'],dtype=float),axis=0,weights=areas)
     location=pvlib.location.Location(geo['anchor_lon_lat'][1],geo['anchor_lon_lat'][0],altitude=geo.get('solar_site_altitude_m',600),tz='UTC')
     midpoint=t+pd.Timedelta(minutes=30)
     pos=location.get_solarposition(midpoint)
     clear=location.get_clearsky(midpoint,model='ineichen')
     cloud=np.clip(.83-.07*rain-r.uniform(0,.15,len(t)),.15,1)
-    ghi=clear.ghi.to_numpy()*cloud
+    ghi=np.array(ss['ghi_w_m2'],dtype=float) if ss else clear.ghi.to_numpy()*cloud
     # Decompose using pvlib ERBS rather than inventing AC or irradiance solver results.
     irradiance=pvlib.irradiance.erbs(ghi,pos.apparent_zenith.to_numpy(),midpoint.dayofyear.to_numpy())
     night=pos.apparent_zenith.to_numpy()>=90
@@ -35,6 +49,13 @@ def weather(year):
     temp=24+4*np.sin(2*np.pi*(t.dayofyear.to_numpy()-50)/365)+5*np.sin(2*np.pi*(hour-9)/24)-np.minimum(rain,8)*.2
     rh=np.clip(65+rain*3+15*np.cos(2*np.pi*hour/24),35,100)
     wind=1.5+r.uniform(0,2,len(t))
+    if ws:
+        temp=np.array(ws['air_temperature_c'],dtype=float)
+        if ws.get('relative_humidity_pct'): rh=np.array(ws['relative_humidity_pct'],dtype=float)
+        if ws.get('wind_speed_m_s'): wind=np.array(ws['wind_speed_m_s'],dtype=float)
+    # Solar cell temperature and wind come from the solar resource file when it is uploaded.
+    cell_temp=np.array(ss['air_temperature_c'],dtype=float) if ss else temp
+    cell_wind=np.array(ss['wind_speed_m_s'],dtype=float) if ss and ss.get('wind_speed_m_s') else wind
     # FAO56 hourly reference ET, normalized to the explicit annual synthetic design target.
     es=.6108*np.exp(17.27*temp/(temp+237.3)); ea=es*rh/100
     delta=4098*es/(temp+237.3)**2; pressure=101.3*((293-.0065*600)/293)**5.26; gamma=.000665*pressure
@@ -44,9 +65,11 @@ def weather(year):
     net=.77*rs-longwave
     et=np.maximum(0,(.408*delta*net+gamma*37/(temp+273)*wind*(es-ea))/(delta+gamma*(1+.34*wind)))
     et*=cfg['annual_reference_et_mm']/et.sum()
-    return pd.DataFrame({'timestamp_utc':t.strftime('%Y-%m-%dT%H:%M:%SZ'),'rainfall_mm':rain,'temperature_c':temp,
-        'relative_humidity_fraction':rh/100,'wind_m_s':wind,'pressure_pa':pressure*1000,'ghi_w_m2':ghi,'dni_w_m2':dni,'dhi_w_m2':dhi,'poa_w_m2':np.maximum(0,poa),
-        'reference_et_mm':et,'open_water_evap_mm':et*1.1,'provenance':'synthetic_generated'})
+    if ws and ws.get('reference_et_mm'):
+        et=np.array(ws['reference_et_mm'],dtype=float)  # uploaded evaporation is used as given, not renormalised
+    return pd.DataFrame({'timestamp_utc':t.strftime('%Y-%m-%dT%H:%M:%SZ'),'rainfall_mm':rain,'temperature_c':cell_temp,
+        'relative_humidity_fraction':rh/100,'wind_m_s':cell_wind,'pressure_pa':pressure*1000,'ghi_w_m2':ghi,'dni_w_m2':dni,'dhi_w_m2':dhi,'poa_w_m2':np.maximum(0,poa),
+        'reference_et_mm':et,'open_water_evap_mm':et*1.1,'provenance':'project_upload' if (ws or ss) else 'synthetic_generated'})
 
 def hydrology_step(rain,et,state,config=None):
     q=config or read_config('config/hydrology.json')
@@ -76,8 +99,12 @@ def forcing():
         state,*_=hydrology_step(row.rainfall_mm*factors,row.reference_et_mm,state,hydro_config)
     initial=[v.tolist() for v in state]
     w=weather(2025);records=[];total_runoff=0.;total_rain=0.;total_et=0.;total_deep=0.
+    ws=(uploaded_series() or {}).get('weather')
+    by_catchment=np.array(ws['rainfall_mm_by_catchment'],dtype=float) if ws else None
+    if by_catchment is not None and by_catchment.shape!=(n,len(w)):
+        raise ValueError('Uploaded rainfall series does not match the sub-catchments')
     for step,row in enumerate(w.itertuples(index=False)):
-        rainfall=row.rainfall_mm*factors
+        rainfall=by_catchment[:,step] if by_catchment is not None else row.rainfall_mm*factors
         state,discharge,eta,deep,residual=hydrology_step(rainfall,row.reference_et_mm,state,hydro_config)
         for i in range(n):
             volume=float(discharge[i]*areas[i]/1000)
@@ -91,4 +118,7 @@ def forcing():
         'rainfall_m3':total_rain,'runoff_m3':total_runoff,'actual_et_m3':total_et,'deep_loss_m3':total_deep,
         'runoff_fraction':fraction,'runoff_screening_range':[.30,.55],
         'screening_passed':bool(.30<=fraction<=.55),'et_method':'FAO56_hourly_normalized_to_design_annual_reference_ET',
-        'solar_method':'pvlib_Ineichen_ERBS_isotropic_POA','calibrated_to_real_data':False}
+        'solar_method':'pvlib_Ineichen_ERBS_isotropic_POA','calibrated_to_real_data':False,
+        'forcing_source':{'weather':'project_upload_hourly' if ws else 'synthetic_from_monthly_climatology',
+                          'solar':'project_upload_ghi_ERBS_POA' if (uploaded_series() or {}).get('solar') else 'clear_sky_with_synthetic_cloud',
+                          'warmup':'synthetic_from_monthly_climatology'}}

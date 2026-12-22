@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, CheckCircle2, Copy, Download, FileUp, FolderKanban, ListChecks, Lock, Play, RotateCcw, Settings2, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
-  datasetPreview, errorText, packageUrl, projectApi, submitJob, uploadProjectFile, useCatalogue, useJob, useJobs, useProject, useProjects, useScenarios,
+  datasetPreview, errorText, openVersionReport, packageUrl, projectApi, submitJob, uploadProjectFile, useCatalogue, useJob, useJobs, useProject, useProjects, useScenarios,
   useScope, useVersion, type Finding, type Job, type LayerCounts, type ProjectDetail, type RequiredAssumption,
 } from '../api.ts';
 import { BUILTIN_PROJECT, useApp } from '../store.ts';
@@ -440,8 +440,10 @@ export function TwinConfiguration() {
               <tr key={x.version_id} className={x.version_id === versionId ? 'bg-sky-500/5' : ''}>
                 <td>v{x.version_number}</td><td>{x.label}</td><td className="font-mono text-xs">{x.bundle_sha256 ? x.bundle_sha256.slice(0, 12) : 'built-in'}</td>
                 <td>{x.run_count}</td><td className="text-xs">{x.created_by ?? '—'}</td><td className="text-xs text-ink-3">{fmtTime(x.created_at)}</td>
-                <td><Button variant={x.version_id === versionId ? 'outline' : 'primary'} className="!px-2 !py-0.5 text-xs" onClick={() => setScope(p.project_id, x.version_id)}>
-                  {x.version_id === versionId ? 'Active' : 'Use'}</Button></td></tr>))}</tbody></table>
+                <td className="whitespace-nowrap"><Button variant={x.version_id === versionId ? 'outline' : 'primary'} className="!px-2 !py-0.5 text-xs" onClick={() => setScope(p.project_id, x.version_id)}>
+                  {x.version_id === versionId ? 'Active' : 'Use'}</Button>{' '}
+                  <Button variant="outline" className="!px-2 !py-0.5 text-xs" title="Data, approved assumptions, validation and run KPIs (print to PDF)" onClick={() => void openVersionReport(x.version_id, 'html')}>Report</Button>{' '}
+                  <Button variant="outline" className="!px-2 !py-0.5 text-xs" title="Run KPIs for this version as CSV" onClick={() => void openVersionReport(x.version_id, 'csv')}>CSV</Button></td></tr>))}</tbody></table>
         )}
       </Card>
       {v && (

@@ -17,9 +17,10 @@ import { getChunk, listDocuments, searchKnowledge, UNTRUSTED_NOTE } from "./repo
 import { conversationContext, getConversation, saveTurn } from "./repositories/assistant.js";
 import { randomUUID } from "node:crypto";
 import { BUILTIN_PROJECT, MAX_PROJECT_UPLOAD, ProjectError, approveAssumptions, archiveProject, createProject, datasetPreview, deleteDataset,
-  duplicateProject, freezeVersion, getProject, getVersion, ingestFile, listProjects, revokeAssumption, sourceIds, validateProject, versionCase,
+  duplicateProject, freezeVersion, getProject, getVersion, ingestFile, listProjects, revokeAssumption, scopedIntelligence, sourceIds, validateProject, versionCase,
   versionScenarios } from "./services/projects.js";
 import { cancelJob, createJob, getJob, listJobs, rerunJob } from "./services/jobs.js";
+import { reportCsv, reportHtml, versionReport } from "./services/reports.js";
 import { changePassword, createUser, deleteUser, setRole, issueToken, listUsers, login, ROLES, verifyToken, type Principal, type Role } from "./services/auth.js";
 
 export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[]; auth?: { required: boolean; secret?: string } };
@@ -236,7 +237,6 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const id = uuid.parse(req.params.runId);
     const q = v1.forecastRequest.parse(req.body);
     const run = found(await getRun(pool, id), "Run");
-    if ((run as { project_id?: string }).project_id !== BUILTIN_PROJECT) throw new ProjectError(409, "Forecasts are available for the built-in HG-001 project only");
     if (q.as_of_step > run.duration_hours - 1)
       throw new InsufficientHistory(`Run has ${run.duration_hours} completed steps; as_of_step must be at most ${run.duration_hours - 1}`);
     // SQL bounds the source data: no future history, summaries or fault plans cross the service boundary.
@@ -245,7 +245,10 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const input = v1.forecastInput.parse({schema_version:"1.0.0",simulation_run_id:id,scenario_id:run.scenario_id,
       as_of_step:q.as_of_step,dispatch_mode,objective:q.objective,history,
       manual_pump_fraction:dispatch_mode==="manual" ? (q.manual_pump_fraction ?? run.manual_pump_fraction ?? null) : null});
-    res.json(await intelligence.forecast(input)); // advisory, no persistence, events or actuation
+    // Project runs forecast against their own frozen version (bundle); HG-001 runs use the built-in configuration.
+    const scoped = (run as { project_id?: string }).project_id !== BUILTIN_PROJECT && (run as { version_id?: string | null }).version_id
+      ? (await scopedIntelligence(deps, (run as { version_id: string }).version_id)).client : intelligence;
+    res.json(await scoped.forecast(input)); // advisory, no persistence, events or actuation
   }));
   app.get("/api/runs/:runId/steps", route(async (req, res) => {
     const id = uuid.parse(req.params.runId);
@@ -350,14 +353,15 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     // Project scope: a run fixes the project; evidence, knowledge and the registry graph never cross projects.
     const projectId = run?.project_id ?? request.project_id ?? BUILTIN_PROJECT;
     if (request.project_id && projectId !== request.project_id) throw new ProjectError(409, "The selected run belongs to another project");
-    const scope = await pool.query<{ builtin: boolean; version_id: string | null }>(
-      `SELECT p.builtin, (SELECT version_id FROM project_versions v WHERE v.project_id = p.project_id ORDER BY version_number DESC LIMIT 1) AS version_id
+    const scope = await pool.query<{ builtin: boolean; version_id: string | null; project_code: string; data_mode: "synthetic" | "measured" | "mixed" }>(
+      `SELECT p.builtin, p.project_code, p.data_mode, (SELECT version_id FROM project_versions v WHERE v.project_id = p.project_id ORDER BY version_number DESC LIMIT 1) AS version_id
          FROM projects p WHERE p.project_id = $1`, [projectId]);
     if (!scope.rowCount) throw new NotFound("Project not found");
     const versionId = run?.version_id ?? scope.rows[0].version_id;
     const builtin = scope.rows[0].builtin;
     // Without a frozen version a project has no registry; never fall back to HG-001 evidence.
     if (!builtin && !versionId) throw new ProjectError(409, "This project has no frozen twin version yet");
+    const sourceMap = !builtin && versionId ? sourceIds((await getVersion(pool, versionId)) ?? { bundle: null }) : {};
     if (builtin) await ensureKnowledgeIndex(deps);
     const conversationId = request.conversation_id ?? randomUUID();
     // One turn at a time per conversation (single API process): concurrent questions queue instead of colliding on turn_index.
@@ -367,7 +371,8 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
         "UPDATE assistant_conversations SET project_id = COALESCE(project_id, $2) WHERE conversation_id = $1 RETURNING project_id", [conversationId, projectId]);
       if (owner.rows[0]?.project_id && owner.rows[0].project_id !== projectId) throw new ProjectError(409, "This conversation belongs to another project");
       const answer = await intelligence.ask({ question: request.question, conversation_id: conversationId, turn_index: turnIndex,
-        context: request.context, history, project_id: projectId, version_id: versionId, builtin });
+        context: request.context, history, project_id: projectId, version_id: versionId, builtin,
+        project_code: scope.rows[0].project_code, data_mode: scope.rows[0].data_mode, source_ids: sourceMap });
       await saveTurn(pool, answer);
       return answer;
     });
@@ -492,6 +497,16 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
       source_ids: sourceIds(v),
       configuration: b ? { case: b["case.json"], dispatch: b["config/dispatch.json"], geography: b["geography.json"],
         service_storage: (b["config/water_network.json"] as { service_storage?: unknown })?.service_storage } : null });
+  }));
+  app.get("/api/versions/:versionId/report", route(async (req, res) => {
+    const format = z.enum(["json", "csv", "html"]).default("json").parse(req.query.format);
+    const r = found(await versionReport(pool, uuid.parse(req.params.versionId)), "Version");
+    const name = `${r.project.project_code}-v${r.version.version_number}-report`;
+    if (format === "json") return void res.json(r);
+    res.setHeader("content-disposition", `${format === "csv" ? "attachment" : "inline"}; filename="${name.replace(/[^\w.-]/g, "_")}.${format}"`);
+    if (format === "csv") return void res.type("text/csv; charset=utf-8").send(reportCsv(r));
+    res.setHeader("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'");
+    res.type("html").send(reportHtml(r));
   }));
   app.get("/api/versions/:versionId/scenarios", route(async (req, res) => res.json(await versionScenarios(deps, uuid.parse(req.params.versionId)))));
   app.get("/api/versions/:versionId/assets", route(async (req, res) => {
