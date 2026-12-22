@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Cesium from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
-import { Box, Layers, Map as MapIcon, Maximize2, Pause, Play } from 'lucide-react';
+import { Box, Layers, Map as MapIcon, Maximize2, Pause, Play, ShieldCheck } from 'lucide-react';
 import type { AssetFeature, Step } from '../lib/types.ts';
 import { PHASE_COLOR, PHASE_NAME, POWER_FLOW, WATER_FLOW, stateStyle } from '../lib/gisStyle.ts';
 import { ENTITY, STATUS } from '../lib/palette.ts';
 import { activity, formatFlow, linkFlow, type LinkFlow } from '../lib/networkFlows.ts';
 import { FlowMaterialProperty, setFlowMotion } from '../lib/cesiumFlow.ts';
 import { useOnScreen, useReducedMotion } from '../lib/visibility.ts';
+import { AC_LIMITS, acOf } from '../lib/acflow.ts';
+import { HYD_LIMITS, hydOf } from '../lib/hydraulics.ts';
+import { BAND_COLOR, BAND_WORD, linkMark, overlayFor, type Overlay, type OverlayBand, type OverlayMode } from '../lib/verificationOverlay.ts';
 import { istLabel } from '../lib/format.ts';
 import { useRegistryGraph } from '../api.ts';
 import { useApp } from '../store.ts';
@@ -45,6 +48,10 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   const [exaggeration, setExaggeration] = useState(3);
   const [layers, setLayers] = useState<LayerState>({ catchments: true, water: true, power: true, labels: true });
   const [layersOpen, setLayersOpen] = useState(false);
+  const [overlayMode, setOverlayMode] = useState<OverlayMode>('off');
+  const available = { ac: !!acOf(step), hydraulic: !!hydOf(step) };
+  // Verification overlay for the selected hour; undefined when off or when this run has no such result.
+  const overlay = useMemo(() => overlayFor(overlayMode, step), [overlayMode, step]);
   const [hoverAt, setHover] = useState<{ id: string; x: number; y: number }>();
   const { playing, setPlaying } = useApp();
   const latest = useRef({ step, onSelect, features });
@@ -119,13 +126,17 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       const source = byCode.get(link.source)?.properties.name ?? link.source;
       const target = byCode.get(link.target)?.properties.name ?? link.target;
       const rows: [string, string][] = f ? [['Flow', `${formatFlow(f)}${Math.abs(f.value) <= 1e-9 ? ' (idle)' : ''}`], ['Direction', f.value < 0 ? 'reversed (target → source)' : 'source → target'], ['Engine field', f.basis]] : [['Flow', 'no engine value mapped']];
+      const mark = overlay ? linkMark(overlay, link.source, link.target) : undefined;
+      if (mark) rows.push(...mark.rows);
       return { x: at.x, y: at.y, title: `${medium} link`, subtitle: `${source} → ${target}`, rows,
         note: f?.aggregate ? 'Aggregate engine value shown on each parallel link (no per-link split simulated).' : 'Schematic registry connection, not a surveyed route.' };
     }
     const f = latest.current.features.find(x => x.id === id);
     if (!f) return undefined;
     const p = f.properties;
-    return { x: at.x, y: at.y, title: p.asset_code, subtitle: p.name, rows: [['Phase', `P${p.phase_id} ${PHASE_NAME[p.phase_id]}`], ['Type', p.asset_type], ...(s ? liveValues(p.asset_code, s) : [])] };
+    const mark = overlay?.assets.get(p.asset_code);
+    return { x: at.x, y: at.y, title: p.asset_code, subtitle: p.name,
+      rows: [['Phase', `P${p.phase_id} ${PHASE_NAME[p.phase_id]}`], ['Type', p.asset_type], ...(s ? liveValues(p.asset_code, s) : []), ...(mark?.rows ?? [])] };
   }
 
   const relief = (elevation: number, offset: number) => (view === '3d' ? Math.max(0, elevation - RELIEF_BASE_M) * exaggeration : 0) + offset;
@@ -199,7 +210,14 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
     if (!v) return;
     for (const [id, { entity, feature }] of entities.current) {
       const p = feature.properties;
-      const style = stateStyle(feature, step, alarms);
+      const base = stateStyle(feature, step, alarms);
+      const mark = overlay?.assets.get(p.asset_code);
+      // Overlay: checked elements take their band colour and result label; everything else recedes.
+      const style = !overlay ? base : mark
+        ? { ...base, color: BAND_COLOR[mark.band], alpha: Math.max(base.alpha, 0.4),
+            // On the map only exceptions are labelled; every checked value is in the list and the tooltip.
+            label: base.alert ? base.label : mark.band === 'warning' || mark.band === 'violation' || id === selectedId ? mark.label : undefined }
+        : { ...base, color: '#33475c', alpha: Math.min(base.alpha, 0.12), label: base.alert ? base.label : undefined };
       const selected = id === selectedId;
       const isCatchment = p.asset_type === 'catchment';
       entity.show = isCatchment ? layers.catchments : true;
@@ -218,17 +236,18 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       if (entity.point) {
         const facility = FACILITY.has(p.asset_code);
         entity.point.color = new Cesium.ConstantProperty(color);
-        entity.point.pixelSize = new Cesium.ConstantProperty(selected ? 14 : style.alert ? 12 : facility ? 10 : 7);
+        entity.point.pixelSize = new Cesium.ConstantProperty(selected ? 14 : style.alert ? 12 : mark ? 11 : facility ? 10 : 7);
         entity.point.outlineColor = new Cesium.ConstantProperty(selected ? ACCENT : Cesium.Color.fromCssColorString('#0a1018'));
         entity.point.outlineWidth = new Cesium.ConstantProperty(selected ? 3 : 1.5);
       }
       const label = entity.label!;
-      const facilityLabel = FACILITY.has(p.asset_code) && !style.label;
+      const facilityLabel = !overlay && FACILITY.has(p.asset_code) && !style.label;
+      const violation = mark?.band === 'violation';
       label.text = new Cesium.ConstantProperty(style.label ?? (facilityLabel ? p.name : p.asset_code));
       label.show = new Cesium.ConstantProperty(selected || (layers.labels && (!!style.label || facilityLabel)));
       label.distanceDisplayCondition = new Cesium.ConstantProperty(facilityLabel && !selected ? new Cesium.DistanceDisplayCondition(0, 2_500) : undefined);
-      label.fillColor = new Cesium.ConstantProperty(style.alert ? Cesium.Color.WHITE : INK);
-      label.backgroundColor = new Cesium.ConstantProperty(style.alert ? ALERT_BG : selected ? Cesium.Color.fromCssColorString('#0c4a6e') : LABEL_BG);
+      label.fillColor = new Cesium.ConstantProperty(style.alert || violation ? Cesium.Color.WHITE : INK);
+      label.backgroundColor = new Cesium.ConstantProperty(style.alert || violation ? ALERT_BG : selected ? Cesium.Color.fromCssColorString('#0c4a6e') : LABEL_BG);
       label.font = new Cesium.ConstantProperty(style.alert ? 'bold 13px Inter, Segoe UI, sans-serif' : facilityLabel ? '11px Inter, Segoe UI, sans-serif' : '600 12px Inter, Segoe UI, sans-serif');
       // Alarm labels sit to the right of the asset, clear of the dense equipment markers they would hide behind.
       label.horizontalOrigin = new Cesium.ConstantProperty(style.alert ? Cesium.HorizontalOrigin.LEFT : Cesium.HorizontalOrigin.CENTER);
@@ -241,6 +260,16 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       link.entity.show = water ? layers.water : layers.power;
       const level = flow ? activity(flow) : 0;
       const polyline = link.entity.polyline!;
+      if (overlay) {
+        // Verification overlay: checked links are solid in their band colour; others fade to topology.
+        const mark = linkMark(overlay, link.source, link.target);
+        polyline.positions = new Cesium.ConstantProperty(Cesium.Cartesian3.fromDegreesArrayHeights(link.positions.flat()));
+        polyline.material = mark
+          ? new Cesium.ColorMaterialProperty(Cesium.Color.fromCssColorString(BAND_COLOR[mark.band]).withAlpha(mark.band === 'none' ? 0.6 : 0.95))
+          : new Cesium.PolylineDashMaterialProperty({ color: IDLE_LINK.withAlpha(0.25), dashLength: 10 });
+        polyline.width = new Cesium.ConstantProperty(mark ? (mark.band === 'violation' ? 6 : mark.band === 'none' ? 2.5 : 4) : 1);
+        continue;
+      }
       if (!flow || level === 0) {
         polyline.material = new Cesium.PolylineDashMaterialProperty({ color: IDLE_LINK, dashLength: 10 });
         polyline.width = new Cesium.ConstantProperty(1.5);
@@ -255,7 +284,16 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       polyline.material = new FlowMaterialProperty(color.withAlpha(flow.aggregate ? 0.55 : 0.95), 0.3 + 1.2 * level, Math.max(2, link.lengthKm * 1.4)) as unknown as Cesium.MaterialProperty;
       polyline.width = new Cesium.ConstantProperty(flow.aggregate ? 1.5 : 1.5 + 3.5 * level);
     }
-  }, [step, selectedId, features, alarms, layers, graph.data, view, exaggeration]);
+  }, [step, selectedId, features, alarms, layers, graph.data, view, exaggeration, overlay]);
+
+  // Switching the overlay on zooms to the checked elements, which sit close together at the case-area zoom.
+  useEffect(() => {
+    const v = viewer.current;
+    if (!v || !overlay) return;
+    const ids = [...overlay.assets.keys()].map(code => byCode.get(code)?.id).filter((x): x is string => !!x);
+    fit(v, view, new Set(ids));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overlay?.mode, view]);
 
   // Fly to an asset selected elsewhere (single-line diagram, tables); map clicks do not move the camera.
   useEffect(() => {
@@ -283,6 +321,15 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
           <div className="text-xs font-medium tabular-nums text-ink">{time ?? 'no run selected'}</div>
         </div>
       </div>
+      {overlay && (
+        <div className="absolute left-3 top-[58px] flex max-w-[420px] items-start gap-2 rounded-md border border-line-strong bg-panel/90 px-2.5 py-1.5 text-[11px] backdrop-blur" data-overlay={overlay.mode}>
+          <ShieldCheck size={14} className="mt-0.5 shrink-0 text-accent" />
+          <div className="leading-tight">
+            <div className="font-semibold text-ink">{overlay.mode === 'ac' ? 'AC load-flow verification' : 'Hydraulic network verification'}</div>
+            <div className="text-ink-3">{overlay.note}. Read-only check of the committed dispatch; it changes nothing.</div>
+          </div>
+        </div>
+      )}
       {/* Camera and layer controls */}
       <div className="absolute right-3 top-3 flex flex-col items-end gap-1.5">
         <div className="flex gap-1.5">
@@ -292,12 +339,22 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
           <button className={`${tool} ${layersOpen ? 'border-accent text-ink' : ''}`} onClick={() => setLayersOpen(!layersOpen)} aria-label="Layers" title="Layers"><Layers size={15} /></button>
         </div>
         {layersOpen && (
-          <div className="w-52 rounded-md border border-line-strong bg-panel/95 p-2.5 text-xs text-ink-2 backdrop-blur">
+          <div className="w-60 rounded-md border border-line-strong bg-panel/95 p-2.5 text-xs text-ink-2 backdrop-blur">
             {([['catchments', 'Catchments'], ['water', 'Water network'], ['power', 'Electrical network'], ['labels', 'State labels']] as [keyof LayerState, string][]).map(([k, label]) => (
               <label key={k} className="flex cursor-pointer items-center gap-2 py-0.5">
                 <input type="checkbox" checked={layers[k]} onChange={e => setLayers({ ...layers, [k]: e.target.checked })} />{label}
               </label>
             ))}
+            <fieldset className="mt-2 border-t border-line pt-2">
+              <legend className="mb-0.5 font-semibold text-ink-3">Verification overlay</legend>
+              {([['off', 'Off', true, ''], ['ac', 'AC loading + voltage', available.ac, 'Run has no AC verification (re-run from P3)'],
+                ['hydraulic', 'Hydraulic pressure + lift', available.hydraulic, 'Run has no hydraulic verification (re-run from P4)']] as [OverlayMode, string, boolean, string][]).map(([k, label, ok, why]) => (
+                <label key={k} className={`flex items-center gap-2 py-0.5 ${ok ? 'cursor-pointer' : 'cursor-not-allowed text-ink-3'}`} title={ok ? undefined : why}>
+                  <input type="radio" name="verification-overlay" value={k} checked={overlayMode === k} disabled={!ok} onChange={() => setOverlayMode(k)} />{label}
+                </label>
+              ))}
+              {overlayMode !== 'off' && !overlay && <div className="mt-1 text-[10px] text-warn">No {overlayMode === 'ac' ? 'AC' : 'hydraulic'} result for this run; showing flows.</div>}
+            </fieldset>
             {view === '3d' && (
               <label className="mt-2 block border-t border-line pt-2">Vertical exaggeration {exaggeration}×
                 <input type="range" min={1} max={8} step={1} value={exaggeration} onChange={e => setExaggeration(Number(e.target.value))} className="w-full" />
@@ -315,12 +372,42 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
           {hover.note && <div className="mt-1 text-[10px] text-ink-3">{hover.note}</div>}
         </div>
       )}
-      <Legend view={view} />
+      {overlay && <OverlayList overlay={overlay} selectedCode={features.find(f => f.id === selectedId)?.properties.asset_code}
+        onPick={code => { const id = byCode.get(code)?.id; if (id) onSelect(id); }} />}
+      <Legend view={view} overlay={overlay} />
     </div>
   );
 }
 
-function Legend({ view }: { view: View }) {
+const SEVERITY: Record<OverlayBand, number> = { violation: 0, warning: 1, ok: 2, none: 3 };
+const BAND_ICON: Record<OverlayBand, string> = { violation: '✕', warning: '!', ok: '✓', none: '–' };
+
+/** Every checked element at this hour, worst first; a row selects the asset (and the map flies to it). */
+function OverlayList({ overlay, selectedCode, onPick }: { overlay: Overlay; selectedCode?: string; onPick: (code: string) => void }) {
+  const rows = [...overlay.assets.entries()].sort(([a, x], [b, y]) => SEVERITY[x.band] - SEVERITY[y.band] || a.localeCompare(b));
+  const count = (b: OverlayBand) => rows.filter(([, m]) => m.band === b).length;
+  return (
+    <div className="absolute bottom-3 right-3 w-72 rounded-md border border-line-strong bg-panel/95 text-[11px] backdrop-blur" data-overlay-list>
+      <div className="flex items-center justify-between border-b border-line px-2.5 py-1.5">
+        <span className="font-semibold text-ink">Checked at this hour</span>
+        <span className="tabular-nums text-ink-3">{rows.length} · <span className="text-crit">{count('violation')} viol.</span> · <span className="text-warn">{count('warning')} warn.</span></span>
+      </div>
+      <ul className="max-h-48 overflow-y-auto py-1">
+        {rows.map(([code, m]) => (
+          <li key={code}>
+            <button type="button" onClick={() => onPick(code)}
+              className={`flex w-full items-center gap-2 px-2.5 py-0.5 text-left hover:bg-panel-3 ${code === selectedCode ? 'bg-sky-500/10' : ''}`}>
+              <span className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full text-[9px] font-bold text-[#0a1018]" style={{ background: BAND_COLOR[m.band] }} aria-label={BAND_WORD[m.band]}>{BAND_ICON[m.band]}</span>
+              <span className="truncate tabular-nums text-ink-2">{m.label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Legend({ view, overlay }: { view: View; overlay?: Overlay }) {
   const [open, setOpen] = useState(true);
   const line = (color: string, dashed = false) => <i className="inline-block h-0 w-5 border-t-2" style={{ borderColor: color, borderStyle: dashed ? 'dashed' : 'solid' }} />;
   return (
@@ -333,6 +420,14 @@ function Legend({ view }: { view: View }) {
               <span key={p} className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full" style={{ background: PHASE_COLOR[Number(p)] }} />P{p} {name}</span>
             ))}
           </div>
+          {overlay ? (
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1" data-overlay-legend>
+              {(['ok', 'warning', 'violation', 'none'] as OverlayBand[]).map(b => <span key={b} className="inline-flex items-center gap-1">{line(BAND_COLOR[b])}{BAND_WORD[b]}</span>)}
+              <span className="w-full text-ink-3">{overlay.mode === 'ac'
+                ? `Lines and transformers by AC loading (warning ≥ ${Math.round(AC_LIMITS.loadingWarning * 100)} %, limit ${Math.round(AC_LIMITS.loadingLimit * 100)} %); buses by voltage (${AC_LIMITS.voltageMinPu}–${AC_LIMITS.voltageMaxPu} pu). Feeders and P4 loads are not in the AC model.`
+                : `Service zones by pressure (${HYD_LIMITS.pressureMinM}–${HYD_LIMITS.pressureMaxM} m); pumped mains by velocity (warning > ${HYD_LIMITS.velocityWarningMs} m/s), labelled with the lift and power needed.`}</span>
+            </div>
+          ) : (
           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
             <span className="inline-flex items-center gap-1">{line(WATER_FLOW)}water flow</span>
             <span className="inline-flex items-center gap-1">{line(ENTITY.pump)}return pumping</span>
@@ -340,6 +435,7 @@ function Legend({ view }: { view: View }) {
             <span className="inline-flex items-center gap-1">{line('#5b6f84', true)}idle / topology only</span>
             <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-2 rounded-full" style={{ background: STATUS.crit }} />alarm / fault</span>
           </div>
+          )}
           <div className="mt-1 text-ink-3">
             Fictional synthetic geography (EPSG:4326 display of EPSG:32643 data); no basemap or terrain. Links are schematic registry connections; animation speed follows engine flow.
             {view === '3d' && ' 3D relief places assets at registry elevations (synthetic datum), exaggerated; no terrain surface.'}
@@ -351,10 +447,11 @@ function Legend({ view }: { view: View }) {
 }
 
 /** Fit the camera to all non-catchment assets (catchments extend far beyond the engineering area). */
-function fit(v: Cesium.Viewer, view: View) {
+function fit(v: Cesium.Viewer, view: View, only?: Set<string>) {
   const now = Cesium.JulianDate.now();
   const points = v.entities.values
-    .filter(e => !String(e.id).startsWith('link:') && !String(e.name ?? '').includes('Subcatchment') && !String(e.name ?? '').includes('land catchment'))
+    .filter(e => only ? only.has(String(e.id))
+      : !String(e.id).startsWith('link:') && !String(e.name ?? '').includes('Subcatchment') && !String(e.name ?? '').includes('land catchment'))
     .map(e => e.position?.getValue(now))
     .filter((p): p is Cesium.Cartesian3 => !!p);
   if (!points.length) return;

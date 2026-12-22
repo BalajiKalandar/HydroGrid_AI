@@ -12,6 +12,7 @@ migrations, synthetic configuration, shared contracts, `package.json` dependenci
 | F2 Advanced GIS | done | Dark Cesium map, registry network layer with engine-driven animated flows, 2D / 3D relief, layers, hover tooltips, fly-to, legend, playback overlay |
 | F5 Hydraulic network verification | done | WNTR pressures, pumped-main lift/power and breaches on P4, pumping-energy gap vs ledger (DR-001) |
 | F4 Backend intelligence in the UI | done | AC load-flow verification (P3), 24 h forecast with mode ranking (Operations), LLM / rules authorship on Central AI |
+| GIS verification overlay | done | Overview map coloured by AC loading / voltage or hydraulic pressure / lift for verified runs, with exception labels and a worst-first list |
 | Performance pass | done | Lazy screens and Cesium map, modular ECharts, map / twin render loops paused off screen or in a hidden tab, reduced-motion support |
 | DR-001 frontend follow-ups | done | Pumping loads on the plant 11 kV bus (single-line, map flows, P3 load chart), P4 water vs irrigation pumping split, F5 view on `engine_*` names |
 | F3 Engineering twins | done | Three.js / R3F twins for dam + hydropower, floating solar, pooling substation and return pumping, driven by engine steps, telemetry and alarms |
@@ -219,7 +220,44 @@ reproduces the engine choice with ties and rejected modes; assistant authorship)
 Screenshots: [AC summary](frontend/screenshots/f4-ac-verification.png) · [AC hour detail](frontend/screenshots/f4-ac-hour-detail.png) ·
 [forecast](frontend/screenshots/f4-forecast.png) · [assistant authorship](frontend/screenshots/f4-assistant.png)
 
-## Performance pass (2026-12-22, branch feature/frontend-performance)
+## GIS verification overlay (2026-12-22, branch feature/gis-verification-overlay)
+
+Shows the stored AC load-flow (B3a) and WNTR hydraulic (B3b) results on the Overview map. It uses only existing step
+data and configuration, needs no API change and changes nothing.
+
+- **Control:** Layers → "Verification overlay": Off / AC loading + voltage / Hydraulic pressure + lift. An option is
+  disabled, with its reason, when the run has no result of that kind (re-run with verification from P3 or P4).
+- **Mapping** (`lib/verificationOverlay.ts`, pure and unit-tested):
+  - AC: buses `BUS001`, `BUS002` and `GRD001` by voltage against 0.95–1.05 pu; transformers `TRF001`–`TRF003` by
+    loading, and `TRF001` loading also colours its registry links; lines `BUS002-GRD001` and `BUS002-TRF00x` on the
+    matching registry links (internal `TRF00x_HV` terminals map to the transformer). Warning at 80 %, limit at
+    100 % (`case.json`).
+  - Hydraulic: the 5 service zones by pressure against 15–40 m (idle zones grey); the 12 pumped mains on their
+    registry links (`RES002→WTP001/ITP001/AZN00x`, `WTP001→SRV001–4`, `ITP001→SRV005`) by velocity against
+    2 m/s, labelled with the lift and power needed. A reported violation or warning on an element overrides its band.
+  - Out of service, de-energised (grid outage) or no flow are shown grey as "not checked / idle", never green.
+- **Display:**
+  - Bands use the status colours with words and icons (✓ ! ✕ –), never colour alone.
+  - Unchecked elements fade, and switching the overlay on zooms to the checked elements.
+  - Only warnings and violations get map labels. A "Checked at this hour" list (worst first, clickable to select
+    the asset) and the hover tooltip give every value.
+  - A chip states the solver, that the network parameters are provisional, and that the check is read-only.
+- **Check:** `tools/frontend-stack/check-overlay.mjs` creates (or reuses) an AC-verified SCN-008 water-priority
+  run and a hydraulic-verified SCN-001 hybrid run through the API. It checks the chip, legend and disabled
+  options, and that switching off removes the overlay.
+
+Tests: `tsc` and production build pass; web unit tests 18/18 (new: AC mapping including overload, out-of-service
+and de-energised cases; hydraulic mapping of all 12 mains to registry links, the outage hour and violation
+override); frontend check with twins, intelligence, hydraulics and overlay: 20 screenshots, 0 issues.
+
+Screenshots: [AC overlay, SCN-008 hour 10 (TRF002 105 % violation, TRF003 out)](frontend/screenshots/overlay-ac.png) ·
+[hydraulic overlay, SCN-001 hour 15](frontend/screenshots/overlay-hydraulic.png)
+
+Note: at SCN-008 hour 10 the AC result puts TRF002 at 105 %, while the dispatch ledger caps it at its continuous
+limit (100 %). This is the same AC versus simplified difference already raised as R8; the overlay shows the AC value
+as computed.
+
+, branch feature/frontend-performance)
 
 Frontend only; no dependency, API or config changes.
 

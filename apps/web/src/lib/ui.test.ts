@@ -261,3 +261,51 @@ test('DR-001 pumping loads are on the plant 11 kV bus and in the network flows',
     assert.ok(Math.abs(trf1.value - (step.generation_used_w - local11)) < 1e-6, 'pumping loads stay on BUS001, not exported via TRF001');
   }
 });
+
+// ---- GIS verification overlay (AC and hydraulic results mapped onto registry assets and links)
+import { acOverlay, hydraulicOverlay, linkKey, linkMark, overlayFor } from './verificationOverlay.ts';
+import type { AcStep } from './acflow.ts';
+
+test('AC overlay marks buses, transformers and lines by band and maps lines onto registry links', () => {
+  const ac = intel.ac_noon.ac as AcStep;
+  const o = acOverlay(ac);
+  assert.deepEqual([...o.assets.keys()].sort(), ['HG001-P3-BUS001', 'HG001-P3-BUS002', 'HG001-P3-GRD001', 'HG001-P3-TRF001', 'HG001-P3-TRF002', 'HG001-P3-TRF003']);
+  assert.equal(o.assets.get('HG001-P3-TRF002')!.band, 'ok');
+  assert.match(o.assets.get('HG001-P3-TRF002')!.label, /TRF002 41 %/);
+  // Lines are keyed by registry codes; the internal TRF00x_HV terminal maps to the transformer asset.
+  assert.equal(linkMark(o, 'HG001-P3-BUS002', 'HG001-P3-GRD001')!.label, `BUS002-GRD001 ${(ac.line_loading_fraction['BUS002-GRD001'] * 100).toFixed(0)} %`);
+  assert.ok(linkMark(o, 'HG001-P3-BUS002', 'HG001-P3-TRF003'));
+  // TRF001 has no line of its own: its registry links carry the transformer loading.
+  assert.equal(linkMark(o, 'HG001-P3-BUS001', 'HG001-P3-TRF001'), o.assets.get('HG001-P3-TRF001'));
+  assert.equal(linkMark(o, 'HG001-P3-FDR003', 'HG001-P4-WTP001'), undefined, 'feeders are not in the AC model');
+  // Overloads and de-energised hours.
+  const hot = acOverlay({ ...ac, transformer_loading_fraction: { ...ac.transformer_loading_fraction, TRF002: 0.85, TRF003: 1.04 } });
+  assert.equal(hot.assets.get('HG001-P3-TRF002')!.band, 'warning');
+  assert.match(hot.assets.get('HG001-P3-TRF003')!.label, /104 % · VIOLATION/);
+  const out = acOverlay({ ...ac, transformers_out_of_service: ['TRF003'] });
+  assert.equal(out.assets.get('HG001-P3-TRF003')!.band, 'none');
+  const dark = acOverlay({ ...ac, status: 'de_energised_grid_outage' });
+  assert.ok([...dark.assets.values()].every(m => m.band === 'none'));
+  assert.match(dark.note, /de-energised/);
+});
+
+test('hydraulic overlay marks zone pressures and pumped mains on their registry links', () => {
+  const o = hydraulicOverlay(hydOf(hyd.hyd_normal as Step)!);
+  assert.equal(o.assets.get('HG001-P4-MZN001')!.band, 'ok');
+  assert.match(o.assets.get('HG001-P4-MZN001')!.label, /^MZN001 \d+\.\d m$/);
+  assert.match(o.assets.get('HG001-P4-AZN001')!.label, /^AZN001 lift \d+ m · \d+ kW$/);
+  for (const [source, target] of [['HG001-P1-RES002', 'HG001-P4-WTP001'], ['HG001-P4-WTP001', 'HG001-P4-SRV003'], ['HG001-P4-ITP001', 'HG001-P4-SRV005'], ['HG001-P1-RES002', 'HG001-P4-AZN005']]) {
+    assert.ok(linkMark(o, source, target), `${source} → ${target} has a main`);
+  }
+  assert.equal(o.links.size, HYD_MAINS.length);
+  assert.equal(linkKey('b', 'a'), linkKey('a', 'b'));
+  // Outage hour: nothing flows, so mains are not banded as ok.
+  const outage = hydraulicOverlay(hydOf(hyd.hyd_outage as Step)!);
+  assert.ok([...outage.links.values()].every(m => m.band === 'none' && /no flow/.test(m.label)));
+  // A reported violation on a zone wins over its pressure band.
+  const h = hydOf(hyd.hyd_normal as Step)!;
+  const bad = hydraulicOverlay({ ...h, violations: [{ element: 'MZN002', kind: 'underpressure', value: 12, limit: 15 }] });
+  assert.equal(bad.assets.get('HG001-P4-MZN002')!.band, 'violation');
+  assert.equal(overlayFor('ac', hyd.hyd_normal as Step), undefined, 'no AC result on a hydraulic-only run');
+  assert.equal(overlayFor('off', hyd.hyd_normal as Step), undefined);
+});
