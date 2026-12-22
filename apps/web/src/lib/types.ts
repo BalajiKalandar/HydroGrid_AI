@@ -2,7 +2,7 @@ import type { v1 } from '@hydrogrid/contracts';
 
 export type SupplyCategory = 'environment' | 'municipal' | 'industrial' | 'agricultural';
 export interface SupplyEntry {
-  target_delivery_m3: number; delivered_m3: number; shortfall_m3: number; withdrawal_m3: number;
+  target_delivery_m3: number; delivered_m3: number; shortfall_m3: number; withdrawal_m3: number; conveyed_m3: number;
   treatment_reject_m3: number; distribution_loss_m3: number; leakage_m3: number;
 }
 export interface ActiveEvent { event_type: string; target_asset_code: string; start_offset_h: number; duration_h: number }
@@ -15,7 +15,7 @@ export type Step = v1.SimulationStep & {
   hydro_flow_m3_s: number; hydro_net_head_m: number | null; hydro_unit_power_w: number[]; hydro_unit_flow_m3_s: number[];
   hydro_recycled_power_w: number; hydro_primary_power_w: number;
   solar_dc_w: number; solar_clipped_w: number; solar_block_ac_w: number[]; solar_cell_temperature_c: number;
-  pump_flow_m3_s: number; pump_head_m: number | null; pump_unit_power_w: number[]; pump_request_w: number;
+  pump_flow_m3_s: number; pump_unit_flow_m3_s: number[]; pump_head_m: number | null; pump_unit_power_w: number[]; pump_request_w: number;
   curtailed_solar_w: number; curtailed_hydro_w: number; generation_used_w: number; distribution_pumping_w: number;
   main_transformer_loading_fraction: number; distribution_transformer_loading_fraction: number;
   distribution_transformers_available: number; transformer_unserved_w: number;

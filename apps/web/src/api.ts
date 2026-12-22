@@ -29,6 +29,11 @@ export const useScenarios = () => useQuery({ queryKey: ['scenarios'], queryFn: (
 export const useAssets = () => useQuery({ queryKey: ['assets'], queryFn: () => api<{ features: AssetFeature[] }>('/api/assets'), staleTime: Infinity });
 export const useAsset = (id?: string) => useQuery({ queryKey: ['asset', id], enabled: !!id, staleTime: Infinity,
   queryFn: () => api<Record<string, unknown> & { ports: unknown[]; connections: unknown[]; sensors: { metric_code: string; unit: string }[] }>(`/api/assets/${id}`) });
+export interface RegistryGraph {
+  assets: { asset_id: string; asset_code: string; phase_id: number; asset_type: string; name: string }[];
+  connections: { source_asset_id: string; target_asset_id: string; connection_type: string }[];
+}
+export const useRegistryGraph = () => useQuery({ queryKey: ['registry-graph'], queryFn: () => api<RegistryGraph>('/api/registry/graph'), staleTime: Infinity });
 export const useRuns = () => useQuery({ queryKey: ['runs'], queryFn: () => api<RunListItem[]>('/api/runs?limit=100') });
 export const useRun = (id?: string) => useQuery({ queryKey: ['run', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<RunDetail>(`/api/runs/${id}`) });
 export const stepsQuery = (id?: string) => ({ queryKey: ['steps', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<Step[]>(`/api/runs/${id}/steps`) });

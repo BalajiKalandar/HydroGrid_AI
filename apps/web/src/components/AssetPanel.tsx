@@ -6,7 +6,7 @@ import type { Step } from '../lib/types.ts';
 import { Badge, Card, Empty, KeyValues } from './ui.tsx';
 
 /** Live values the engine maps to an asset (solver mapping); other assets show registry data only. */
-function liveValues(code: string, s: Step): [string, string][] {
+export function liveValues(code: string, s: Step): [string, string][] {
   const unit = (prefix: string) => Number(code.slice(-3)) - 1;
   if (code === 'HG001-P1-RES001') return [['Storage', mcm(s.upper_storage_end_m3)], ['Level', `${s.upper_level_end_m.toFixed(2)} m`], ['Spill', m3(s.upper_spill_m3)]];
   if (code === 'HG001-P1-RES002') return [['Storage', mcm(s.lower_storage_end_m3)], ['Level', `${s.lower_level_end_m.toFixed(2)} m`], ['Overflow', m3(s.lower_spill_m3)]];

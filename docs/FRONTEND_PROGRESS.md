@@ -9,8 +9,8 @@ migrations, synthetic configuration, shared contracts, `package.json` dependenci
 | Milestone | State | Summary |
 |---|---|---|
 | F1 Professional UI/UX | done | Dark control-room design system, new shell/navigation, KPI tiles, status indicators, chart system, playback timeline |
-| F2 Advanced GIS | next | Cesium styling, animated water/electricity flows, labels, legend, camera, playback |
-| F3 Engineering twins | planned | Three.js / R3F views: turbine, floating solar, transformer/substation, pumping station |
+| F2 Advanced GIS | done | Dark Cesium map, registry network layer with engine-driven animated flows, 2D / 3D relief, layers, hover tooltips, fly-to, legend, playback overlay |
+| F3 Engineering twins | next | Three.js / R3F views: turbine, floating solar, transformer/substation, pumping station |
 
 ## F1 — Professional UI/UX (2026-12-22)
 
@@ -50,6 +50,44 @@ Screenshots: [overview](frontend/screenshots/f1-01-overview.png) ·
 [P1](frontend/screenshots/f1-02-p1-watershed.png) · [P3 single-line](frontend/screenshots/f1-04-p3-electrical.png) ·
 [Operations](frontend/screenshots/f1-06-operations.png) · [P4 anomalies (leak)](frontend/screenshots/f1-10-m6-p4-anomalies.png)
 
+## F2 — Advanced GIS (2026-12-22)
+
+Completed:
+
+- **Network layer from the registry graph** (`/api/registry/graph`): the 36 electrical, 42 hydraulic and 2 mechanical
+  connections are drawn as schematic links between asset anchors (points, polygon centroids, pipeline start/end).
+  Monitoring and containment relations are not drawn as flows.
+- **Engine-driven animated flows** (`src/lib/networkFlows.ts`, `src/lib/cesiumFlow.ts`): each link maps to one named
+  engine field of the selected step (e.g. `hydro_unit_flow_m3_s[i]`, `pump_unit_flow_m3_s[i]`, `solar_block_ac_w[i]`,
+  `export_w − import_w`, `supply.*`, `wastewater.*`). Pulses travel in the direction of transfer (sign reverses the
+  link, e.g. grid import), speed/width follow a log-scaled activity; zero or unmapped links are drawn dashed and idle.
+  Where the engine has a single aggregate number for parallel links (catchment runoff, irrigation zones, feeder-3
+  consumers), every link shows that aggregate, drawn thinner/dimmer and labelled "aggregate" in the tooltip — no
+  per-link split is invented. Water = cyan, return pumping = orange, power = yellow.
+- Penstock and return pipeline animate along their registry routes from turbine / pump flow; reservoir fill from
+  storage ÷ registry `capacity_m3`; FPV block fill from `solar_block_ac_w` ÷ registry `ac_capacity_w`.
+- **Views and camera**: 2D map (Web Mercator) and **3D relief** that places every asset at its registry elevation
+  (synthetic datum) with adjustable vertical exaggeration (1–8×) — explicitly not a terrain surface (see R1). Fit to
+  case area; selecting an asset elsewhere (single-line diagram, tables) flies the map to it; map clicks do not move
+  the camera.
+- **Layers** toggle (catchments, water network, electrical network, state labels); **hover tooltips** for assets
+  (live engine values) and links (flow, direction, engine field, aggregate/schematic note); collapsible **legend**;
+  **playback overlay** (play/pause, simulated time) driving the shared timeline. Facility labels appear only when
+  zoomed in; alarm labels stay white-on-red beside the cluster.
+- Offline: no imagery, terrain or ion token; everything renders from local API data.
+
+Tests (2026-12-22): build passes; web unit tests 8/8 (new: network flows come only from engine fields, with
+direction, and unit pump flows sum to the pipeline flow); stock visual check 12 screenshots / 0 issues; new
+`tools/frontend-stack/check-frontend.mjs` (2D water priority, hover tooltip present, 3D relief, grid priority,
+playback advances): 5 screenshots / 0 issues.
+
+Screenshots: [2D water priority (pumping)](frontend/screenshots/f2-map-2d-water-priority.png) ·
+[2D grid priority (turbine + export)](frontend/screenshots/f2-map-2d-grid-priority.png) ·
+[3D relief](frontend/screenshots/f2-map-3d-relief.png) · [cross-screen selection](frontend/screenshots/f2-cross-screen-selection.png)
+
+Known limits: links are straight schematic connections (no surveyed routes except the two pipelines); dense eastern
+equipment cluster still crowds labels at full-extent zoom; continuous rendering at 30 fps while the map is visible.
+
 ## How to run the frontend against an isolated stack
 
 Never touches the main development stack (`hydrogrid_ai`, ports 3001/5173) or the backend agent's stack.
@@ -63,6 +101,8 @@ curl -X POST http://127.0.0.1:23001/api/inspection/sync
 cd apps/web; $env:VITE_API_URL="http://localhost:23001"; npx vite --port 25174 --strictPort
 # visual check under its own compose project
 docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --rm --build -e WEB_PORT=25174 -e API_PORT=23001 browser
+# frontend-specific checks (map views, playback; equipment twins from F3), same image
+docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --rm -v "${PWD}/tools/frontend-stack:/fe:ro" -e WEB_PORT=25174 -e API_PORT=23001 browser node /fe/check-frontend.mjs
 ```
 
 `.env` is local and git-ignored (copied from `.env.example` with local-only passwords).
