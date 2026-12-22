@@ -308,6 +308,8 @@ class HydraulicNetwork:
         delivered_e = sum(supply[c]['delivered_m3'] + supply[c]['distribution_loss_m3'] for c in ('municipal', 'industrial'))
         leak_e = sum(leaks_m3_s.values()) * dt_s
         pressures = [s['pressure_m'] for s in service.values() if s['requested_m3_s'] > 0 or s['leak_m3_s'] > 0]
+        delta = {'pumping_power_w': pumping - engine_pumping, 'service_delivered_m3': delivered_h - delivered_e,
+                 'leakage_m3': leak_h - leak_e}
         return {
             'status': 'solved', 'solver': SOLVER, 'lower_source_head_m': lower_stage_m,
             'transmission': transmission, 'service': service,
@@ -316,7 +318,8 @@ class HydraulicNetwork:
             'max_velocity_m_s': max(velocities.values(), default=0.0),
             'violations': violations, 'warnings': warnings,
             'continuity_residual_m3_s': max(continuity_t, continuity_d),
-            'delta_vs_engine': {'pumping_power_w': pumping - engine_pumping,
-                                    'service_delivered_m3': delivered_h - delivered_e,
-                                    'leakage_m3': leak_h - leak_e},
+            'delta_vs_engine': delta,
+            # Deprecated pre-DR-001 names, kept so existing consumers keep working: same values as
+            # engine_pumping_power_w and delta_vs_engine (the engine figure is no longer a 30 m surrogate).
+            'simplified_pumping_power_w': engine_pumping, 'delta_vs_simplified': dict(delta),
         }

@@ -62,8 +62,9 @@ surrogate also let water reach customers during a grid outage while the pumps ha
 - API contract changes are additive.
   - New optional step fields; see [BACKEND_API.md](../BACKEND_API.md).
   - Two new load keys appear in `load_demand_w`, `load_served_w` and `load_unserved_w`.
-  - The hydraulic summary renames `simplified_pumping_wh` to `engine_pumping_wh`. This is opt-in
-    output and was never consumed by the UI.
+  - The hydraulic output adds `engine_pumping_*` and `delta_vs_engine`. The pre-DR-001
+    `simplified_*` / `delta_vs_simplified` names are still emitted as deprecated aliases with the same
+    values, because the frontend F5 view reads them.
 - **Limitations remain:**
   - Radial mains with provisional sizes and residual pressures.
   - A single provisional efficiency.

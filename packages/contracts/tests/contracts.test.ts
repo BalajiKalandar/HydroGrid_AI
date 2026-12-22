@@ -127,9 +127,11 @@ test('hydraulic network is an opt-in boolean and its summary is strictly typed',
  const base={energy_wh:{},water_m3:{},storage_m3:{},steps_with_unserved_load:0,steps_with_water_shortfall:0,flags:[],reasons:[]};
  const hyd={solver:'wntr_steady_state_hydraulic_verification',network_status:'provisional_screening_parameters_not_approved',steps_solved:24,
   steps_with_violations:0,steps_with_warnings:0,violation_counts:{},min_service_pressure_m:24.4,max_service_pressure_m:39.4,
-  max_velocity_m_s:1.0,max_required_lift_m:177.6,hydraulic_pumping_wh:5.6e7,engine_pumping_wh:5.6e7,max_abs_pumping_delta_vs_engine_w:0.4,service_delivered_delta_m3:0,
+  max_velocity_m_s:1.0,max_required_lift_m:177.6,hydraulic_pumping_wh:5.6e7,simplified_pumping_wh:5.6e7,engine_pumping_wh:5.6e7,max_abs_pumping_delta_vs_engine_w:0.4,service_delivered_delta_m3:0,
   leakage_delta_m3:166.4,max_continuity_residual_m3_s:0};
  assert.ok(simulationSummary.safeParse({...base,hydraulic:hyd}).success);
+ const {engine_pumping_wh:_e,max_abs_pumping_delta_vs_engine_w:_m,...preDr001}=hyd;
+ assert.ok(simulationSummary.safeParse({...base,hydraulic:{...preDr001,simplified_pumping_wh:1.1e7}}).success,'pre-DR-001 stored summary');
  assert.equal(simulationSummary.safeParse({...base,hydraulic:{...hyd,extra:1}}).success,false);
  assert.equal(simulationSummary.safeParse({...base,hydraulic:{...hyd,max_required_lift_m:'high'}}).success,false);
 });

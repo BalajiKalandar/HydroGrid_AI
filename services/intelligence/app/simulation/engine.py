@@ -398,6 +398,7 @@ def _hydraulic_summary(ctx, steps):
         'hydraulic_pumping_wh': sum(h['pumping_power_w'] for h in hs) * hours,
         'engine_pumping_wh': sum(h['engine_pumping_power_w'] for h in hs) * hours,
         'max_abs_pumping_delta_vs_engine_w': max(abs(h['delta_vs_engine']['pumping_power_w']) for h in hs),
+        'simplified_pumping_wh': sum(h['engine_pumping_power_w'] for h in hs) * hours,  # deprecated alias (DR-001)
         'service_delivered_delta_m3': sum(h['delta_vs_engine']['service_delivered_m3'] for h in hs),
         'leakage_delta_m3': sum(h['delta_vs_engine']['leakage_m3'] for h in hs),
         'max_continuity_residual_m3_s': max(h['continuity_residual_m3_s'] for h in hs),

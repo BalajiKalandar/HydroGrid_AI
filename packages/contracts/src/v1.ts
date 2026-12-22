@@ -97,7 +97,10 @@ export const hydraulicSummary = z.object({
   solver:z.string().min(1),network_status:z.string().min(1),steps_solved:count,steps_with_violations:count,
   steps_with_warnings:count,violation_counts:z.record(count),
   min_service_pressure_m:finite.nullable(),max_service_pressure_m:finite.nullable(),
-  max_velocity_m_s:finite,max_required_lift_m:finite,hydraulic_pumping_wh:finite,engine_pumping_wh:finite,max_abs_pumping_delta_vs_engine_w:finite,
+  max_velocity_m_s:finite,max_required_lift_m:finite,hydraulic_pumping_wh:finite,simplified_pumping_wh:finite,
+  // DR-001: simplified_pumping_wh is a deprecated alias of engine_pumping_wh; the new fields are optional so
+  // hydraulic runs stored before DR-001 still parse.
+  engine_pumping_wh:finite.optional(),max_abs_pumping_delta_vs_engine_w:finite.optional(),
   service_delivered_delta_m3:finite,leakage_delta_m3:finite,max_continuity_residual_m3_s:finite,
 }).strict();
 export type HydraulicSummary = z.infer<typeof hydraulicSummary>;

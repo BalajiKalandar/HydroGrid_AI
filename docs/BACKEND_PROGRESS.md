@@ -370,7 +370,8 @@ changed.
   unserved `water_distribution_pumping` as essential power.
 - **WNTR check.** It now compares against the engine's pumping:
   - `engine_pumping_power_w` and `delta_vs_engine` per step;
-  - `engine_pumping_wh` and `max_abs_pumping_delta_vs_engine_w` in the summary.
+  - `engine_pumping_wh` and `max_abs_pumping_delta_vs_engine_w` in the summary;
+  - the old `simplified_*` names stay as deprecated aliases for the merged F5 frontend view.
 - **Engine version** `HG001-engine-m2-1.1.0-dr001`. All run IDs change.
 - **Unchanged:** capacities (generation, transformers, pumps, PCC limits), terrain, the registry, the
   four dispatch modes and the safety rules. `case.json` `provisional.distribution_head_m` stays for
@@ -424,7 +425,8 @@ changed.
   - During the outage WNTR finds no unpowered pumping.
   - A forced understatement still triggers `pumping_power_not_served`.
 - **API integration.** The hydraulic run asserts engine/WNTR agreement and no unpowered pumping.
-- **Contracts.** Optional pumping step fields; renamed hydraulic summary fields.
+- **Contracts.** Optional pumping step fields. New hydraulic summary fields are optional; the old
+  `simplified_pumping_wh` stays as a deprecated alias, and stored pre-DR-001 summaries still parse.
 - **Isolated Docker run (`hydrogrid-backend-b1`).** Python **208 passed**, API integration **18 passed**,
   contracts **12 passed**, web **9 passed**, workspace build passed.
 - **Clean-start acceptance (`hydrogrid-dr001-fresh`).** **13/13**, with the visual check at 12

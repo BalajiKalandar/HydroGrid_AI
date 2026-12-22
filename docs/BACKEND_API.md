@@ -73,9 +73,12 @@ Each step gains `hydraulic` (`transmission` per destination: `flow_m3_s`, `gravi
 `required_lift_m`, `pumping_power_w`, `velocity_m_s`; `service` per zone: `pressure_m`, `requested_m3_s`,
 `delivered_m3_s`, `leak_m3_s`; `pumping_power_w` vs `engine_pumping_power_w`; `violations[]`,
 `warnings[]`, `delta_vs_engine`). The summary gains `hydraulic` (`v1.HydraulicSummary`). Since DR-001
-the fields were renamed: `simplified_pumping_power_w` → `engine_pumping_power_w`, `delta_vs_simplified`
-→ `delta_vs_engine`, summary `simplified_pumping_wh` → `engine_pumping_wh`, plus
-`max_abs_pumping_delta_vs_engine_w`.
+the preferred names are:
+- `engine_pumping_power_w` (was `simplified_pumping_power_w`);
+- `delta_vs_engine` (was `delta_vs_simplified`);
+- summary `engine_pumping_wh` (was `simplified_pumping_wh`), plus `max_abs_pumping_delta_vs_engine_w`.
+
+The old names are still emitted as deprecated aliases with identical values.
 A non-converged solve rejects the run; nothing is persisted.
 
 Show these as a check on a provisional network beside the simplified ledger. KPIs (delivery, shortfall,
@@ -154,19 +157,26 @@ of the simulation, not errors.
 **Hydraulic summary** (opt-in `hydraulic_network`):
 
 ```json
-{"hydraulic_pumping_wh": 56533658.3, "engine_pumping_wh": 56533709.5,
+{"hydraulic_pumping_wh": 56533658.3, "engine_pumping_wh": 56533709.5, "simplified_pumping_wh": 56533709.5,
  "max_abs_pumping_delta_vs_engine_w": 1.1}
 ```
 
-This replaces `simplified_pumping_wh`.
 - WNTR now verifies the engine's figure instead of exceeding it about 5×.
 - `pumping_power_not_served` should no longer occur.
+- **Action for the frontend F5 view** (`HydraulicVerification.tsx`, `lib/hydraulics.ts`):
+  - The deprecated `simplified_*` / `delta_vs_simplified` names keep it working unchanged.
+  - Its "30 m surrogate" wording and the ×ratio, now ≈ 1.00, are out of date.
+  - Switch to `engine_*` / `delta_vs_engine`, and describe the engine figure as "engine pumping
+    (dynamic lift)".
+  - The fixture `lib/fixtures/hydraulics.json` predates DR-001.
+  - The aliases will be removed only after the UI no longer reads them.
 
 **Contracts** (`packages/contracts/src/v1.ts`):
 - `simulationStep` gains the optional fields listed above.
-- `hydraulicSummary` renames `simplified_pumping_wh` → `engine_pumping_wh` and adds
-  `max_abs_pumping_delta_vs_engine_w`. The summary is strict, so consumers of the old name must switch.
-  It is opt-in, and the UI did not read it.
+- `hydraulicSummary` adds `engine_pumping_wh` and `max_abs_pumping_delta_vs_engine_w`, both optional so
+  hydraulic runs stored before DR-001 still parse.
+- `simplified_pumping_wh` stays, required, as a deprecated alias.
+- Fully backward compatible.
 
 Backend test API: `http://127.0.0.1:33001`; intelligence: `http://127.0.0.1:38000`.
 Keep the frontend's independent stack until integration; no implicit repointing is required.

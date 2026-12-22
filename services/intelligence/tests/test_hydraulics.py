@@ -128,6 +128,8 @@ def test_pressures_and_lifts_match_hand_calculation():
         assert st['lift_m'] == pytest.approx(h['transmission'][dest]['required_lift_m'], abs=1e-3), dest
     assert h['pumping_power_w'] == pytest.approx(h['engine_pumping_power_w'], rel=1e-4)
     assert h['delta_vs_engine']['pumping_power_w'] == pytest.approx(h['pumping_power_w'] - h['engine_pumping_power_w'])
+    # Deprecated pre-DR-001 names stay as aliases for existing consumers (frontend F5 view).
+    assert h['simplified_pumping_power_w'] == h['engine_pumping_power_w'] and h['delta_vs_simplified'] == h['delta_vs_engine']
 
 
 def test_nominal_supply_meets_the_municipal_pressure_band_and_is_summarised():
@@ -138,6 +140,7 @@ def test_nominal_supply_meets_the_municipal_pressure_band_and_is_summarised():
     assert w['pressure_min_m'] <= a['min_service_pressure_m'] <= a['max_service_pressure_m'] <= w['pressure_max_m']
     assert a['hydraulic_pumping_wh'] == pytest.approx(sum(s['hydraulic']['pumping_power_w'] for s in r['steps']))
     assert a['engine_pumping_wh'] == pytest.approx(r['summary']['energy_wh']['distribution_pumping'])
+    assert a['simplified_pumping_wh'] == a['engine_pumping_wh']  # deprecated alias
     assert a['hydraulic_pumping_wh'] == pytest.approx(a['engine_pumping_wh'], rel=1e-4), 'DR-001: engine and WNTR agree'
     assert a['max_abs_pumping_delta_vs_engine_w'] <= 1e-4 * max(s['distribution_pumping_w'] for s in r['steps'])
     assert a['max_required_lift_m'] > CASE['provisional']['distribution_head_m'], 'terrain needs more than the old 30 m surrogate'
