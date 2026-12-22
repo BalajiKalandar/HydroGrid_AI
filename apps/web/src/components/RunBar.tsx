@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, Plus, SkipBack, SkipForward, Trash2, X } from 'lucide-react';
-import { errorText, useAnomalies, useCreateRun, useRuns, useScenarios, useSteps } from '../api.ts';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSession } from './Auth.tsx';
+import { deleteRun, errorText, useAnomalies, useCreateRun, useRuns, useScenarios, useSteps } from '../api.ts';
 import { useApp } from '../store.ts';
 import { activeAt } from '../lib/health.ts';
 import { EVENT_CATALOG, eventLabel, eventProblems, LEAK_MAX_M3_S, MAX_CUSTOM_EVENTS, newEvent, withType, type CustomEvent, type EventType } from '../lib/customEvents.ts';
@@ -17,6 +19,8 @@ export function RunBar() {
   const { runId, setRun } = useApp();
   const runs = useRuns();
   const [open, setOpen] = useState(false);
+  const session = useSession();
+  const client = useQueryClient();
   useEffect(() => { if (!runId && runs.data?.length) setRun(runs.data[0].simulation_run_id); }, [runId, runs.data, setRun]);
   const current = runs.data?.find(r => r.simulation_run_id === runId);
   return (
@@ -34,6 +38,13 @@ export function RunBar() {
           ))}
         </select>
       </div>
+      {current && (!session || session.role === 'operator') && (
+        <button className="rounded p-1.5 text-ink-3 hover:bg-panel-3 hover:text-red-300" aria-label="Delete selected run" title="Delete this run (not allowed while a saved comparison uses it)"
+          onClick={async () => {
+            if (!window.confirm(`Delete run ${current.scenario_name} · ${MODE_LABEL[current.dispatch_mode]}? Steps, observations, alarms and acknowledgements go with it.`)) return;
+            try { await deleteRun(current.simulation_run_id); setRun(undefined); await client.invalidateQueries({ queryKey: ['runs'] }); }
+            catch (err) { window.alert(errorText(err)); }
+          }}><Trash2 size={14} /></button>)}
       <Button onClick={() => setOpen(!open)}><Plus size={14} /> New run</Button>
       {open && <NewRunForm onDone={() => setOpen(false)} />}
     </div>

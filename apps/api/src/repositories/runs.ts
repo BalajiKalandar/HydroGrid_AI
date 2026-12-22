@@ -135,6 +135,13 @@ export async function getRunComparisons(pool: pg.Pool, runId: string) {
   return rows;
 }
 
+/** Delete one run and its cascaded records. Refused while a saved comparison references it. */
+export async function deleteRun(pool: pg.Pool, runId: string): Promise<"deleted" | "missing" | "in_comparison"> {
+  const used = await pool.query("SELECT 1 FROM comparison_runs WHERE simulation_run_id = $1 LIMIT 1", [runId]);
+  if (used.rowCount) return "in_comparison";
+  return ((await pool.query("DELETE FROM simulation_runs WHERE simulation_run_id = $1", [runId])).rowCount ?? 0) ? "deleted" : "missing";
+}
+
 export async function markPublished(pool: pg.Pool, runId: string) {
   await pool.query("UPDATE simulation_runs SET event_published_at = now() WHERE simulation_run_id = $1", [runId]);
 }

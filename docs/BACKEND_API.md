@@ -429,3 +429,8 @@ Keep the frontend's independent stack until integration; no implicit repointing 
   username for a successful login), method, path (no query string), status and duration. No bodies, passwords or tokens.
   Best effort: an insert failure is logged, never blocks the request. `GET /api/audit?limit=` (1–500, default 100;
   operators only when auth is on) lists the newest first. No retention limit yet.
+
+## Run delete (2026-12-22)
+
+- `DELETE /api/runs/:runId` (operator when auth is on) deletes one run with its steps, metrics, observations, alarms,
+  acknowledgements and assessments (cascade). 409 while a saved comparison references the run. 204 on success.

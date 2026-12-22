@@ -4,7 +4,7 @@ import { z, ZodError } from "zod";
 import { v1 } from "@hydrogrid/contracts";
 import { UpstreamError } from "./clients/intelligence.js";
 import { ConflictError, assetDetail, assetsGeoJson, syncRegistry } from "./repositories/registry.js";
-import { acknowledgeAlarm, getAcknowledgements, getAnomalies, getMetrics, getObservations, getRun, getRunComparisons, getState, getSteps, listRuns } from "./repositories/runs.js";
+import { acknowledgeAlarm, deleteRun, getAcknowledgements, getAnomalies, getMetrics, getObservations, getRun, getRunComparisons, getState, getSteps, listRuns } from "./repositories/runs.js";
 import { IntegrityError, imageObjectKey, inspectionEvaluation, listAssessments, listInspection, persistAssessment, registryGraph, syncInspection } from "./repositories/inspection.js";
 import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
@@ -252,6 +252,12 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const q = z.object({ asset_id: uuid.optional(), metric_code: z.string().min(1).optional() }).parse(req.query);
     found(await getRun(pool, id), "Run");
     res.json(await getMetrics(pool, id, q));
+  }));
+  app.delete("/api/runs/:runId", route(async (req, res) => {
+    const outcome = await deleteRun(pool, uuid.parse(req.params.runId));
+    if (outcome === "missing") throw new NotFound("Run not found");
+    if (outcome === "in_comparison") throw new ConflictError("Run is part of a saved comparison; reset the demo or keep it");
+    res.status(204).end();
   }));
   app.post("/api/runs/:runId/publish", route(async (req, res) => {
     const run = found(await getRun(pool, uuid.parse(req.params.runId)), "Run");
