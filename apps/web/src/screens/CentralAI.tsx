@@ -5,10 +5,11 @@ import { useApp } from '../store.ts';
 import { Badge, Card, Empty, PageHeader } from '../components/ui.tsx';
 import { BookOpen, History as HistoryIcon, MessageSquareText, ShieldCheck, Wrench } from 'lucide-react';
 import { istLabel } from '../lib/format.ts';
+import { authorship } from '../lib/assistant.ts';
 import { NeedsRun, useRunData } from './common.tsx';
 
 const EXAMPLES = ['Are we losing water anywhere?', 'Why is pump 1 not running?', 'Was there a grid outage or overload?',
-  'Compare the dispatch modes for this run', 'Is reservoir storage too low?', 'Show inspection defects', 'Give me an overview'];
+  'Compare the dispatch modes for this run', 'Forecast the next 24 hours', 'Is reservoir storage too low?', 'Show inspection defects', 'Give me an overview'];
 const TOOLS = ['get_system_state', 'get_asset_state', 'get_sensor_history', 'get_active_anomalies', 'analyze_inspection', 'get_forecast',
   'trace_dependencies', 'compare_dispatch_modes', 'evaluate_setpoints', 'get_constraint_violations', 'get_water_energy_balance', 'get_operational_kpis'];
 const CONFIDENCE_TONE = { high: 'green', medium: 'amber', low: 'red' } as const;
@@ -17,7 +18,7 @@ const CONFIDENCE_TONE = { high: 'green', medium: 'amber', low: 'red' } as const;
 export function CentralAI() {
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Control room" title="Central AI"><Badge tone="blue">deterministic assistant · no LLM</Badge><Badge tone="amber">advisory only · no actuation</Badge></PageHeader>
+      <PageHeader eyebrow="Control room" title="Central AI"><Badge tone="blue">evidence assistant · LLM optional</Badge><Badge tone="amber">advisory only · no actuation</Badge></PageHeader>
       <NeedsRun><Assistant /></NeedsRun>
     </div>
   );
@@ -56,14 +57,15 @@ function Assistant() {
       </div>
       <div className="space-y-4">
         <Card icon={Wrench} title="Evidence tools (spec 05)">
-          <div className="flex flex-wrap gap-1">{TOOLS.map(t => <Badge key={t} tone={t === 'get_forecast' ? 'slate' : 'green'}>{t}{t === 'get_forecast' ? ' · planned' : ''}</Badge>)}</div>
-          <p className="mt-2 text-xs text-ink-3">Tools read persisted, validated evidence. Ground truth an operator cannot observe (injected events, leak volumes) is removed before the assistant sees it.</p>
+          <div className="flex flex-wrap gap-1">{TOOLS.map(t => <Badge key={t} tone="green">{t}</Badge>)}</div>
+          <p className="mt-2 text-xs text-ink-3">The deterministic rules always run first. When the server has an LLM configured it may add a summary that must cite this
+            evidence; if the model is unavailable or its output fails validation, the deterministic answer is returned unchanged. Tools read persisted, validated evidence. Ground truth an operator cannot observe (injected events, leak volumes) is removed before the assistant sees it.</p>
         </Card>
         <Card icon={HistoryIcon} title="Earlier assessments for this run">
           {history.data?.length ? (
             <ul className="space-y-1 text-sm">{history.data.map(h => (
               <li key={h.assessment_id}><button className="text-left hover:underline" onClick={() => { setShown(h); setQuestion(h.question); }}>
-                {h.question} <span className="text-xs text-ink-3">· hour {h.step_index + 1}</span></button></li>
+                {h.question} <span className="text-xs text-ink-3">· hour {h.step_index + 1} · {h.llm_used ? 'LLM' : 'rules'}</span></button></li>
             ))}</ul>
           ) : <Empty>None yet.</Empty>}
         </Card>
@@ -76,8 +78,9 @@ function AssessmentView({ a }: { a: v1.AiAssessment }) {
   const short = (id: string) => `E${a.evidence_refs.findIndex(e => e.evidence_id === id) + 1}`;
   return (
     <div className="space-y-4">
-      <Card icon={ShieldCheck} title="Assessment" actions={<div className="flex gap-1"><Badge tone={CONFIDENCE_TONE[a.confidence_level]}>confidence {a.confidence_level}</Badge><Badge>{a.generated_by}</Badge></div>}>
+      <Card icon={ShieldCheck} title="Assessment" actions={<div className="flex gap-1"><Badge tone={CONFIDENCE_TONE[a.confidence_level]}>confidence {a.confidence_level}</Badge><Authorship a={a} /></div>}>
         <p className="text-sm font-medium text-ink">{a.summary}</p>
+        {a.llm_used && <p className="mt-1 text-xs text-violet-300">LLM summary: an unverified interpretation of the cited evidence. Deterministic findings below are unchanged.</p>}
         <p className="mt-1 text-xs text-ink-3">Hour {a.step_index + 1} · intents: {a.intents.join(', ')} · {istLabel(a.created_at_utc)} · {String(a.constraint_status.actuation ?? '')}</p>
       </Card>
       <Card title={`Findings (${a.findings.length})`}>
@@ -115,4 +118,9 @@ function AssessmentView({ a }: { a: v1.AiAssessment }) {
       <Card title="Limitations"><ul className="list-disc space-y-1 pl-5 text-xs text-ink-2">{a.limitations.map(l => <li key={l}>{l}</li>)}</ul></Card>
     </div>
   );
+}
+
+function Authorship({ a }: { a: v1.AiAssessment }) {
+  const w = authorship(a);
+  return <Badge tone={w.tone} title={w.detail}>{w.label}</Badge>;
 }

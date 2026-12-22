@@ -47,11 +47,12 @@ function NewRunForm({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<Mode>('water_priority');
   const [hours, setHours] = useState(48);
   const [fraction, setFraction] = useState(0.5);
+  const [ac, setAc] = useState(false);
   const scenario = scenarios.data?.find(s => s.scenario_id === scenarioId);
   const submit = async () => {
     if (!scenario) return;
     const result = await create.mutateAsync({ schema_version: '1.0.0', scenario_id: scenario.scenario_id, dispatch_mode: mode,
-      duration_hours: hours, start_utc: scenario.default_start_utc, ...(mode === 'manual' ? { manual_pump_fraction: fraction } : {}) });
+      duration_hours: hours, start_utc: scenario.default_start_utc, ...(mode === 'manual' ? { manual_pump_fraction: fraction } : {}), ...(ac ? { ac_load_flow: true } : {}) });
     setRun(result.run.simulation_run_id);
     onDone();
   };
@@ -85,6 +86,10 @@ function NewRunForm({ onDone }: { onDone: () => void }) {
           <input type="range" min={0} max={1} step={0.05} value={fraction} onChange={e => setFraction(Number(e.target.value))} className="w-full" />
         </label>
       )}
+      <label className="mb-2 flex items-start gap-2 text-xs text-ink-2">
+        <input type="checkbox" className="mt-0.5" checked={ac} onChange={e => setAc(e.target.checked)} />
+        <span>AC load-flow verification <span className="text-ink-3">(voltages and branch loading on the provisional network; reports breaches, does not change dispatch)</span></span>
+      </label>
       {create.isError && <p className="mb-2 text-xs text-red-300">{errorText(create.error)}</p>}
       <div className="mt-3 flex justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>Cancel</Button>

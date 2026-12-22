@@ -144,3 +144,52 @@ test('equipment twins map assets to views and take state from the engine step', 
   const hydro = t.hydroState(leak);
   assert.equal(hydro.penstock_flow_m3_s, leak.hydro_flow_m3_s);
 });
+
+// ---- F4: backend intelligence views (fixtures are real B2/B3 API responses from the isolated stack)
+import { AC_BRANCHES, AC_BUSES, AC_LIMITS, acOf, acSeries, loadingBand, voltageBand } from './acflow.ts';
+import { forecastSeries, rankCandidates, type Candidate, type Forecast } from './forecast.ts';
+import { authorship } from './assistant.ts';
+const intel = JSON.parse(readFileSync(new URL('./fixtures/intelligence.json', import.meta.url), 'utf8'));
+
+test('AC view takes limits and element names from the engine configuration and reads the step ac record', () => {
+  assert.deepEqual(AC_LIMITS, { voltageMinPu: 0.95, voltageMaxPu: 1.05, loadingWarning: 0.8, loadingLimit: 1 });
+  const ac = acOf(intel.ac_noon as Step)!;
+  // Every bus and branch the engine reports has a row in the view, and vice versa.
+  assert.deepEqual(AC_BUSES.map(b => b.id).sort(), Object.keys(ac.bus_voltage_pu).sort());
+  assert.deepEqual(AC_BRANCHES.filter(b => b.kind === 'line').map(b => b.id).sort(), Object.keys(ac.line_loading_fraction).sort());
+  assert.deepEqual(AC_BRANCHES.filter(b => b.kind === 'transformer').map(b => b.id).sort(), Object.keys(ac.transformer_loading_fraction).sort());
+  assert.equal(AC_BUSES.find(b => b.id === 'BUS001')?.assetCode, 'HG001-P3-BUS001');
+  assert.equal(voltageBand(0.95), 'ok'); assert.equal(voltageBand(0.9499), 'violation'); assert.equal(voltageBand(1.0501), 'violation');
+  assert.equal(voltageBand(undefined), 'off');
+  assert.equal(loadingBand(0.79), 'ok'); assert.equal(loadingBand(0.8), 'warning'); assert.equal(loadingBand(1.0001), 'violation');
+  // De-energised hours are gaps, never zero volts.
+  const outage = { ...intel.ac_night, ac: { ...intel.ac_night.ac, status: 'de_energised_grid_outage', min_voltage_pu: null, max_voltage_pu: null, bus_voltage_pu: {} } };
+  const s = acSeries([intel.ac_noon, outage] as Step[]);
+  assert.equal(s.minV[0], ac.min_voltage_pu); assert.equal(s.minV[1], null);
+  assert.ok(Math.abs(s.acLossesMw[0] - ac.losses_w / 1e6) < 1e-12);
+  // AC and simplified PCC values are related exactly by the engine's reported delta.
+  const simplified = intel.ac_noon.import_w - intel.ac_noon.export_w;
+  assert.ok(Math.abs(ac.pcc_active_w - simplified - ac.delta_vs_simplified.pcc_active_w) < 1e-3);
+});
+
+test('forecast ranking reproduces the engine choice, shares tied ranks and lists rejected modes last', () => {
+  const f = intel.forecast as Forecast;
+  const ranked = rankCandidates(f.candidates);
+  assert.equal(ranked[0].dispatch_mode, f.recommendation.dispatch_mode);
+  const grid = ranked.find(c => c.dispatch_mode === 'grid_priority')!, hybrid = ranked.find(c => c.dispatch_mode === 'hybrid')!;
+  assert.equal(grid.rank, hybrid.rank); assert.ok(grid.tied && hybrid.tied);
+  assert.equal(ranked.find(c => c.dispatch_mode === 'water_priority')!.rank, 3);
+  const rejected: Candidate = { ...f.candidates[0], dispatch_mode: 'manual', feasible: false, rejection_reason: 'engineering_validation_failed', ranking_key: null, validation: null };
+  const withRejected = rankCandidates([rejected, ...f.candidates]);
+  assert.equal(withRejected.at(-1)!.dispatch_mode, 'manual'); assert.equal(withRejected.at(-1)!.rank, null);
+  const s = forecastSeries(f);
+  assert.equal(s.labels.length, 24);
+  assert.ok(Math.abs(s.upperMcm[0] - f.points[0].upper_storage_m3 / 1e6) < 1e-12);
+});
+
+test('assistant answers say whether rules, an LLM, or a fallback produced them', () => {
+  const base = { generated_by: 'deterministic_rules_v1', provenance: 'calculated' as const, limitations: ['Deterministic evidence assessment.'] };
+  assert.equal(authorship({ ...base, llm_used: false }).label, 'deterministic rules');
+  assert.equal(authorship({ ...base, llm_used: false, limitations: [...base.limitations, 'LLM unavailable or output rejected; deterministic evidence assessment returned.'] }).label, 'rules · LLM fallback');
+  assert.equal(authorship({ generated_by: 'langgraph_evidence_v1', provenance: 'ai_derived', limitations: ['x'], llm_used: true }).label, 'LLM explanation');
+});
