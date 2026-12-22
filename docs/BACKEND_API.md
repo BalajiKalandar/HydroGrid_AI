@@ -416,3 +416,10 @@ Keep the frontend's independent stack until integration; no implicit repointing 
   alarm and when, with an optional note (max 1000 chars). Idempotent: the first acknowledgement is kept.
   `GET /api/runs/:runId/acknowledgements` lists them. A human record only: detector output, simulation and equipment
   are unchanged (no actuation). With auth off the user is recorded as "local (auth off)".
+
+## Audit log (2026-12-22, migration 0009)
+
+- Every non-GET request is appended to `audit_events` after it completes: time, user and role (if signed in; the
+  username for a successful login), method, path (no query string), status and duration. No bodies, passwords or tokens.
+  Best effort: an insert failure is logged, never blocks the request. `GET /api/audit?limit=` (1–500, default 100;
+  operators only when auth is on) lists the newest first. No retention limit yet.

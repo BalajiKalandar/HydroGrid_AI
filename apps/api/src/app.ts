@@ -47,6 +47,20 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
   app.use(cors({ origin: options.corsOrigins ?? ["http://localhost:5173", "http://127.0.0.1:5173"] }));
   app.use(express.json({ limit: "1mb" }));
 
+  // Audit: every non-GET request is recorded after it finishes (user, method, path without query, status). Best effort.
+  app.use((req, res, next) => {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    const started = Date.now();
+    res.on("finish", () => {
+      const p = (res.locals.principal as Principal | undefined) ?? (req.path === "/api/auth/login" && res.statusCode === 200
+        ? { username: (req.body as { username?: string })?.username ?? null, role: null } : undefined);
+      void pool.query("INSERT INTO audit_events (username, role, method, path, status, duration_ms) VALUES ($1,$2,$3,$4,$5,$6)",
+        [p?.username ?? null, p?.role ?? null, req.method, req.path.slice(0, 300), res.statusCode, Date.now() - started])
+        .catch(error => deps.log.warn({ err: error }, "audit insert failed"));
+    });
+    next();
+  });
+
   // Authentication: open routes, then bearer tokens; GET/HEAD need a viewer, anything else an operator.
   const auth = options.auth ?? { required: false };
   const OPEN = new Set(["/api/health", "/api/ready", "/api/auth/login", "/api/auth/config"]);
@@ -116,6 +130,11 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const body = z.object({ current_password: z.string().min(1).max(256), new_password: z.string().min(12).max(256) }).strict().parse(req.body);
     if (!(await changePassword(pool, p.username, body.current_password, body.new_password))) throw new Unauthorized("Current password is wrong");
     res.status(204).end();
+  }));
+  app.get("/api/audit", route(async (req, res) => {
+    if (auth.required && principal(req)?.role !== "operator") throw new Forbidden("Operator role required");
+    const limit = z.coerce.number().int().min(1).max(500).default(100).parse(req.query.limit);
+    res.json((await pool.query("SELECT audit_id, occurred_at, username, role, method, path, status, duration_ms FROM audit_events ORDER BY audit_id DESC LIMIT $1", [limit])).rows);
   }));
   app.get("/api/auth/users", route(async (req, res) => {
     if (principal(req)?.role !== "operator") throw new Forbidden("Operator role required");
