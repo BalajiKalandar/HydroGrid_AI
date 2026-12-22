@@ -15,12 +15,15 @@ export function comparisonId(request: v1.ComparisonRequest, runs: { mode: string
   return uuidv5(`comparison/${canonicalJson({ request, runs: runs.map(r => [r.mode, r.runId]) })}`);
 }
 
-export async function persistComparison(pool: pg.Pool, request: v1.ComparisonRequest, runs: { mode: string; runId: string }[], identical: boolean) {
+const BUILTIN_PROJECT = "6f1c9d2e-0001-5000-8000-000000000001";
+
+export async function persistComparison(pool: pg.Pool, request: v1.ComparisonRequest, runs: { mode: string; runId: string }[], identical: boolean,
+  projectId: string = BUILTIN_PROJECT) {
   const id = comparisonId(request, runs);
   await transaction(pool, async client => {
     const inserted = await client.query(
-      "INSERT INTO comparisons (comparison_id, request, identical_inputs) VALUES ($1, $2, $3) ON CONFLICT (comparison_id) DO NOTHING",
-      [id, JSON.stringify(request), identical]);
+      "INSERT INTO comparisons (comparison_id, request, identical_inputs, project_id) VALUES ($1, $2, $3, $4) ON CONFLICT (comparison_id) DO NOTHING",
+      [id, JSON.stringify(request), identical, projectId]);
     if (inserted.rowCount) {
       await insertRows(client, "comparison_runs", ["comparison_id", "dispatch_mode", "simulation_run_id"], runs.map(r => [id, r.mode, r.runId]));
     }
@@ -40,10 +43,10 @@ export async function getComparison(pool: pg.Pool, id: string) {
   return { ...head.rows[0], runs: rows };
 }
 
-export async function listComparisons(pool: pg.Pool, limit: number) {
+export async function listComparisons(pool: pg.Pool, limit: number, projectId: string = BUILTIN_PROJECT) {
   const { rows } = await pool.query(
     `SELECT comparison_id, request->>'scenario_id' AS scenario_id, request->'modes' AS modes, (request->>'duration_hours')::int AS duration_hours,
             request->>'start_utc' AS start_utc, identical_inputs, created_at
-       FROM comparisons ORDER BY created_at DESC LIMIT $1`, [limit]);
+       FROM comparisons WHERE COALESCE(project_id, $2::uuid) = $2::uuid ORDER BY created_at DESC LIMIT $1`, [limit, projectId]);
   return rows;
 }

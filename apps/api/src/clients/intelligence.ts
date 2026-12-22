@@ -34,6 +34,24 @@ export interface IntelligenceClient {
   embedQuery(text: string): Promise<{ model: string; vector: number[] }>;
   uploadChunks?(kind: string, filename: string, data: Buffer): Promise<{ model: string | null; truncated: boolean; chunks: { ordinal: number; text: string; embedding: number[] }[] }>;
   ask(request: z.infer<typeof v1.assistantAskInternal>): Promise<v1.CentralAnswer>;
+  /** Project Studio (HG-PDS v1.0). Optional so older test stubs need not implement them. */
+  pds?: PdsClient;
+  /** Same client, with every engine/AI request scoped to a registered project bundle. */
+  forBundle?(sha: string): IntelligenceClient;
+}
+
+export type PdsEntry = { path: string | null; source: string; format: string; records?: Record<string, unknown>[];
+  document?: unknown; meta?: Record<string, unknown>; findings: PdsFinding[] };
+export type PdsFinding = { layer: string; severity: "error" | "warning" | "info"; dataset: string | null; record: number | null;
+  field: string | null; message: string; action: string | null };
+export type PdsCompiled = { ready: boolean; findings: PdsFinding[]; required_assumptions: Record<string, unknown>[];
+  summary: Record<string, unknown>; slots: Record<string, string>; bundle: Record<string, unknown> & { __bundle_sha256__: string } };
+export interface PdsClient {
+  catalogue(): Promise<Record<string, unknown>>;
+  parse(filename: string, data: Buffer): Promise<{ entries: PdsEntry[] }>;
+  compile(body: { project_code: string; version_label: string; datasets: Record<string, unknown>; approvals: Record<string, unknown> }): Promise<PdsCompiled>;
+  registerBundle(bundle: Record<string, unknown>): Promise<{ bundle_sha256: string }>;
+  package(kind: string): Promise<{ data: Buffer; contentType: string; disposition: string }>;
 }
 
 /** Upstream payload failed the shared contract (status -1): a service defect, never the caller's fault. */
@@ -43,11 +61,12 @@ function validated<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, body: unknown
   return parsed.data;
 }
 
-export function intelligenceClient(baseUrl: string, timeoutMs: number, fetchImpl: typeof fetch = fetch): IntelligenceClient {
+export function intelligenceClient(baseUrl: string, timeoutMs: number, fetchImpl: typeof fetch = fetch, scope?: string): IntelligenceClient {
   async function call(path: string, init?: RequestInit): Promise<unknown> {
     let response: Response;
     try {
-      response = await fetchImpl(new URL(path, baseUrl), { ...init, signal: AbortSignal.timeout(timeoutMs) });
+      const headers = { ...(init?.headers as Record<string, string> | undefined), ...(scope ? { "x-hydrogrid-bundle": scope } : {}) };
+      response = await fetchImpl(new URL(path, baseUrl), { ...init, headers, signal: AbortSignal.timeout(timeoutMs) });
     } catch (error) {
       throw new UpstreamError(0, (error as Error).message);
     }
@@ -55,7 +74,30 @@ export function intelligenceClient(baseUrl: string, timeoutMs: number, fetchImpl
     if (!response.ok) throw new UpstreamError(response.status, body);
     return body;
   }
+  const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const pds: PdsClient = {
+    async catalogue() { return await call("/pds/catalogue") as Record<string, unknown>; },
+    async parse(filename, data) {
+      return await call(`/pds/parse?filename=${encodeURIComponent(filename)}`,
+        { method: "POST", headers: { "content-type": "application/octet-stream" }, body: new Uint8Array(data) }) as { entries: PdsEntry[] };
+    },
+    async compile(body) { return await call("/pds/compile", json(body)) as PdsCompiled; },
+    async registerBundle(bundle) {
+      return await call("/pds/bundles", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(bundle) }) as { bundle_sha256: string };
+    },
+    async package(kind) {
+      let response: Response;
+      try {
+        response = await fetchImpl(new URL(`/pds/packages/${encodeURIComponent(kind)}`, baseUrl), { signal: AbortSignal.timeout(timeoutMs) });
+      } catch (error) { throw new UpstreamError(0, (error as Error).message); }
+      if (!response.ok) throw new UpstreamError(response.status, await response.json().catch(() => null));
+      return { data: Buffer.from(await response.arrayBuffer()), contentType: response.headers.get("content-type") ?? "application/octet-stream",
+        disposition: response.headers.get("content-disposition") ?? "attachment" };
+    },
+  };
   return {
+    pds,
+    forBundle: (sha: string) => intelligenceClient(baseUrl, timeoutMs, fetchImpl, sha),
     async health() {
       try { await call("/health"); return true; } catch { return false; }
     },

@@ -76,24 +76,28 @@ export async function indexUpload(pool: pg.Pool, chunker: Chunker | undefined, u
 }
 
 /** Hybrid search over uploaded chunks only (vector + keyword, reciprocal-rank fused). Results are unverified. */
-export async function searchUploads(pool: pg.Pool, q: string, embedding: number[], model: string, k = 8) {
+const BUILTIN_PROJECT = "6f1c9d2e-0001-5000-8000-000000000001";
+
+/** Hybrid search over one project's uploads (pre-0010 uploads have no project and belong to HG-001). */
+export async function searchUploads(pool: pg.Pool, q: string, embedding: number[], model: string, k = 8, projectId = BUILTIN_PROJECT) {
   const { rows } = await pool.query(
     `WITH v AS (SELECT upload_id, ordinal, row_number() OVER (ORDER BY embedding <=> $1::vector) AS r FROM upload_chunks
-                WHERE embedding_model = $3 ORDER BY embedding <=> $1::vector LIMIT 40),
+                WHERE embedding_model = $3 AND upload_id IN (SELECT upload_id FROM uploads WHERE COALESCE(project_id, $5::uuid) = $5::uuid) ORDER BY embedding <=> $1::vector LIMIT 40),
           k AS (SELECT upload_id, ordinal, row_number() OVER (ORDER BY ts_rank_cd(tsv, plainto_tsquery('english', $2)) DESC) AS r
-                FROM upload_chunks WHERE tsv @@ plainto_tsquery('english', $2) LIMIT 40),
+                FROM upload_chunks WHERE tsv @@ plainto_tsquery('english', $2)
+                  AND upload_id IN (SELECT upload_id FROM uploads WHERE COALESCE(project_id, $5::uuid) = $5::uuid) LIMIT 40),
           f AS (SELECT coalesce(v.upload_id, k.upload_id) AS upload_id, coalesce(v.ordinal, k.ordinal) AS ordinal,
                   coalesce(1.0 / (60 + v.r), 0) + coalesce(1.0 / (60 + k.r), 0) AS score FROM v FULL JOIN k USING (upload_id, ordinal))
      SELECT f.upload_id, u.filename, u.kind, f.ordinal, c.body, f.score::float8 AS score, 'uploaded_unverified' AS provenance
        FROM f JOIN upload_chunks c USING (upload_id, ordinal) JOIN uploads u USING (upload_id)
-      ORDER BY f.score DESC LIMIT $4`, [`[${embedding.join(",")}]`, q, model, k]);
+      ORDER BY f.score DESC LIMIT $4`, [`[${embedding.join(",")}]`, q, model, k, projectId]);
   return rows;
 }
 
-export async function listUploads(pool: pg.Pool) {
+export async function listUploads(pool: pg.Pool, projectId = BUILTIN_PROJECT) {
   const { rows } = await pool.query(`SELECT upload_id, filename, kind, content_type, size_bytes, sha256, summary, provenance, uploaded_by, created_at,
     (SELECT count(*)::int FROM upload_chunks c WHERE c.upload_id = u.upload_id) AS indexed_chunks
-    FROM uploads u ORDER BY created_at DESC LIMIT 200`);
+    FROM uploads u WHERE COALESCE(project_id, $1::uuid) = $1::uuid ORDER BY created_at DESC LIMIT 200`, [projectId]);
   return rows;
 }
 

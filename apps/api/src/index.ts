@@ -9,6 +9,7 @@ import { mqttPublisher } from "./events.js";
 import { minioStore } from "./storage.js";
 import { ensureRegistry } from "./services/simulation.js";
 import { startOutbox } from "./services/outbox.js";
+import { startJobWorker } from "./services/jobs.js";
 import { bootstrapOperator } from "./services/auth.js";
 
 loadEnv({ path: "../../.env" });
@@ -45,8 +46,10 @@ if (config.AUTH_REQUIRED) {
 const server = createApp(deps, { allowDemoReset: config.ALLOW_DEMO_RESET, corsOrigins: config.CORS_ORIGINS,
   auth: { required: config.AUTH_REQUIRED, secret: config.AUTH_SECRET } }).listen(config.API_PORT, config.API_HOST, () => log.info(`API on ${config.API_PORT}`));
 const outbox = startOutbox(deps, { intervalMs: config.EVENT_RETRY_INTERVAL_MS });
+const stopJobs = startJobWorker(deps);
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => server.close(async () => {
+    stopJobs();
     await outbox.stop();
     await deps.events.close().catch(() => undefined);
     await pool.end();

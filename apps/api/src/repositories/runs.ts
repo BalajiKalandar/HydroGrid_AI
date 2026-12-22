@@ -34,19 +34,22 @@ export type RunKpis = ReturnType<typeof runKpis>;
  * Persist run, steps and metric records atomically. Run IDs are deterministic (request + inputs + code),
  * so re-submitting an identical request returns the stored run instead of duplicating it.
  */
-export async function persistRun(pool: pg.Pool, result: v1.SimulationResult): Promise<{ created: boolean }> {
+export type RunScope = { projectId: string; versionId: string };
+export const BUILTIN_SCOPE: RunScope = { projectId: "6f1c9d2e-0001-5000-8000-000000000001", versionId: "6f1c9d2e-0001-5000-8000-0000000000a1" };
+
+export async function persistRun(pool: pg.Pool, result: v1.SimulationResult, scope: RunScope = BUILTIN_SCOPE): Promise<{ created: boolean }> {
   return transaction(pool, async client => {
     const inserted = await client.query(
       `INSERT INTO simulation_runs (simulation_run_id, case_id, dataset_version, scenario_id, scenario_name, dispatch_mode,
          manual_pump_fraction, start_utc, end_utc, duration_hours, step_seconds, status, provenance, engine_version, code_sha256,
-         input_hashes, forcing_ref, solvers, request, initial_state, final_state, summary, kpis, validation, limitations)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)
+         input_hashes, forcing_ref, solvers, request, initial_state, final_state, summary, kpis, validation, limitations, project_id, version_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)
        ON CONFLICT (simulation_run_id) DO NOTHING RETURNING simulation_run_id`,
       [result.simulation_run_id, result.case_id, result.dataset_version, result.scenario_id, result.scenario_name, result.dispatch_mode,
         result.manual_pump_fraction, result.start_utc, result.end_utc, result.duration_hours, result.step_seconds, result.status,
         result.provenance, result.engine_version, result.code_sha256, json(result.input_hashes), result.forcing_ref, json(result.solvers),
         json(result.request), json(result.initial_state), json(result.final_state), json(result.summary), json(runKpis(result)),
-        json(result.validation), json(result.limitations)]);
+        json(result.validation), json(result.limitations), scope.projectId, scope.versionId]);
     if (!inserted.rowCount) {
       // Runs persisted before M6 have no monitoring data; backfill it atomically (identity is unchanged).
       const has = await client.query("SELECT 1 FROM sensor_observations WHERE simulation_run_id = $1 LIMIT 1", [result.simulation_run_id]);
@@ -147,9 +150,9 @@ export async function markPublished(pool: pg.Pool, runId: string) {
 }
 
 const RUN_COLUMNS = `simulation_run_id, scenario_id, scenario_name, dispatch_mode, manual_pump_fraction, start_utc, end_utc,
-  duration_hours, status, provenance, engine_version, dataset_version, created_at, event_published_at`;
+  duration_hours, status, provenance, engine_version, dataset_version, created_at, event_published_at, case_id, project_id, version_id`;
 
-export async function listRuns(pool: pg.Pool, filter: { scenario_id?: string; dispatch_mode?: string; limit: number }) {
+export async function listRuns(pool: pg.Pool, filter: { scenario_id?: string; dispatch_mode?: string; limit: number; project_id?: string; version_id?: string }) {
   const { rows } = await pool.query(
     `SELECT ${RUN_COLUMNS}, kpis,
             COALESCE((request->>'ac_load_flow')::boolean, false) AS ac_load_flow,
@@ -157,7 +160,8 @@ export async function listRuns(pool: pg.Pool, filter: { scenario_id?: string; di
             COALESCE(jsonb_array_length(request->'extra_events'), 0) AS custom_events
        FROM simulation_runs
       WHERE ($1::text IS NULL OR scenario_id = $1) AND ($2::text IS NULL OR dispatch_mode = $2)
-      ORDER BY created_at DESC LIMIT $3`, [filter.scenario_id ?? null, filter.dispatch_mode ?? null, filter.limit]);
+        AND project_id = COALESCE($4::uuid, '6f1c9d2e-0001-5000-8000-000000000001') AND ($5::uuid IS NULL OR version_id = $5)
+      ORDER BY created_at DESC LIMIT $3`, [filter.scenario_id ?? null, filter.dispatch_mode ?? null, filter.limit, filter.project_id ?? null, filter.version_id ?? null]);
   return rows;
 }
 

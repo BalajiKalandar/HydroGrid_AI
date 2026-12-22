@@ -55,10 +55,11 @@ export async function inspectionEvaluation(pool: pg.Pool) {
     note: "Rule-based analyzer on synthetic images; thresholds were set on these same images, so this is a consistency check, not an accuracy claim." };
 }
 
-export async function registryGraph(pool: pg.Pool) {
+export async function registryGraph(pool: pg.Pool, caseId = "HG-001") {
   const [assets, connections] = await Promise.all([
-    pool.query("SELECT asset_id, asset_code, phase_id, asset_type, name FROM registry_assets ORDER BY asset_code"),
-    pool.query("SELECT source_asset_id, target_asset_id, connection_type FROM asset_connections ORDER BY connection_id"),
+    pool.query("SELECT asset_id, asset_code, phase_id, asset_type, name, design_parameters->>'source_asset_id' AS source_asset_id FROM registry_assets WHERE case_id = $1 ORDER BY asset_code", [caseId]),
+    pool.query(`SELECT c.source_asset_id, c.target_asset_id, c.connection_type FROM asset_connections c
+                  JOIN registry_assets a ON a.asset_id = c.source_asset_id WHERE a.case_id = $1 ORDER BY connection_id`, [caseId]),
   ]);
   return { assets: assets.rows, connections: connections.rows };
 }

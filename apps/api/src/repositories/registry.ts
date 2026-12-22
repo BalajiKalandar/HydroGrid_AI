@@ -10,7 +10,8 @@ export type RegistrySyncResult = { status: "loaded" | "unchanged"; dataset_versi
  * Persist the validated registry in one transaction. Identities are immutable: a dataset version may
  * only be loaded with the identity hash it was first loaded with, and asset codes never move IDs.
  */
-export async function syncRegistry(pool: pg.Pool, payload: v1.RegistryPayload): Promise<RegistrySyncResult> {
+export async function syncRegistry(pool: pg.Pool, payload: v1.RegistryPayload, opts: { srid?: number } = {}): Promise<RegistrySyncResult> {
+  const srid = Number.isInteger(opts.srid) ? opts.srid! : 32643;
   const counts = { assets: payload.assets.length, connections: payload.connections.length, sensors: payload.sensors.length };
   return transaction(pool, async client => {
     const existing = await client.query<{ identity_sha256: string }>(
@@ -26,7 +27,8 @@ export async function syncRegistry(pool: pg.Pool, payload: v1.RegistryPayload): 
        VALUES ($1, $2, $3, $4, $5, $6)`,
       [payload.dataset_version, payload.identity_sha256, payload.accepted, counts.assets, counts.connections, counts.sensors]);
     const codes = await client.query<{ asset_id: string; asset_code: string }>(
-      "SELECT asset_id, asset_code FROM registry_assets WHERE asset_code = ANY($1)", [payload.assets.map(a => a.asset_code)]);
+      "SELECT asset_id, asset_code FROM registry_assets WHERE asset_code = ANY($1) AND case_id = $2",
+      [payload.assets.map(a => a.asset_code), payload.assets[0]?.case_id ?? "HG-001"]);
     const byCode = new Map(codes.rows.map(r => [r.asset_code, r.asset_id]));
     for (const a of payload.assets) {
       if (byCode.has(a.asset_code) && byCode.get(a.asset_code) !== a.asset_id) throw new ConflictError(`Asset code ${a.asset_code} cannot change identity`);
@@ -37,7 +39,8 @@ export async function syncRegistry(pool: pg.Pool, payload: v1.RegistryPayload): 
       payload.assets.map(a => [a.asset_id, a.asset_code, a.case_id, a.phase_id, a.parent_asset_id, a.asset_type, a.name, JSON.stringify(a.geometry),
         a.elevation_m, a.vertical_datum_id, a.design_parameters, a.criticality, a.model_ref, a.simulation_ref, a.provenance, a.schema_version, a.dataset_version]),
       {
-        expressions: { geom: "ST_SetSRID(ST_GeomFromGeoJSON(?), 32643)" },
+        // Project geometry arrives in its declared engineering CRS; storage is EPSG:32643 (transformed when different).
+        expressions: { geom: srid === 32643 ? "ST_SetSRID(ST_GeomFromGeoJSON(?), 32643)" : `ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(?), ${srid}), 32643)` },
         suffix: `ON CONFLICT (asset_id) DO UPDATE SET parent_asset_id = EXCLUDED.parent_asset_id, asset_type = EXCLUDED.asset_type,
           name = EXCLUDED.name, geom = EXCLUDED.geom, elevation_m = EXCLUDED.elevation_m, design_parameters = EXCLUDED.design_parameters,
           criticality = EXCLUDED.criticality, model_ref = EXCLUDED.model_ref, simulation_ref = EXCLUDED.simulation_ref,
@@ -63,16 +66,16 @@ export async function syncRegistry(pool: pg.Pool, payload: v1.RegistryPayload): 
 }
 
 export async function registryLoaded(pool: pg.Pool): Promise<boolean> {
-  const { rows } = await pool.query<{ n: string }>("SELECT count(*) AS n FROM registry_versions");
+  const { rows } = await pool.query<{ n: string }>("SELECT count(*) AS n FROM registry_assets WHERE case_id = 'HG-001'");
   return Number(rows[0].n) > 0;
 }
 
 /** GeoJSON FeatureCollection in EPSG:4326 for exchange/GIS; authoritative storage remains EPSG:32643. */
-export async function assetsGeoJson(pool: pg.Pool, phase?: number) {
+export async function assetsGeoJson(pool: pg.Pool, phase?: number, caseId = "HG-001") {
   const { rows } = await pool.query(
     `SELECT asset_id, asset_code, phase_id, parent_asset_id, asset_type, name, elevation_m, vertical_datum_id, design_parameters,
             criticality, provenance, dataset_version, ST_AsGeoJSON(ST_Transform(geom, 4326), 7)::json AS geometry
-       FROM registry_assets WHERE ($1::smallint IS NULL OR phase_id = $1) ORDER BY asset_code`, [phase ?? null]);
+       FROM registry_assets WHERE ($1::smallint IS NULL OR phase_id = $1) AND case_id = $2 ORDER BY asset_code`, [phase ?? null, caseId]);
   return {
     type: "FeatureCollection", crs_note: "EPSG:4326 lon/lat exchange; authoritative EPSG:32643; synthetic HG001-VD-01 heights",
     features: rows.map(({ geometry, ...properties }) => ({ type: "Feature", id: properties.asset_id, geometry, properties })),
