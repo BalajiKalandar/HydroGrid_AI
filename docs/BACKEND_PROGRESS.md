@@ -625,7 +625,7 @@ Provisional model requested by the owner; see [DR-002](decisions/DR-002-service-
 ## Next milestones
 
 - B1: complete; live Anthropic inference verified 2026-12-22 (`claude-sonnet-5-5`).
-- B2: complete 2026-12-22 (fixed-mode advisory ranking; no optimal hourly schedule).
+- B2: complete 2026-12-22 (fixed-mode advisory ranking, plus an advisory hourly schedule by one-step policy rollout on the best fixed mode: never ranked worse, not globally optimal; `schedule` field, optional in the contract).
 - B3a: AC load-flow verification complete 2026-12-22 (opt-in, reports breaches, no re-dispatch).
 - B5–B7: central assistant complete 2026-12-22 (deterministic plan, checked single LLM call, cross-phase tools, bounded context, as-of).
 - B8: evaluation harness and measured live run complete 2026-12-22 (14 cases; see table above).

@@ -246,6 +246,12 @@ const forecastCandidate = z.object({dispatch_mode:mode,feasible:z.boolean(),reje
   net_export_wh:finite.nullable(),pump_energy_wh:nonNegative.nullable(),water_shortfall_m3:nonNegative.nullable(),
   electricity_unserved_wh:nonNegative.nullable(),spill_m3:nonNegative.nullable(),validation:forecastValidation.nullable(),
 }).strict().refine(c=>c.feasible ? c.validation!==null && c.ranking_key!==null && c.rejection_reason===null : c.validation===null && c.rejection_reason!==null,"Candidate feasibility must be explicit");
+/** Advisory hourly schedule: policy rollout on the best fixed mode; never ranked worse than it, never executable. */
+const forecastSchedule = z.object({hourly_modes:z.array(z.enum(["water_priority","grid_priority","hybrid"])).length(24),base_mode:z.enum(["water_priority","grid_priority","hybrid"]),
+  changed_hours:z.number().int().min(0).max(24),requires_human_approval:z.literal(true),executable:z.literal(false),
+  feasible:z.literal(true),rejection_reason:z.null(),ranking_key:z.array(finite).length(6),upper_storage_end_m3:nonNegative,
+  lower_storage_end_m3:nonNegative,net_export_wh:finite,pump_energy_wh:nonNegative,water_shortfall_m3:nonNegative,
+  electricity_unserved_wh:nonNegative,spill_m3:nonNegative,validation:forecastValidation}).strict();
 export const forecastResult = z.object({
   schema_version:schemaVersion,forecast_id:z.string().uuid(),simulation_run_id:z.string().uuid(),scenario_id:scenarioId,
   as_of_step:z.number().int().min(23).max(71),issued_at_utc:utc,history_start_utc:utc,horizon_hours:z.literal(24),
@@ -255,6 +261,7 @@ export const forecastResult = z.object({
   initial_state:z.record(nonNegative),validation:forecastValidation,solvers:z.record(z.string()),limitations:z.array(z.string()).min(1),
   recommendation:z.object({dispatch_mode:mode,objective:z.enum(["balanced","water_security","grid_exchange"]),
     requires_human_approval:z.literal(true),executable:z.literal(false),ranking_order:z.array(z.string()).length(6),rationale:z.string().min(1)}).strict(),
+  schedule:forecastSchedule.nullable().optional(),
 }).strict().refine(v=>v.points.every((p,i)=>Date.parse(p.timestamp_utc)===Date.parse(v.issued_at_utc)+i*3600000 && Date.parse(p.interval_end_utc)===Date.parse(p.timestamp_utc)+3600000
   && p.timestamp_utc===v.steps[i].timestamp_utc && v.steps[i].step_index===i),"Forecast must be 24 consecutive hours starting at cutoff")
   .refine(v=>v.candidates.some(c=>c.feasible && c.dispatch_mode===v.recommendation.dispatch_mode),"Recommendation must select a validated candidate");

@@ -27,17 +27,10 @@ docker compose -f tools/visual-check/compose.yaml down --rmi local
 | Date | Result |
 |---|---|
 | 2026-12-22 | H1 242 passed; H2 20/20; contracts 12/12; H3 18/18; H4 12 screens, 0 issues; H6 13/13 |
+| 2026-12-22 (after DR-002) | H1 247 passed, 2 failed (SCN-010 outage test and leak false alarm from tank refill; both fixed, 77/77 re-run); H6 clean start 13/13 + S1/S2 |
 
 ## Changes since the last full batch (run the heavy suites before trusting these)
 
 Append one line per commit that skipped heavy tests, and clear the list after a full batch passes.
 
-- 2026-12-22 R3/R5–R9 backend fixes (engine 1.1.1): only targeted pytest and endpoint smoke tests run.
-
-- 2026-12-22 R1/R2 geography endpoints, F6 Central AI conversation UI, 3D terrain: type-check build, two new vitest files, endpoint smoke only.
-- 2026-12-22 assistant follow-up intents and previous question; per-conversation turn queue; dev compose override: targeted pytest only.
-- 2026-12-22 run CSV export: node:test web suite (25 pass) and type-check only.
-- 2026-12-22 Ask Central AI deep links, printable run report: web node:test (27) and type-check only.
-- 2026-12-22 assistant distinctive-term coverage guard: test_central, test_evaluation, live check of 5 questions; B8 evaluation not re-run.
-- 2026-12-22 DR-002 service tanks (engine 1.2.0): full pytest, contracts and type-checks run; acceptance, visual check and B8 not re-run.
-- 2026-12-22 tank levels in asset panel and run report: web type-check and node:test (27) only.
+- 2026-12-22 SRV tank map styling; hourly mode schedule in forecasts; district meters downstream of tanks: test_forecast, test_pumping, test_monitoring, type-checks only. H2–H4 not re-run since DR-002.

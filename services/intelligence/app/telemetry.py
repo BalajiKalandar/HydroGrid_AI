@@ -27,7 +27,9 @@ SIGNED = {('HG001-P3-GRD001', 'power')}  # PCC net exchange: + export, - import
 def _truth(code, metric, s, dt):
     """Ideal value for (monitored asset, metric) from one engine step, or None if not simulated."""
     supply = s['supply']
-    zone_inflow = (supply['municipal']['conveyed_m3'] - supply['municipal']['leakage_m3']) / 4 + supply['municipal']['leakage_m3']
+    # DR-002: district meters sit downstream of the service tanks: refill stays in the tank, release passes the meter.
+    metered = lambda svc: supply[svc]['conveyed_m3'] - supply[svc].get('tank_refill_m3', 0.0) + supply[svc].get('tank_release_m3', 0.0)
+    zone_inflow = (metered('municipal') - supply['municipal']['leakage_m3']) / 4 + supply['municipal']['leakage_m3']
     pump_pressure = lambda i: s['pump_head_m'] if s['pump_unit_power_w'][i] > 0 else s['gross_head_m']
     table = {
         ('HG001-P1-CAT001', 'rainfall'): s['rainfall_mm'], ('HG001-P1-CAT001', 'temperature'): s['air_temperature_c'],
@@ -51,7 +53,7 @@ def _truth(code, metric, s, dt):
         ('HG001-P4-PMP002', 'power'): s['pump_unit_power_w'][1],
         ('HG001-P4-RPL001', 'flow'): s['pump_flow_m3_s'], ('HG001-P4-RPL001', 'pressure'): s['pump_head_m'] or s['gross_head_m'],
         ('HG001-P4-MZN001', 'flow'): zone_inflow / dt, ('HG001-P4-MZN001', 'power'): s['load_served_w']['residential'] / 4,
-        ('HG001-P4-IND001', 'flow'): supply['industrial']['conveyed_m3'] / dt, ('HG001-P4-IND001', 'power'): s['load_served_w']['industrial'],
+        ('HG001-P4-IND001', 'flow'): metered('industrial') / dt, ('HG001-P4-IND001', 'power'): s['load_served_w']['industrial'],
         ('HG001-P3-FDR001', 'power'): s['pump_unit_power_w'][0],
     }
     trf_out = any(e['event_type'] == 'transformer_outage' and e['target_asset_code'] == 'HG001-P3-TRF002' for e in s['active_events'])

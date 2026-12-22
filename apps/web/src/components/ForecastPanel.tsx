@@ -48,6 +48,33 @@ export function ForecastPanel() {
   );
 }
 
+type Schedule = NonNullable<Forecast['schedule']>;
+
+/** Advisory hourly mode schedule; one cell per forecast hour, coloured and labelled by mode (never colour alone). */
+function ScheduleCard({ s, labels }: { s: Schedule; labels: string[] }) {
+  return (
+    <Card icon={CalendarClock} title="Hourly mode schedule" subtitle={s.changed_hours
+      ? `${s.changed_hours} of 24 hours differ from ${MODE_LABEL[s.base_mode]}; ranked no worse than it`
+      : `No hour improves on ${MODE_LABEL[s.base_mode]}; keep the fixed mode`}>
+      <div className="flex flex-wrap items-center gap-2 pb-2">
+        <Badge tone="amber">requires human approval</Badge><Badge tone="slate">not executable</Badge>
+      </div>
+      <ol className="grid grid-cols-12 gap-1 text-[10px] sm:grid-cols-24" aria-label="Hourly dispatch modes">
+        {s.hourly_modes.map((m, i) => (
+          <li key={i} title={`${labels[i] ?? `+${i} h`}: ${MODE_LABEL[m]}`} className={`rounded px-0.5 py-1 text-center text-ink ${m !== s.base_mode ? 'ring-1 ring-ink-2' : ''}`}
+            style={{ background: `color-mix(in srgb, ${MODE_COLOR[m]} 45%, transparent)` }}>
+            <div className="tabular-nums text-ink-3">{labels[i] ?? i}</div><div className="font-semibold">{MODE_LABEL[m].split(' ')[0]}</div>
+          </li>))}
+      </ol>
+      <p className="mt-2 text-xs text-ink-3">
+        Schedule totals: water shortfall {m3(s.water_shortfall_m3)} · unserved {mwh(s.electricity_unserved_wh, 2)} · spill {m3(s.spill_m3)} ·
+        net exchange {signedMwh(s.net_export_wh)} · upper at +24 h {mcm(s.upper_storage_end_m3)}. Each hour tries every automatic mode and
+        finishes the day on {MODE_LABEL[s.base_mode]}; a one-step rollout improvement, not a global optimum.
+      </p>
+    </Card>
+  );
+}
+
 function ForecastView({ f, stale }: { f: Forecast; stale: boolean }) {
   const s = forecastSeries(f);
   const ranked = rankCandidates(f.candidates);
@@ -64,6 +91,7 @@ function ForecastView({ f, stale }: { f: Forecast; stale: boolean }) {
         <p className="mt-1 text-sm text-ink-2">{rec.rationale}</p>
         <p className="mt-1 text-xs text-ink-3">Ranking order: {rec.ranking_order.map(k => RANKING_LABEL[k] ?? k).join(' → ')}. Issued for {istLabel(f.issued_at_utc)} onward from history since {istLabel(f.history_start_utc)}.</p>
       </div>
+      {f.schedule && <ScheduleCard s={f.schedule} labels={s.labels} />}
       <Card icon={ListOrdered} title="Modes under the same forecast" subtitle="Lower is better on each key, compared in order; equal keys share a rank">
         <table className={TABLE} aria-label="Forecast mode ranking">
           <thead><tr><th>Rank</th><th>Mode</th><th>Validation</th><th>Water shortfall</th><th>Unserved electricity</th><th>Spill</th><th>Net exchange</th><th>Pump energy</th><th>Upper at +24 h</th><th>Lower at +24 h</th></tr></thead>

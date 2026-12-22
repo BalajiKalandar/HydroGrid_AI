@@ -3,6 +3,16 @@
 Updated 2026-12-21 after the user authorized an all-Docker stack and deferred
 pgvector.
 
+## Forecast schedule and DR-002 follow-ups — 2026-12-22
+
+- **Hourly schedule.** Forecasts carry an advisory hourly mode schedule: each hour tries every automatic mode and
+  finishes the day on the best fixed mode (one-step policy rollout). It never ranks worse than that fixed mode, but it
+  is not a global optimum, manual fractions are not searched, and it adds about 0.5 s per forecast.
+- **District meters and tanks.** MZN001/IND001 flow is metered downstream of the service tanks (refill excluded,
+  tank release included). Before this fix, refill after the SCN-010 outage raised a false leak alarm.
+- Stale M5 notes below: terrain (F6 DEM), Three.js twins (F3), code splitting and inspection/anomaly tabs (M6) are
+  now built; see FRONTEND_PROGRESS.md.
+
 ## B5–B8 central assistant — 2026-12-22 (branch `feature/advanced-central-intelligence`)
 
 - **Intents.** Intents and entities are keyword and regex rules. Unusual phrasing can route to

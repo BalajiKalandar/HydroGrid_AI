@@ -120,6 +120,26 @@ class ForecastRecommendation(Contract):
     rationale: str = Field(min_length=1)
 
 
+class ForecastSchedule(Contract):
+    """Advisory hourly mode schedule (policy rollout on the best fixed mode); never executable."""
+    hourly_modes: list[Literal['water_priority', 'grid_priority', 'hybrid']] = Field(min_length=24, max_length=24)
+    base_mode: Literal['water_priority', 'grid_priority', 'hybrid']
+    changed_hours: int = Field(ge=0, le=24, strict=True)
+    requires_human_approval: Literal[True]
+    executable: Literal[False]
+    feasible: Literal[True]
+    rejection_reason: None
+    ranking_key: list[FiniteFloat] = Field(min_length=6, max_length=6)
+    upper_storage_end_m3: Nonnegative
+    lower_storage_end_m3: Nonnegative
+    net_export_wh: FiniteFloat
+    pump_energy_wh: Nonnegative
+    water_shortfall_m3: Nonnegative
+    electricity_unserved_wh: Nonnegative
+    spill_m3: Nonnegative
+    validation: ForecastValidation
+
+
 class ForecastResult(Contract):
     schema_version: Literal['1.0.0']
     forecast_id: UUID
@@ -144,6 +164,7 @@ class ForecastResult(Contract):
     validation: ForecastValidation
     solvers: dict[str, str]
     recommendation: ForecastRecommendation
+    schedule: ForecastSchedule | None = None
     limitations: list[str] = Field(min_length=1)
 
     @model_validator(mode='after')
@@ -161,6 +182,10 @@ class ForecastResult(Contract):
                 raise ValueError('Candidate feasibility must be explicit')
         if not any(c.feasible and c.dispatch_mode == self.recommendation.dispatch_mode for c in self.candidates):
             raise ValueError('Recommendation must select a validated candidate')
+        if self.schedule:
+            base = next(c for c in self.candidates if c.dispatch_mode == self.schedule.base_mode)
+            if not base.feasible or self.schedule.ranking_key > base.ranking_key:
+                raise ValueError('Schedule must not rank worse than its base fixed mode')
         return self
 
 

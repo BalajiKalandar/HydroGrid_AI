@@ -28,8 +28,10 @@ LIMITATIONS = [
     'Current equipment/grid outages persist throughout the horizon; no future fault plans, recoveries or demand overrides are read.',
     'Unmetered leaks are not inferred from injected truth; unexpected faults and rainfall changes are not predicted.',
     'Electrical and hydraulic networks retain labelled simplified fallbacks; AC voltage and pressure feasibility are not established.',
-    'Recommendation compares fixed dispatch modes, not a globally optimal hourly schedule. Human review required; no actuation.',
+    'Recommendation compares fixed dispatch modes. The hourly schedule is a one-step policy-rollout improvement on the best '
+    'fixed mode (never ranked worse than it), not a globally optimal schedule. Human review required; no actuation.',
 ]
+AUTOMATIC = ('water_priority', 'grid_priority', 'hybrid')
 
 
 def _known_scenario(req, start):
@@ -89,14 +91,24 @@ def _prepare(req):
     return ctx, initial, rows
 
 
-def _candidate(ctx, initial, rows, mode, fraction, objective):
-    ctx = deepcopy(ctx)
-    ctx['request'] = ctx['request'].model_copy(update={'dispatch_mode': mode,
-        'manual_pump_fraction': fraction if mode == 'manual' else None})
-    state, steps = dict(initial), []
-    for i, row in enumerate(rows):
-        record, state = step(ctx, i, row, state)  # independently validates both reservoirs, transit and electricity
+def _roll(ctx, rows, state, modes, fraction, first=0):
+    """Run hours first.. with modes[i] for hour i; ctx is copied, so callers can branch from a shared prefix."""
+    ctx, steps = deepcopy(ctx), []
+    base = ctx['request']
+    for i in range(first, len(rows)):
+        mode = modes[i]
+        ctx['request'] = base.model_copy(update={'dispatch_mode': mode, 'manual_pump_fraction': fraction if mode == 'manual' else None})
+        record, state = step(ctx, i, rows[i], state)  # independently validates both reservoirs, transit and electricity
         steps.append(record)
+    return steps, state
+
+
+def _candidate(ctx, initial, rows, mode, fraction, objective):
+    steps, state = _roll(ctx, rows, dict(initial), [mode] * len(rows), fraction)
+    return _summary(ctx, rows, steps, state, objective, mode), steps
+
+
+def _summary(ctx, rows, steps, state, objective, mode):
     total = lambda field: sum(s[field] for s in steps)
     essential_water = sum(s['supply'][k]['shortfall_m3'] for s in steps for k in ('environment', 'municipal'))
     essential_power = sum(s['load_unserved_w'][k] for s in steps
@@ -117,7 +129,37 @@ def _candidate(ctx, initial, rows, mode, fraction, objective):
         upper_storage_end_m3=state['upper_m3'], lower_storage_end_m3=state['lower_m3'],
         net_export_wh=net, pump_energy_wh=total('pump_power_w'), water_shortfall_m3=all_water,
         electricity_unserved_wh=all_power, spill_m3=spill, validation=validation)
-    return summary, steps
+    return summary
+
+
+def _schedule(ctx, initial, rows, base_mode, base_summary, objective):
+    """Hour by hour, keep the chosen prefix and try each automatic mode for this hour, finishing with the base mode.
+
+    Choosing the base mode reproduces the incumbent rollout, so the ranking key never gets worse than the best
+    fixed mode. Ties keep the incumbent choice. Advisory only.
+    """
+    modes, prefix, state = [base_mode] * len(rows), [], dict(initial)
+    best = base_summary['ranking_key']
+    for h in range(len(rows)):
+        choice = modes[h]
+        for mode in AUTOMATIC:
+            if mode == modes[h]:
+                continue
+            trial = modes[:h] + [mode] + [base_mode] * (len(rows) - h - 1)
+            try:
+                tail, end = _roll(ctx, rows, dict(state), trial, None, first=h)
+            except SimulationValidationError:
+                continue
+            key = _summary(ctx, rows, prefix + tail, end, objective, mode)['ranking_key']
+            if key < best:
+                best, choice = key, mode
+        modes[h] = choice
+        done, state = _roll(ctx, rows[:h + 1], state, modes, None, first=h)  # commit this hour only
+        prefix += done
+    summary = _summary(ctx, rows, prefix, state, objective, 'hybrid')
+    summary.pop('dispatch_mode')
+    return dict(hourly_modes=modes, base_mode=base_mode, changed_hours=sum(m != base_mode for m in modes),
+                requires_human_approval=True, executable=False, **summary), prefix
 
 
 def forecast(request):
@@ -138,6 +180,9 @@ def forecast(request):
         raise SimulationValidationError('Requested forecast mode failed engineering validation', {})
     eligible = [s for s in summaries if s['feasible']]
     recommended = min(eligible, key=lambda s: s['ranking_key'])
+    schedule = None
+    if recommended['dispatch_mode'] in AUTOMATIC:
+        schedule, _ = _schedule(ctx, initial, rows, recommended['dispatch_mode'], recommended, req.objective)
     steps = traces[req.dispatch_mode]
     points = [dict(timestamp_utc=s['timestamp_utc'], interval_end_utc=s['interval_end_utc'],
         upper_storage_m3=s['upper_storage_end_m3'], lower_storage_m3=s['lower_storage_end_m3'],
@@ -162,4 +207,5 @@ def forecast(request):
             ranking_order=['essential_water_shortfall_m3', 'essential_electricity_unserved_wh', 'total_water_shortfall_m3',
                 'total_electricity_unserved_wh', 'total_spill_m3', 'objective_penalty'],
             rationale='Lowest lexicographic shortage/spill/objective score among validated fixed modes under identical forecast inputs.'),
+        schedule=schedule,
         limitations=LIMITATIONS)

@@ -200,3 +200,20 @@ def test_assistant_forecast_tool_is_cited_hypothesis_and_needs_history():
     assert all(a['executable'] is False and a['requires_human_approval'] for a in out['recommended_actions'])
     early = assess('forecast tomorrow', r['simulation_run_id'], 10, ev, created_at=T)
     assert any('insufficient history' in f['statement'] for f in early['findings'])
+
+
+def test_hourly_schedule_is_advisory_and_never_worse_than_its_base_mode():
+    """Policy rollout keeps the base mode unless an hour strictly improves the lexicographic key."""
+    for scenario, step in (('SCN-001', 23), ('SCN-004', 40)):
+        out = forecast(forecast_input(result(scenario), step))
+        ForecastResult.model_validate(out)
+        s = out['schedule']
+        base = next(c for c in out['candidates'] if c['dispatch_mode'] == s['base_mode'])
+        assert s['base_mode'] == out['recommendation']['dispatch_mode']
+        assert s['ranking_key'] <= base['ranking_key']
+        assert s['requires_human_approval'] is True and s['executable'] is False
+        assert s['changed_hours'] == sum(m != s['base_mode'] for m in s['hourly_modes'])
+        assert s['validation']['passed'] and max(s['validation']['max_abs_residual'].values()) < 1e-6
+        if s['changed_hours'] == 0:
+            assert s['ranking_key'] == base['ranking_key']
+    assert out['schedule']['changed_hours'] > 0 and out['schedule']['ranking_key'] < base['ranking_key']

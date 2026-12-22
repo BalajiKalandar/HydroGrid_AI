@@ -367,3 +367,11 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
   (`:25174`) to `CORS_ORIGINS` through compose environment, not through API code.
 - The visual-check and acceptance selectors were preserved (button names via `aria-label`, `select[aria-label="Simulation run"]`,
   `input[aria-label="Simulation hour"]`, "Saved comparisons", tab roles, "API ready", single-line text "Main TRF 30 MVA").
+
+## Tanks on the map and forecast schedule (2026-12-22)
+
+- **Service tanks on the GIS map**: SRV001–005 fill opacity follows the DR-002 level of their aggregate (municipal or
+  industrial); the label reads "Tank n %" or "Supplying from tank n %" and the asset alerts when release reaches the reserve.
+- **Hourly mode schedule** (Operations forecast panel): 24 cells, one per forecast hour, coloured *and* labelled by mode;
+  hours that differ from the base fixed mode are outlined. Totals, "requires human approval" and "not executable" badges.
+  Hidden when the backend sends no `schedule` (e.g. manual forecasts).

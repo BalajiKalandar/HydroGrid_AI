@@ -183,8 +183,15 @@ def test_complete_outage_stops_pumped_delivery_and_keeps_the_water_in_storage():
             for name, st in s['pumping_stages'].items():
                 assert st['flow_m3_s'] == 0 or st['lift_m'] == 0, name  # only gravity flow could continue
             for c in PUMPED:
-                assert s['supply'][c]['delivered_m3'] == 0
-                assert s['supply'][c]['shortfall_m3'] == pytest.approx(s['supply'][c]['target_delivery_m3'])
+                v = s['supply'][c]
+                # DR-002: only service-tank water (gravity, no pumping power) reaches users; nothing is withdrawn for it.
+                assert v['withdrawal_m3'] == 0
+                if v.get('tank_release_m3', 0) > 0:
+                    assert 'water_supplied_from_service_tanks' in s['reasons'] and v['delivered_m3'] > 0
+                else:
+                    assert v['delivered_m3'] == 0
+                assert v['delivered_m3'] + v['shortfall_m3'] == pytest.approx(v['target_delivery_m3'])
+            assert s['supply']['agricultural']['delivered_m3'] == 0  # irrigation has no tank
             env = s['supply']['environment']
             assert env['delivered_m3'] == pytest.approx(env['target_delivery_m3'])  # gravity release continues
             assert s['supply_withdrawal_m3'] == pytest.approx(env['withdrawal_m3'])
