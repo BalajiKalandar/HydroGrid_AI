@@ -431,6 +431,12 @@ changed.
   contracts **12 passed**, web **9 passed**, workspace build passed.
 - **Clean-start acceptance (`hydrogrid-dr001-fresh`).** **13/13**, with the visual check at 12
   screenshots and 0 issues.
+- **Integration with current `main` (`48fa87c`: F4, F5).** Merged into this branch without conflicts.
+  - Python 208, API 18, contracts 12, web **15**, and the build all pass.
+  - The frontend check suite (`check-frontend` + twins + intelligence + hydraulics): 18 screenshots, no
+    console or page errors.
+  - Two F5 assertions fail by design, because they encode pre-DR-001 behaviour; see BACKEND_API.md.
+  - F5 reads the deprecated `simplified_*` aliases, which this branch keeps for that reason.
 
 ### Downstream impact
 

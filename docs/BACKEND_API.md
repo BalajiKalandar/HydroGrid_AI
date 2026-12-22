@@ -170,6 +170,12 @@ of the simulation, not errors.
     (dynamic lift)".
   - The fixture `lib/fixtures/hydraulics.json` predates DR-001.
   - The aliases will be removed only after the UI no longer reads them.
+  - `tools/frontend-stack/check-hydraulics.mjs` asserts two pre-DR-001 behaviours that no longer occur
+    by design: the "pumping energy gap" note (WNTR now equals the engine) and "pumping power not
+    served" at SCN-010 hour 13 (E1 now stops pumped delivery, and the view shows 0 L/s and 0 kW).
+    Please update those two assertions.
+  - Integration run on the merged tree (`hydrogrid-dr001-fresh`): 18 screenshots, no console or page
+    errors; those 2 assertions were the only issues.
 
 **Contracts** (`packages/contracts/src/v1.ts`):
 - `simulationStep` gains the optional fields listed above.
