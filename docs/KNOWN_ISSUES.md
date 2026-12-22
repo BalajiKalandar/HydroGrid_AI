@@ -3,6 +3,24 @@
 Updated 2026-12-21 after the user authorized an all-Docker stack and deferred
 pgvector.
 
+## B5–B8 central assistant — 2026-12-22 (branch `feature/advanced-central-intelligence`)
+
+- **Intents.** Intents and entities are keyword and regex rules. Unusual phrasing can route to
+  knowledge-only; the missing run evidence is then reported, not guessed.
+- **Number check.** The check on LLM numbers is conservative. It rejects derived values such as ratios,
+  even correct ones; in the live run 1 of 12 answers was rejected this way. The fallback is deterministic
+  and grounded but terse.
+- **Unanswerable questions without an LLM.** If an in-domain question has no answer in the corpus, the
+  deterministic path quotes the nearest sections instead of declining.
+- **Evaluation size.** The B8 set is small (12 retrieval queries, 14 answer cases) and synthetic.
+  Its numbers are counts, not accuracy.
+- **Concurrent turns.** Two simultaneous questions on the same conversation can collide on the turn index;
+  the second returns an error. The UI should send one question at a time per conversation.
+- **Unaccounted-water pumping energy.** It includes normal distribution losses, so it is an upper bound for
+  any leak share.
+- **Pre-DR-001 runs.** Runs persisted before DR-001 have no per-stage pumping data. Re-run them to get the
+  pumping breakdown.
+
 ## B4 engineering knowledge RAG — 2026-12-22 (branch `feature/advanced-central-intelligence`)
 
 - Retrieval quality is measured in B8, not assumed. A dense paragraph that mixes several limits can rank
