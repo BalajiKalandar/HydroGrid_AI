@@ -1,5 +1,25 @@
 ﻿# Development status
 
+## Backend B3a track — 2026-12-22
+
+Opt-in AC load-flow verification (`ac_load_flow: true`, pandapower 3.5.6) on a provisional representative
+network: per-step voltages, branch loading, AC losses and point-of-connection exchange, with breaches
+reported, never corrected. Non-convergence rejects the run (no fallback). WNTR hydraulics not started.
+Details in [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md).
+
+## Backend B2 track — 2026-12-22
+
+Causal 24 h synthetic forecasts (`POST /api/runs/:runId/forecast`) with fixed-mode advisory dispatch
+ranking, assistant forecast evidence and future-erasure tests. Advisory only; nothing persisted or
+actuated. Details in [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md).
+
+## Backend B1 track — 2026-12-22
+
+Optional LangChain/LangGraph assistant on `feature/backend-intelligence` preserves deterministic
+fallback, citations and approval-gated engineering actions. Anthropic selected, shared integration
+approved/implemented; live Anthropic inference verified 2026-12-22. See [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md) for tests
+and [BACKEND_API.md](BACKEND_API.md) for the backward-compatible frontend handoff.
+
 ## pgvector enabled — 2026-12-22
 
 By user instruction pgvector is no longer deferred ([ADR 0009](adr/0009-enable-pgvector-extension.md)). The `db`

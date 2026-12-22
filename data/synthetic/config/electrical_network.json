@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_version": "HG001-electrical-network-v0.1.0-provisional",
+  "provenance": "synthetic_assumed",
+  "status": "provisional_screening_parameters_not_approved",
+  "description": "Representative balanced three-phase AC network used only by the optional AC load-flow verification (B3). Topology follows the accepted asset registry (BUS001 11 kV pooling bus, TRF001 main transformer, BUS002 33 kV bus, TRF002/TRF003 distribution transformers, GRD001 grid point of connection). Line lengths are straight-line distances between registry representative coordinates. Impedances, transformer losses, power factors, the load split and the tie-switch rule are provisional screening assumptions, not surveyed, rated or approved values.",
+  "solver": {
+    "library": "pandapower",
+    "algorithm": "nr",
+    "init": "flat",
+    "tolerance_mva": 1e-09,
+    "max_iteration": 30,
+    "active_residual_tolerance_w": 1.0,
+    "reactive_residual_tolerance_var": 1.0
+  },
+  "slack": {"bus": "GRD001", "vm_pu": 1.0, "va_degree": 0.0},
+  "buses": [
+    {"id": "GRD001", "vn_kv": 33.0, "asset_code": "HG001-P3-GRD001", "note": "Grid point of connection; external grid modelled as an ideal slack"},
+    {"id": "BUS002", "vn_kv": 33.0, "asset_code": "HG001-P3-BUS002", "note": "33 kV regional bus"},
+    {"id": "BUS001", "vn_kv": 11.0, "asset_code": "HG001-P3-BUS001", "note": "11 kV pooling bus: hydro, floating PV, return pumps, station auxiliaries, water infrastructure"},
+    {"id": "DIST1_LV", "vn_kv": 11.0, "asset_code": null, "note": "Provisional internal node: TRF002 secondary"},
+    {"id": "DIST2_LV", "vn_kv": 11.0, "asset_code": null, "note": "Provisional internal node: TRF003 secondary"}
+  ],
+  "lines": [
+    {"id": "BUS002-GRD001", "from_bus": "BUS002", "to_bus": "GRD001", "length_km": 3.059, "r_ohm_per_km": 0.12, "x_ohm_per_km": 0.36, "c_nf_per_km": 10.0, "max_i_ka": 0.6},
+    {"id": "BUS002-TRF002", "from_bus": "BUS002", "to_bus": "TRF002_HV", "length_km": 1.082, "r_ohm_per_km": 0.16, "x_ohm_per_km": 0.38, "c_nf_per_km": 10.0, "max_i_ka": 0.3},
+    {"id": "BUS002-TRF003", "from_bus": "BUS002", "to_bus": "TRF003_HV", "length_km": 1.421, "r_ohm_per_km": 0.16, "x_ohm_per_km": 0.38, "c_nf_per_km": 10.0, "max_i_ka": 0.3}
+  ],
+  "transformers": [
+    {"id": "TRF001", "asset_code": "HG001-P3-TRF001", "hv_bus": "BUS002", "lv_bus": "BUS001", "sn_mva": 30.0, "vn_hv_kv": 33.0, "vn_lv_kv": 11.0, "vk_percent": 10.0, "vkr_percent": 0.4, "pfe_kw": 25.0, "i0_percent": 0.1},
+    {"id": "TRF002", "asset_code": "HG001-P3-TRF002", "hv_bus": "TRF002_HV", "lv_bus": "DIST1_LV", "sn_mva": 10.0, "vn_hv_kv": 33.0, "vn_lv_kv": 11.0, "vk_percent": 8.0, "vkr_percent": 0.6, "pfe_kw": 12.0, "i0_percent": 0.15},
+    {"id": "TRF003", "asset_code": "HG001-P3-TRF003", "hv_bus": "TRF003_HV", "lv_bus": "DIST2_LV", "sn_mva": 10.0, "vn_hv_kv": 33.0, "vn_lv_kv": 11.0, "vk_percent": 8.0, "vkr_percent": 0.6, "pfe_kw": 12.0, "i0_percent": 0.15}
+  ],
+  "transformer_hv_terminals": [
+    {"id": "TRF002_HV", "vn_kv": 33.0, "note": "Provisional internal node: TRF002 primary terminal"},
+    {"id": "TRF003_HV", "vn_kv": 33.0, "note": "Provisional internal node: TRF003 primary terminal"}
+  ],
+  "tie_switch": {"between": ["DIST1_LV", "DIST2_LV"], "normally_open": true, "closes_when": "exactly_one_distribution_transformer_out_of_service", "note": "Provisional switching rule consistent with the active-power model, which pools the capacity of available distribution transformers"},
+  "generators": {
+    "hydro": {"bus": "BUS001", "power_factor": 1.0},
+    "solar": {"bus": "BUS001", "power_factor": 1.0}
+  },
+  "loads": {
+    "return_pump": {"split": {"BUS001": 1.0}, "power_factor": 0.95},
+    "station_auxiliary": {"split": {"BUS001": 1.0}, "power_factor": 0.9},
+    "water_infrastructure": {"split": {"BUS001": 1.0}, "power_factor": 0.9},
+    "residential": {"split": {"DIST1_LV": 0.5, "DIST2_LV": 0.5}, "power_factor": 0.95},
+    "commercial": {"split": {"DIST1_LV": 0.5, "DIST2_LV": 0.5}, "power_factor": 0.95},
+    "industrial": {"split": {"DIST1_LV": 0.5, "DIST2_LV": 0.5}, "power_factor": 0.95},
+    "agricultural": {"split": {"DIST1_LV": 0.5, "DIST2_LV": 0.5}, "power_factor": 0.95}
+  }
+}

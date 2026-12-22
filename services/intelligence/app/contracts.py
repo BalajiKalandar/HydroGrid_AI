@@ -1,7 +1,7 @@
 """Python runtime counterparts of packages/contracts/src/v1.ts (no second root contract package)."""
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, StrictBool, model_validator
 import re
 from datetime import datetime
 
@@ -54,6 +54,8 @@ class RunRequest(Contract):
     duration_hours: int = Field(ge=1, le=72, strict=True)
     start_utc: str
     manual_pump_fraction: FiniteFloat | None = Field(default=None, ge=0, le=1)
+    # B3: opt-in AC load-flow verification of the committed dispatch (provisional network); default off.
+    ac_load_flow: StrictBool = False
 
     @model_validator(mode='after')
     def valid_request(self):

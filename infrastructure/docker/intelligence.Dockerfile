@@ -3,7 +3,7 @@ FROM python:3.11-slim-bookworm AS dependencies
 RUN pip install --no-cache-dir uv==0.11.16
 WORKDIR /workspace/services/intelligence
 COPY services/intelligence/pyproject.toml services/intelligence/uv.lock ./
-RUN uv sync --locked --python /usr/local/bin/python
+RUN uv sync --locked --extra ai --extra power --python /usr/local/bin/python
 
 # Runtime GIS wheels need native libexpat. No TLS or package-hash bypass.
 FROM python:3.11-bookworm

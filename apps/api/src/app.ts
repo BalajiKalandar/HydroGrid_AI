@@ -9,11 +9,13 @@ import { IntegrityError, imageObjectKey, inspectionEvaluation, listAssessments, 
 import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
+import { projectForecastHistory } from "./services/forecast.js";
 
 export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[] };
 class NotFound extends Error {}
 class Forbidden extends Error {}
 class Unavailable extends Error {}
+class InsufficientHistory extends Error {}
 const uuid = z.string().uuid();
 const route = (handler: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => handler(req, res).catch(next);
@@ -60,6 +62,20 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     res.json(await listRuns(pool, q));
   }));
   app.get("/api/runs/:runId", route(async (req, res) => res.json(found(await getRun(pool, uuid.parse(req.params.runId)), "Run"))));
+  app.post("/api/runs/:runId/forecast", route(async (req, res) => {
+    const id = uuid.parse(req.params.runId);
+    const q = v1.forecastRequest.parse(req.body);
+    const run = found(await getRun(pool, id), "Run");
+    if (q.as_of_step > run.duration_hours - 1)
+      throw new InsufficientHistory(`Run has ${run.duration_hours} completed steps; as_of_step must be at most ${run.duration_hours - 1}`);
+    // SQL bounds the source data: no future history, summaries or fault plans cross the service boundary.
+    const history = projectForecastHistory(await getSteps(pool, id, q.as_of_step - 23, q.as_of_step));
+    const dispatch_mode = q.dispatch_mode ?? run.dispatch_mode;
+    const input = v1.forecastInput.parse({schema_version:"1.0.0",simulation_run_id:id,scenario_id:run.scenario_id,
+      as_of_step:q.as_of_step,dispatch_mode,objective:q.objective,history,
+      manual_pump_fraction:dispatch_mode==="manual" ? (q.manual_pump_fraction ?? run.manual_pump_fraction ?? null) : null});
+    res.json(await intelligence.forecast(input)); // advisory, no persistence, events or actuation
+  }));
   app.get("/api/runs/:runId/steps", route(async (req, res) => {
     const id = uuid.parse(req.params.runId);
     const q = z.object({ from: z.coerce.number().int().min(0).default(0), to: z.coerce.number().int().min(0).max(71).default(71) }).parse(req.query);
@@ -154,6 +170,7 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof ZodError) return res.status(400).json({ error: "invalid_request", issues: error.issues });
     if (error instanceof NotFound) return res.status(404).json({ error: "not_found", message: error.message });
+    if (error instanceof InsufficientHistory) return res.status(422).json({ error: "insufficient_history", message: error.message });
     if (error instanceof Forbidden) return res.status(403).json({ error: "forbidden", message: error.message });
     if (error instanceof Unavailable) return res.status(503).json({ error: "unavailable", message: error.message });
     if (error instanceof IntegrityError) return res.status(502).json({ error: "integrity_check_failed", message: error.message });

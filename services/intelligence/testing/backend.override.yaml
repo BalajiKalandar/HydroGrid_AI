@@ -1,0 +1,17 @@
+# Always combine with root docker-compose.yml and -p hydrogrid-backend-b1.
+# No frontend service is started; generated data and all infrastructure volumes are project-local.
+services:
+  api:
+    ports: !override ["127.0.0.1:33001:3001"]
+  intelligence:
+    ports: !override ["127.0.0.1:38000:8000"]
+    volumes: !override
+      - backend_generated:/workspace/data/generated
+  db:
+    ports: !override ["127.0.0.1:35440:5432"]
+  minio:
+    ports: !override ["127.0.0.1:39000:9000", "127.0.0.1:39001:9001"]
+  mqtt:
+    ports: !override ["127.0.0.1:31883:1883"]
+volumes:
+  backend_generated:

@@ -20,6 +20,8 @@ export const runRequest = z.object({
   schema_version:schemaVersion, scenario_id:scenarioId, dispatch_mode:mode,
   duration_hours:z.number().int().min(1).max(72), start_utc:utc,
   manual_pump_fraction:z.number().min(0).max(1).optional(),
+  /** B3: opt-in AC load-flow verification of the committed dispatch on a provisional network. */
+  ac_load_flow:z.boolean().optional(),
 }).strict().refine(v=>v.dispatch_mode!=="manual" || v.manual_pump_fraction!==undefined, "Manual mode requires pump fraction");
 export type RunRequest = z.infer<typeof runRequest>;
 export const geometry = z.discriminatedUnion("type", [
@@ -73,10 +75,21 @@ export const simulationStep = z.object({
 }).passthrough().refine(s=>!(s.import_w>0 && s.export_w>0),"Simultaneous import and export");
 export type SimulationStep = z.infer<typeof simulationStep>;
 const ledger = z.record(z.union([finite,z.record(finite)]));
+const count = z.number().int().nonnegative();
+/** Present only when the run requested ac_load_flow. Reports breaches; never changes the dispatch ledger. */
+export const acSummary = z.object({
+  solver:z.string().min(1),network_status:z.string().min(1),steps_solved:count,steps_de_energised:count,
+  steps_with_violations:count,steps_with_warnings:count,violation_counts:z.record(count),
+  min_voltage_pu:finite.nullable(),max_voltage_pu:finite.nullable(),
+  max_line_loading_fraction:finite.nullable(),max_transformer_loading_fraction:finite.nullable(),
+  ac_losses_wh:finite,simplified_losses_wh:finite,ac_net_export_wh:finite,max_abs_pcc_delta_vs_simplified_w:finite,
+  max_abs_residual_active_w:finite,max_abs_residual_reactive_var:finite,
+}).strict();
+export type AcSummary = z.infer<typeof acSummary>;
 export const simulationSummary = z.object({
   energy_wh:ledger,water_m3:ledger,storage_m3:z.record(finite),
   steps_with_unserved_load:z.number().int().nonnegative(),steps_with_water_shortfall:z.number().int().nonnegative(),
-  flags:z.array(z.string()),reasons:z.array(z.string()),
+  flags:z.array(z.string()),reasons:z.array(z.string()),electrical_ac:acSummary.optional(),
 }).strict();
 export const simulationResult = z.object({
   schema_version:schemaVersion,case_id:z.literal("HG-001"),dataset_version:z.string().min(1),simulation_run_id:z.string().uuid(),
@@ -176,3 +189,53 @@ export const aiAssessment = z.object({
 }).strict().refine(a=>{ const known=new Set(a.evidence_refs.map(e=>e.evidence_id)); return a.findings.every(f=>f.evidence_refs.every(r=>known.has(r))); },
   "Every finding must cite evidence retrieved in this assessment");
 export type AiAssessment = z.infer<typeof aiAssessment>;
+
+// ---- B2: causal forecast exchange (synthetic history, not realized future forcing)
+export const forecastRequest = z.object({
+  as_of_step:z.number().int().min(23).max(71), dispatch_mode:mode.optional(),
+  manual_pump_fraction:finite.min(0).max(1).optional(),
+  objective:z.enum(["balanced","water_security","grid_exchange"]).default("balanced"),
+}).strict();
+const forecastLoads = z.object({residential:nonNegative,commercial:nonNegative,industrial:nonNegative,
+  agricultural:nonNegative,station_auxiliary:nonNegative,water_infrastructure:nonNegative}).strict();
+const forecastWater = z.object({environment:nonNegative,municipal:nonNegative,industrial:nonNegative,agricultural:nonNegative}).strict();
+export const forecastHistory = z.object({
+  step_index:z.number().int().min(0).max(71),timestamp_utc:utc,interval_end_utc:utc,
+  upper_storage_start_m3:nonNegative,upper_storage_end_m3:nonNegative,lower_storage_end_m3:nonNegative,
+  transit_to_upper_end_m3:nonNegative,transit_to_lower_end_m3:nonNegative,upper_recycled_end_m3:nonNegative,
+  natural_inflow_m3:nonNegative,rainfall_mm:nonNegative,poa_w_m2:nonNegative,air_temperature_c:finite,upper_evaporation_m3:nonNegative,
+  load_demand_w:forecastLoads,water_demand_m3:forecastWater,hydro_unit_status:z.array(unitStatus).length(2),
+  pump_unit_status:z.array(unitStatus).length(2),distribution_transformers_available:z.number().int().min(0).max(2),grid_outage:z.boolean(),
+}).strict().refine(h=>Date.parse(h.timestamp_utc)%3600000===0 && Date.parse(h.interval_end_utc)-Date.parse(h.timestamp_utc)===3600000,"History must be hourly")
+  .refine(h=>h.upper_recycled_end_m3<=h.upper_storage_end_m3,"Recycled volume exceeds upper storage");
+export const forecastInput = z.object({
+  schema_version:schemaVersion,simulation_run_id:z.string().uuid(),scenario_id:scenarioId,
+  as_of_step:z.number().int().min(23).max(71),dispatch_mode:mode,manual_pump_fraction:finite.min(0).max(1).nullable().default(null),
+  objective:z.enum(["balanced","water_security","grid_exchange"]).default("balanced"),history:z.array(forecastHistory).length(24),
+}).strict().refine(v=>v.dispatch_mode!=="manual" || v.manual_pump_fraction!==null,"Manual forecast requires pump fraction")
+  .refine(v=>v.history.every((h,i)=>h.step_index===v.as_of_step-23+i && (i===0 || h.timestamp_utc===v.history[i-1].interval_end_utc)),"History must end at cutoff with 24 contiguous hours");
+export type ForecastInput = z.infer<typeof forecastInput>;
+export const forecastPoint = z.object({timestamp_utc:utc,interval_end_utc:utc,upper_storage_m3:nonNegative,lower_storage_m3:nonNegative,
+  inflow_m3_s:nonNegative,hydro_generation_w:nonNegative,solar_generation_w:nonNegative,electricity_demand_w:nonNegative,
+  water_demand_m3_s:nonNegative,pump_power_w:nonNegative}).strict();
+const forecastValidation = z.object({passed:z.literal(true),max_abs_residual:z.object({
+  residual_upper_m3:nonNegative,residual_lower_m3:nonNegative,residual_system_m3:nonNegative,
+  residual_supply_ledger_m3:nonNegative,residual_electricity_w:nonNegative}).strict()}).strict();
+const forecastCandidate = z.object({dispatch_mode:mode,feasible:z.boolean(),rejection_reason:z.string().nullable(),
+  ranking_key:z.array(finite).length(6).nullable(),upper_storage_end_m3:nonNegative.nullable(),lower_storage_end_m3:nonNegative.nullable(),
+  net_export_wh:finite.nullable(),pump_energy_wh:nonNegative.nullable(),water_shortfall_m3:nonNegative.nullable(),
+  electricity_unserved_wh:nonNegative.nullable(),spill_m3:nonNegative.nullable(),validation:forecastValidation.nullable(),
+}).strict().refine(c=>c.feasible ? c.validation!==null && c.ranking_key!==null && c.rejection_reason===null : c.validation===null && c.rejection_reason!==null,"Candidate feasibility must be explicit");
+export const forecastResult = z.object({
+  schema_version:schemaVersion,forecast_id:z.string().uuid(),simulation_run_id:z.string().uuid(),scenario_id:scenarioId,
+  as_of_step:z.number().int().min(23).max(71),issued_at_utc:utc,history_start_utc:utc,horizon_hours:z.literal(24),
+  model_version:z.string().min(1),input_sha256:sha256,code_sha256:sha256,provenance:z.literal("calculated"),
+  synthetic:z.literal(true),data_basis:z.literal("synthetic_simulation_history"),dispatch_mode:mode,manual_pump_fraction:finite.min(0).max(1).nullable(),
+  points:z.array(forecastPoint).length(24),steps:z.array(simulationStep).length(24),candidates:z.array(forecastCandidate).min(3).max(4),
+  initial_state:z.record(nonNegative),validation:forecastValidation,solvers:z.record(z.string()),limitations:z.array(z.string()).min(1),
+  recommendation:z.object({dispatch_mode:mode,objective:z.enum(["balanced","water_security","grid_exchange"]),
+    requires_human_approval:z.literal(true),executable:z.literal(false),ranking_order:z.array(z.string()).length(6),rationale:z.string().min(1)}).strict(),
+}).strict().refine(v=>v.points.every((p,i)=>Date.parse(p.timestamp_utc)===Date.parse(v.issued_at_utc)+i*3600000 && Date.parse(p.interval_end_utc)===Date.parse(p.timestamp_utc)+3600000
+  && p.timestamp_utc===v.steps[i].timestamp_utc && v.steps[i].step_index===i),"Forecast must be 24 consecutive hours starting at cutoff")
+  .refine(v=>v.candidates.some(c=>c.feasible && c.dispatch_mode===v.recommendation.dispatch_mode),"Recommendation must select a validated candidate");
+export type ForecastResult = z.infer<typeof forecastResult>;

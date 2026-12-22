@@ -56,6 +56,12 @@ class HttpEvidence:
     def inspections(self, asset_code=None): return self._get('/api/inspection/images', asset_code=asset_code)
     def graph(self): return self._get('/api/registry/graph')
 
+    def forecast(self, run_id, step):
+        request = urllib.request.Request(f'{self.base}/api/runs/{run_id}/forecast',
+            data=json.dumps({'as_of_step': step}).encode(), headers={'Content-Type': 'application/json'}, method='POST')
+        with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            return json.load(response)
+
 
 class LocalEvidence:
     """In-memory evidence with the same shapes as the API responses (tests and offline evaluation)."""
@@ -95,3 +101,10 @@ class LocalEvidence:
         return [{**i['image'], 'analysis': i['analysis']} for i in self.catalog['images'] if asset_code in (None, i['image']['asset_code'])]
 
     def graph(self): return self._graph
+
+    def forecast(self, run_id, step):
+        from ..forecast_contracts import project_history
+        from ..forecasting import forecast
+        return forecast(dict(schema_version='1.0.0', simulation_run_id=run_id, scenario_id=self.result['scenario_id'],
+            as_of_step=step, dispatch_mode=self.result['dispatch_mode'], manual_pump_fraction=self.result['manual_pump_fraction'],
+            history=project_history(self.result['steps'][step - 23:step + 1])))

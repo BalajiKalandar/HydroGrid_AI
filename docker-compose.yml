@@ -53,6 +53,13 @@ services:
       dockerfile: infrastructure/docker/intelligence.Dockerfile
     environment:
       API_URL: http://api:3001 # AI evidence tools read persisted evidence from the API (internal REST)
+      HG_LLM_PROVIDER: ${HG_LLM_PROVIDER:-disabled}
+      HG_LLM_MODEL: ${HG_LLM_MODEL:-claude-sonnet-5-5}
+      HG_LLM_TIMEOUT_SECONDS: ${HG_LLM_TIMEOUT_SECONDS:-15}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      HG_LLM_BASE_URL: ${HG_LLM_BASE_URL:-}
+      HG_LLM_API_KEY: ${HG_LLM_API_KEY:-}
     ports: ["127.0.0.1:8000:8000"]
     volumes:
       - ./data/generated:/workspace/data/generated
