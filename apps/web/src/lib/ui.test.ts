@@ -193,3 +193,42 @@ test('assistant answers say whether rules, an LLM, or a fallback produced them',
   assert.equal(authorship({ ...base, llm_used: false, limitations: [...base.limitations, 'LLM unavailable or output rejected; deterministic evidence assessment returned.'] }).label, 'rules · LLM fallback');
   assert.equal(authorship({ generated_by: 'langgraph_evidence_v1', provenance: 'ai_derived', limitations: ['x'], llm_used: true }).label, 'LLM explanation');
 });
+
+// ---- F5: hydraulic network verification (fixtures are real B3b API steps: SCN-001 hybrid, SCN-010 outage, SCN-009 leak)
+import { HYD_LIMITS, HYD_MAINS, HYD_ZONES, SURROGATE, assetCodeOf, hydOf, hydSeries, pressureBand, stagePower, velocityBand } from './hydraulics.ts';
+import { rerunRequest } from './rerun.ts';
+const hyd = JSON.parse(readFileSync(new URL('./fixtures/hydraulics.json', import.meta.url), 'utf8'));
+
+test('hydraulic view covers every engine element, groups mains into stages and sums to the engine total', () => {
+  assert.deepEqual(HYD_LIMITS, { pressureMinM: 15, pressureMaxM: 40, velocityWarningMs: 2 });
+  assert.deepEqual(SURROGATE, { headM: 30, efficiency: 0.75 });
+  const h = hydOf(hyd.hyd_normal as Step)!;
+  assert.deepEqual(HYD_MAINS.map(m => m.id).sort(), Object.keys(h.transmission).sort());
+  assert.deepEqual(HYD_ZONES.map(z => z.id).sort(), Object.keys(h.service).sort());
+  assert.deepEqual(HYD_MAINS.filter(m => m.stage === 'raw').map(m => m.id), ['WTP001_IN', 'ITP001_IN']);
+  assert.equal(HYD_MAINS.filter(m => m.stage === 'irrigation').length, 5);
+  assert.equal(HYD_MAINS.filter(m => m.stage === 'treated').length, 5);
+  assert.equal(assetCodeOf('WTP001_IN'), 'HG001-P4-WTP001'); assert.equal(assetCodeOf('MZN004'), 'HG001-P4-MZN004');
+  const stages = stagePower(h);
+  assert.ok(Math.abs(stages.raw + stages.treated + stages.irrigation - h.pumping_power_w) < 1e-6, 'stages sum to the engine total');
+  assert.ok(Math.abs(h.pumping_power_w - h.simplified_pumping_power_w - h.delta_vs_simplified.pumping_power_w) < 1e-6);
+  assert.equal(pressureBand(15), 'ok'); assert.equal(pressureBand(14.9), 'violation'); assert.equal(pressureBand(40.1), 'violation');
+  assert.equal(pressureBand(10, { requested_m3_s: 0, delivered_m3_s: 0, leak_m3_s: 0, pressure_m: 10 }), 'idle');
+  assert.equal(velocityBand(2), 'ok'); assert.equal(velocityBand(2.01), 'warning');
+  const s = hydSeries([hyd.hyd_normal, { step_index: 1 }] as Step[]);
+  assert.equal(s.minPressure[0], h.min_service_pressure_m); assert.equal(s.minPressure[1], null);
+});
+
+test('hydraulic fixtures carry the outage and leak cases the view must show', () => {
+  const outage = hydOf(hyd.hyd_outage as Step)!;
+  assert.deepEqual(outage.violations.map(v => v.kind), ['pumping_power_not_served']);
+  const leak = hydOf(hyd.hyd_leak as Step)!;
+  assert.ok(Object.values(leak.service).some(v => v.leak_m3_s > 0));
+});
+
+test('re-run with verification keeps the original request and existing flags', () => {
+  const run = { scenario_id: 'SCN-009', dispatch_mode: 'manual', duration_hours: 24, start_utc: '2025-01-15T00:00:00Z', manual_pump_fraction: 0.4,
+    request: { ac_load_flow: true } } as unknown as Parameters<typeof rerunRequest>[0];
+  assert.deepEqual(rerunRequest(run, 'hydraulic_network'), { schema_version: '1.0.0', scenario_id: 'SCN-009', dispatch_mode: 'manual', duration_hours: 24,
+    start_utc: '2025-01-15T00:00:00Z', manual_pump_fraction: 0.4, ac_load_flow: true, hydraulic_network: true });
+});
