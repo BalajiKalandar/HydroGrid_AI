@@ -34,6 +34,7 @@ function cesiumStatic(): Plugin {
 export default defineConfig({
   envDir: '../..',
   plugins: [react(), tailwindcss(), cesiumStatic()],
-  server: { host: '127.0.0.1', port: 5173, strictPort: true },
+  // HG_DEV_POLL=1 (tools/dev compose override): Windows bind mounts deliver no file events, so poll for HMR.
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, watch: process.env.HG_DEV_POLL ? { usePolling: true, interval: 300 } : undefined },
   build: { chunkSizeWarningLimit: 6000 },
 });

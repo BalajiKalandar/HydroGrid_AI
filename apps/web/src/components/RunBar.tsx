@@ -28,7 +28,7 @@ export function RunBar() {
           {!runs.data?.length && <option value="">No runs yet</option>}
           {runs.data?.map(r => (
             <option key={r.simulation_run_id} value={r.simulation_run_id}>
-              {r.scenario_id} · {MODE_LABEL[r.dispatch_mode]}{r.manual_pump_fraction != null ? ` ${Math.round(r.manual_pump_fraction * 100)}%` : ''} · {istLabel(r.start_utc)} · {r.duration_hours} h
+              {r.scenario_id} · {MODE_LABEL[r.dispatch_mode]}{r.manual_pump_fraction != null ? ` ${Math.round(r.manual_pump_fraction * 100)}%` : ''} · {istLabel(r.start_utc)} · {r.duration_hours} h{r.ac_load_flow ? ' · AC' : ''}{r.hydraulic_network ? ' · hydraulic' : ''}
             </option>
           ))}
         </select>

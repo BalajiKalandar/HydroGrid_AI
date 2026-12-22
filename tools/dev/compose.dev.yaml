@@ -1,0 +1,24 @@
+# Fast development: bind-mount source into the running images so most changes need no image rebuild.
+#   docker compose -f docker-compose.yml -f tools/dev/compose.dev.yaml up -d --wait
+# web:          Vite HMR with polling (edits in apps/web/src or packages/contracts/src appear in the browser).
+# intelligence: uvicorn --reload with polling (edits in services/intelligence/app reload in a few seconds).
+# api:          source mounted; run `docker compose restart api` after an API change (tsx starts in ~3 s).
+# Rebuild images (plain `docker compose up -d --build`) after dependency, Dockerfile or docs-corpus changes.
+services:
+  web:
+    environment:
+      HG_DEV_POLL: "1"
+    volumes:
+      - ./apps/web/src:/workspace/apps/web/src
+      - ./packages/contracts/src:/workspace/packages/contracts/src
+  api:
+    volumes:
+      - ./apps/api/src:/workspace/apps/api/src
+      - ./packages/contracts/src:/workspace/packages/contracts/src
+  intelligence:
+    environment:
+      WATCHFILES_FORCE_POLLING: "true"
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "app"]
+    volumes:
+      - ./services/intelligence/app:/workspace/services/intelligence/app
+      - ./services/intelligence/tests:/workspace/services/intelligence/tests

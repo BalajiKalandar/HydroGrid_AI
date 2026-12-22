@@ -155,3 +155,22 @@ def validate_catchment_drainage(filled,downstream,resolution=100):
     total=sum(r['d8_upper_contributing_area_m2'] for r in results)
     passed=abs(total/150e6-1)<=.05 and all(r['relative_error']<=.10 for r in results)
     return {'passed':passed,'total_contributing_area_m2':total,'subcatchments':results,'method':'prescribed_partitions_verified_by_conditioned_D8_reachability'}
+
+def terrain_grid(size=161, extent=30000.0):
+    """R1: synthetic DEM on a regular WGS84 grid (rows north -> south) for display; UTM remains authoritative."""
+    half=extent/2
+    corners=[TO_WGS.transform(E0+sx*half,N0+sy*half) for sx in (-1,1) for sy in (-1,1)]
+    west,east=min(c[0] for c in corners),max(c[0] for c in corners)
+    south,north=min(c[1] for c in corners),max(c[1] for c in corners)
+    lon=np.linspace(west,east,size); lat=np.linspace(north,south,size)
+    lo,la=np.meshgrid(lon,lat)
+    e,n=TO_UTM.transform(lo,la)
+    z=terrain(np.asarray(e)-E0,np.asarray(n)-N0)
+    return {'crs':'EPSG:4326','west':west,'south':south,'east':east,'north':north,'width':size,'height':size,
+            'heights_m':np.round(z,1).ravel().tolist(),'vertical_datum_id':'HG001-VD-01',
+            'provenance':'synthetic_generated','min_m':float(z.min()),'max_m':float(z.max()),
+            'note':'Procedural fictional terrain; heights are synthetic and the ellipsoid offset is unresolved.'}
+
+def catchment_collection():
+    """R2: prescribed synthetic subcatchments in exchange CRS (EPSG:4326)."""
+    return {'type':'FeatureCollection','features':[{**f,'geometry':exchange(f['geometry'])} for f in catchments()]}

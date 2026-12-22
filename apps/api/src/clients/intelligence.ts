@@ -8,8 +8,22 @@ export class UpstreamError extends Error {
   }
 }
 
+export const llmStatus = z.object({ llm_enabled: z.boolean(), provider: z.string(), model: z.string().nullable(), error: z.string().optional() });
+export type LlmStatus = z.infer<typeof llmStatus>;
+export const terrainGrid = z.object({ crs: z.literal("EPSG:4326"), west: z.number(), south: z.number(), east: z.number(), north: z.number(),
+  width: z.number().int().positive(), height: z.number().int().positive(), heights_m: z.array(z.number()), vertical_datum_id: z.string(),
+  provenance: z.string(), min_m: z.number(), max_m: z.number(), note: z.string() })
+  .refine(t => t.heights_m.length === t.width * t.height, "heights_m length must equal width*height");
+export type TerrainGrid = z.infer<typeof terrainGrid>;
+const featureCollection = z.object({ type: z.literal("FeatureCollection"), features: z.array(z.object({ type: z.literal("Feature"), geometry: z.unknown(), properties: z.record(z.unknown()) })) });
+
 export interface IntelligenceClient {
   health(): Promise<boolean>;
+  /** R6: LLM configuration status (no secrets). Optional so test stubs need not implement it. */
+  llmStatus?(): Promise<LlmStatus>;
+  /** R1/R2: synthetic display geography (deterministic; optional for test stubs). */
+  terrain?(): Promise<TerrainGrid>;
+  catchments?(): Promise<unknown>;
   scenarios(): Promise<v1.ScenarioDefinition[]>;
   registry(): Promise<v1.RegistryPayload>;
   run(request: v1.RunRequest): Promise<v1.SimulationResult>;
@@ -43,6 +57,15 @@ export function intelligenceClient(baseUrl: string, timeoutMs: number, fetchImpl
   return {
     async health() {
       try { await call("/health"); return true; } catch { return false; }
+    },
+    async terrain() {
+      return validated(terrainGrid, await call("/geography/terrain"));
+    },
+    async catchments() {
+      return validated(featureCollection, await call("/geography/catchments"));
+    },
+    async llmStatus() {
+      return validated(llmStatus, await call("/assistant/status"));
     },
     async scenarios() {
       return validated(z.array(v1.scenarioDefinition), await call("/simulation/scenarios"));

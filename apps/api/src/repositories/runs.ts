@@ -127,7 +127,10 @@ const RUN_COLUMNS = `simulation_run_id, scenario_id, scenario_name, dispatch_mod
 
 export async function listRuns(pool: pg.Pool, filter: { scenario_id?: string; dispatch_mode?: string; limit: number }) {
   const { rows } = await pool.query(
-    `SELECT ${RUN_COLUMNS}, kpis FROM simulation_runs
+    `SELECT ${RUN_COLUMNS}, kpis,
+            COALESCE((request->>'ac_load_flow')::boolean, false) AS ac_load_flow,
+            COALESCE((request->>'hydraulic_network')::boolean, false) AS hydraulic_network
+       FROM simulation_runs
       WHERE ($1::text IS NULL OR scenario_id = $1) AND ($2::text IS NULL OR dispatch_mode = $2)
       ORDER BY created_at DESC LIMIT $3`, [filter.scenario_id ?? null, filter.dispatch_mode ?? null, filter.limit]);
   return rows;

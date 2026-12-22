@@ -5,6 +5,8 @@ import { stepSeries } from '../lib/series.ts';
 import { MODE_LABEL } from '../lib/format.ts';
 import { MODE_COLOR } from '../lib/palette.ts';
 import { Badge, Empty } from '../components/ui.tsx';
+import { Download } from 'lucide-react';
+import { download, kpisCsv, stepsCsv } from '../lib/exportRun.ts';
 
 /** Shared run data for all screens: one run, one selected hour, consistent across the app. */
 export function useRunData() {
@@ -25,10 +27,14 @@ export function NeedsRun({ children }: { children: ReactNode }) {
 
 /** Scenario / mode / provenance badges shown in every screen header. */
 export function RunBadges() {
-  const { run } = useRunData();
+  const { run, steps } = useRunData();
   if (!run) return null;
+  const name = `hydrogrid_${run.scenario_id}_${run.dispatch_mode}_${run.simulation_run_id.slice(0, 8)}`;
+  const link = 'inline-flex items-center gap-1 rounded-md border border-line-strong px-2 py-0.5 text-xs text-ink-2 hover:border-accent hover:text-ink';
   return (
     <>
+      {steps && <button className={link} title="Hourly engine records (CSV, synthetic, SI units)" onClick={() => download(`${name}_hourly.csv`, stepsCsv(run, steps as unknown as Record<string, unknown>[]))}><Download size={12} /> Hourly CSV</button>}
+      <button className={link} title="Run KPIs (CSV)" onClick={() => download(`${name}_kpis.csv`, kpisCsv(run))}><Download size={12} /> KPIs CSV</button>
       <Badge tone="blue">{run.scenario_id} · {run.scenario_name}</Badge>
       <Badge><span className="h-1.5 w-1.5 rounded-full" style={{ background: MODE_COLOR[run.dispatch_mode] }} />{MODE_LABEL[run.dispatch_mode]}</Badge>
       <Badge tone="amber">calculated · synthetic</Badge>

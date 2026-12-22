@@ -312,6 +312,27 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
 
 `.env` is local and git-ignored (copied from `.env.example` with local-only passwords).
 
+## F6 — Central AI conversation, R1 terrain, R5/R9 run flags (2026-12-22)
+
+- **Central AI** (`screens/CentralAI.tsx`): new default "Conversation" tab on `POST /api/assistant/ask`, with the
+  classic run assessment kept as a second tab. One `conversation_id` per browser (localStorage), restored with
+  `GET /api/assistant/conversations/:id`; "New conversation" starts clean. Context on every question: selected
+  run, hour, asset and phase; optional "as of hour" toggle (`as_of_step`). Statements carry kind badges
+  (`lib/centralAssistant.ts`); answer refs `[S1]`/`(H1)` link to statements; evidence (E#) and documents (D#)
+  with status and revision; missing evidence and limitations shown. Header badge from `/api/ready` `assistant`
+  (LLM model or rules only). Knowledge search panel on `GET /api/knowledge/search` with status and phase
+  filters, superseded documents marked. No execute or apply control.
+- **R1 terrain** (`lib/terrain.ts`, `GisMap`): 3D view renders the synthetic DEM through Cesium
+  `CustomHeightmapTerrainProvider` (bilinear sampling of the 161×161 WGS84 grid), with the same base (400 m) and
+  exaggeration as the asset relief, so assets sit on the surface. 2D stays flat. No ion, imagery or network tiles.
+- **R5/R9**: run selector labels verified runs `· AC` / `· hydraulic`.
+- **Run export**: every screen header has "Hourly CSV" and "KPIs CSV" (`lib/exportRun.ts`). Files carry a synthetic-case
+  header, SI units and the run ID; hidden ground truth (`active_events`, leak volumes) and nested AC/hydraulic detail
+  are left out; formula-like text is neutralised for spreadsheets.
+- Tests: `lib/terrain.test.ts`, `lib/centralAssistant.test.ts`, `lib/exportRun.test.ts` (node:test, 25 web tests pass;
+  heavy suites pending, see HEAVY_TESTS.md). The Cesium provider lives in `lib/terrainProvider.ts` so tests stay Cesium-free.
+- Not done: weak follow-up reference resolution in the assistant ("that" across turns) is a backend item.
+
 ## API requirements for Codex (backend)
 
 | # | Need | Why | Priority |

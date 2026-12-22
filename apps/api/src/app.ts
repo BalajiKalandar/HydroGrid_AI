@@ -25,8 +25,20 @@ const route = (handler: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => handler(req, res).catch(next);
 const found = <T>(value: T | null, what: string): T => { if (value === null) throw new NotFound(`${what} not found`); return value; };
 
+/** Run tasks with the same key one after another; different keys run concurrently. */
+function keyedQueue() {
+  const tails = new Map<string, Promise<unknown>>();
+  return <T>(key: string, task: () => Promise<T>): Promise<T> => {
+    const run = (tails.get(key) ?? Promise.resolve()).catch(() => undefined).then(task);
+    tails.set(key, run);
+    void run.catch(() => undefined).finally(() => { if (tails.get(key) === run) tails.delete(key); });
+    return run;
+  };
+}
+
 export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: false }) {
   const { pool, intelligence } = deps;
+  const serialised = keyedQueue();
   const app = express();
   app.use(cors({ origin: options.corsOrigins ?? ["http://localhost:5173", "http://127.0.0.1:5173"] }));
   app.use(express.json({ limit: "1mb" }));
@@ -39,9 +51,20 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
       pool.query<{ n: string }>("SELECT count(*) AS n FROM registry_assets").then(r => Number(r.rows[0].n), () => 0),
       intelligence.health(),
     ]);
+    const assistant = await (intelligence.llmStatus?.() ?? Promise.resolve(null)).catch(() => null);
     const ready = db && migrations !== null && registry > 0 && engine;
-    res.status(ready ? 200 : 503).json({ ready, database: db, schema_version: migrations, registry_assets: registry, intelligence: engine });
+    res.status(ready ? 200 : 503).json({ ready, database: db, schema_version: migrations, registry_assets: registry, intelligence: engine, assistant });
   }));
+  // R1/R2: synthetic display geography, deterministic per engine build, so cached for the process lifetime.
+  const geoCache = new Map<string, unknown>();
+  const cachedGeo = (key: "terrain" | "catchments") => route(async (_req, res) => {
+    const load = intelligence[key];
+    if (!load) throw new NotFound(`${key} not available`);
+    if (!geoCache.has(key)) geoCache.set(key, await load.call(intelligence));
+    res.set("Cache-Control", "public, max-age=3600").json(geoCache.get(key));
+  });
+  app.get("/api/geography/terrain", cachedGeo("terrain"));
+  app.get("/api/geography/catchments", cachedGeo("catchments"));
   app.get("/api/phases", (_req, res) => res.json(["watershed", "energy", "grid", "water"].map(name => ({
     name, status: "engine_available", note: "M2 integrated simulation; inspection/anomaly modules planned (M6)",
   }))));
@@ -162,10 +185,14 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (runId) found(await getRun(pool, runId), "Run");
     await ensureKnowledgeIndex(deps);
     const conversationId = request.conversation_id ?? randomUUID();
-    const { turnIndex, history } = await conversationContext(pool, conversationId);
-    const result = await intelligence.ask({ question: request.question, conversation_id: conversationId, turn_index: turnIndex,
-      context: request.context, history });
-    await saveTurn(pool, result);
+    // One turn at a time per conversation (single API process): concurrent questions queue instead of colliding on turn_index.
+    const result = await serialised(conversationId, async () => {
+      const { turnIndex, history } = await conversationContext(pool, conversationId);
+      const answer = await intelligence.ask({ question: request.question, conversation_id: conversationId, turn_index: turnIndex,
+        context: request.context, history });
+      await saveTurn(pool, answer);
+      return answer;
+    });
     res.json(result);
   }));
   app.get("/api/assistant/conversations/:conversationId", route(async (req, res) =>

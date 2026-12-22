@@ -24,7 +24,7 @@ export function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export const useReady = () => useQuery({ queryKey: ['ready'], queryFn: () => api<{ ready: boolean }>('/api/ready'), refetchInterval: 15_000, retry: false });
+export const useReady = () => useQuery({ queryKey: ['ready'], queryFn: () => api<{ ready: boolean; assistant?: { llm_enabled: boolean; provider: string; model: string | null } | null }>('/api/ready'), refetchInterval: 15_000, retry: false });
 export const useScenarios = () => useQuery({ queryKey: ['scenarios'], queryFn: () => api<ScenarioDefinition[]>('/api/scenarios'), staleTime: Infinity });
 export const useAssets = () => useQuery({ queryKey: ['assets'], queryFn: () => api<{ features: AssetFeature[] }>('/api/assets'), staleTime: Infinity });
 export const useAsset = (id?: string) => useQuery({ queryKey: ['asset', id], enabled: !!id, staleTime: Infinity,
@@ -34,6 +34,8 @@ export interface RegistryGraph {
   connections: { source_asset_id: string; target_asset_id: string; connection_type: string }[];
 }
 export const useRegistryGraph = () => useQuery({ queryKey: ['registry-graph'], queryFn: () => api<RegistryGraph>('/api/registry/graph'), staleTime: Infinity });
+export const useTerrain = (enabled = true) => useQuery({ queryKey: ['terrain'], enabled, staleTime: Infinity, retry: 1,
+  queryFn: () => api<import('./lib/terrain.ts').TerrainGrid>('/api/geography/terrain') });
 export const useRuns = () => useQuery({ queryKey: ['runs'], queryFn: () => api<RunListItem[]>('/api/runs?limit=100') });
 export const useRun = (id?: string) => useQuery({ queryKey: ['run', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<RunDetail>(`/api/runs/${id}`) });
 export const stepsQuery = (id?: string) => ({ queryKey: ['steps', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<Step[]>(`/api/runs/${id}/steps`) });
@@ -105,6 +107,21 @@ export function useAssess() {
     onSuccess: (_data, request) => client.invalidateQueries({ queryKey: ['assessments', request.simulation_run_id] }),
   });
 }
+
+/** F6: central assistant (B5–B7). Conversations persist server-side; answers are advisory, never actuate. */
+export type AskContext = { simulation_run_id?: string | null; step_index?: number | null; asset_code?: string | null; phase?: 'P1' | 'P2' | 'P3' | 'P4' | null; as_of_step?: number | null };
+export function useAsk() {
+  return useMutation({
+    mutationFn: (request: { question: string; conversation_id?: string; context: AskContext }) =>
+      api<v1.CentralAnswer>('/api/assistant/ask', { method: 'POST', body: JSON.stringify(request) }),
+  });
+}
+export const useConversation = (id?: string) => useQuery({ queryKey: ['conversation', id], enabled: !!id, staleTime: Infinity, retry: false,
+  queryFn: () => api<{ conversation_id: string; created_at_utc: string; turns: v1.CentralAnswer[] }>(`/api/assistant/conversations/${id}`) });
+export const useKnowledgeSearch = (q: string, statuses: string, phases: string) => useQuery({
+  queryKey: ['knowledge', q, statuses, phases], enabled: q.trim().length >= 2, staleTime: 60_000,
+  queryFn: () => api<v1.KnowledgeSearchResult>(`/api/knowledge/search?${new URLSearchParams({ q: q.trim(), k: '8',
+    ...(statuses ? { statuses } : {}), ...(phases ? { phases } : {}) })}`) });
 
 /** B2 causal 24 h forecast from a completed run: advisory, not persisted, no events, never actuates. */
 export function useForecast() {

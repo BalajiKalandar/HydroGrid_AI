@@ -28,6 +28,30 @@ def health():
     return {"status": "ok", "service": "intelligence", "mode": "synthetic"}
 
 
+@app.get("/geography/terrain")
+def geography_terrain():
+    from .geography import terrain_grid
+    return terrain_grid()
+
+
+@app.get("/geography/catchments")
+def geography_catchments():
+    from .geography import catchment_collection
+    return catchment_collection()
+
+
+@app.get("/assistant/status")
+def assistant_status():
+    """R6: whether an LLM is configured (provider and model only; never keys)."""
+    from .ai.provider import Settings
+    try:
+        settings = Settings.from_env()
+    except ValueError as error:
+        return {'llm_enabled': False, 'provider': 'invalid', 'model': None, 'error': str(error)}
+    enabled = settings.provider != 'disabled'
+    return {'llm_enabled': enabled, 'provider': settings.provider, 'model': settings.model if enabled else None}
+
+
 @app.get("/registry")
 def get_registry():
     """Deterministic representative registry (UTM EPSG:32643 geometry) for the API to persist."""

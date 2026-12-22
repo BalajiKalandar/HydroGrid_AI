@@ -51,6 +51,11 @@ docker compose up -d --build           # web 5173, API 3001, intelligence 8000, 
   - frontend checks: `tools/frontend-stack/compose.override.yaml`.
 - From Git Bash, prefix `docker exec -w ...` and volume paths with `MSYS_NO_PATHCONV=1`.
 
+**Fast development loop.** `docker compose -f docker-compose.yml -f tools/dev/compose.dev.yaml up -d --wait` bind-mounts
+the web, API, contracts and intelligence source into the running images: web edits hot-reload (polling), intelligence
+reloads itself, and the API needs `docker compose restart api`. Rebuild images after dependency, Dockerfile or
+documentation-corpus changes. Never use it for acceptance or the clean-start check.
+
 ## 4. Change checklist by area
 
 **Engine or physics**
@@ -89,6 +94,14 @@ docker compose up -d --build           # web 5173, API 3001, intelligence 8000, 
 - Check rendering with the visual check and the scripts in `tools/frontend-stack`.
 
 ## 5. Tests before every commit
+
+**Fast mode (current policy).** Per commit, run only quick checks: the pytest files for the code you touched
+(`python -m pytest -q tests/test_<area>.py`), `pnpm build` (type-check) for TypeScript changes, and one
+`curl` smoke test of any changed endpoint. Add a line to the "Changes since the last full batch" list in
+[HEAVY_TESTS.md](HEAVY_TESTS.md). Run the full suites listed there as a batch before releases, demos and large
+pushes.
+
+Full suite:
 
 ```powershell
 docker compose up -d --build --wait
@@ -173,9 +186,11 @@ projects. **Only `HydroGrid_AI/` is writable.** Everything else is a read-only r
   contexts or volumes that point at a sibling directory.
 - Run every git, pnpm, uv and Docker command from `HydroGrid_AI/` (or with `git -C`, `docker compose -f`
   pointing there), never from the parent folder.
-- Check reuse rights before adapting code. None of the sibling projects carries an open-source licence for
-  its own code (GENGIS is `UNLICENSED`; S2M bundles third-party code under its own licences), so confirm
-  internal ownership with the owner first, and adapt patterns rather than copying files.
+- Reuse rights: the owner has authorized (2026-12-22) reusing code from the internal sibling projects
+  (GENGIS, Land-Managment-App, DPMS, shared_frontend, S2M) directly in HydroGrid without asking each time.
+  Copy into HydroGrid (never import across directories), adapt it to HydroGrid's contracts and style, and
+  record it (below). Third-party code bundled inside a sibling keeps its own licence: check it. Never copy
+  secrets or hard-coded credentials (e.g. `Land-Managment-App/geoserver/import_shapefile.sh` has one).
 
 **Reference-first workflow for a new feature**
 1. Read the approved HydroGrid requirement and the current implementation.

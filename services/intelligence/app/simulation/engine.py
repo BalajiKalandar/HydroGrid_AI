@@ -25,7 +25,9 @@ from .mapping import interval_end
 from .settings import dispatch_settings, scenarios, require_hour_utc
 from .validation import validate_step, SimulationValidationError
 
-ENGINE_VERSION = 'HG001-engine-m2-1.1.0-dr001'
+ENGINE_VERSION = 'HG001-engine-m2-1.1.1-dr001'
+# Plant-side loads on the 11 kV bus BUS001 (the UI single-line diagram uses the same list).
+PLANT_11KV_LOADS = ('return_pump', 'water_infrastructure', 'water_distribution_pumping', 'irrigation_pumping', 'station_auxiliary')
 RUN_NAMESPACE = UUID('7760d429-7d92-5ab8-b5b6-e4d56987625f')
 FORCING_REF = 'HG001-forcing-2025-normal'
 LIMITATIONS = [
@@ -56,6 +58,17 @@ AC_LIMITATIONS = [
     'remains the simplified balance. Ideal external grid at GRD001; no islanding, harmonics, protection or dynamics.',
 ]
 
+
+def run_limitations(ac: bool, hydraulic: bool) -> list[str]:
+    """R7: base limitations, with the network wording matched to the verification the run requested."""
+    out = list(LIMITATIONS)
+    if ac:
+        out[1] = ('Electrical network: the energy ledger is a simplified active-power balance with a 2% loss surrogate; '
+                  'an AC load flow verified each committed step (voltages, reactive power and branch loading reported, not re-dispatched).')
+    if hydraulic:
+        out[3] = ('Water network: the supply ledger is a simplified mass balance; a steady-state WNTR solve verified each '
+                  'committed hour (pressures and velocities reported, not corrected); tank dynamics not simulated.')
+    return out + (AC_LIMITATIONS if ac else []) + (HYDRAULIC_LIMITATIONS if hydraulic else [])
 
 def _code_hash():
     root = Path(__file__).resolve().parents[1]
@@ -202,7 +215,11 @@ def step(ctx, k, row, state):
         reasons.append('distribution_transformer_capacity_load_shed')
     consumer_served = sum(bal['served_w'][c] for c in p3.CONSUMER_CATEGORIES)
     dist_loading = consumer_served / (av['distribution_transformers'] * grid['distribution_transformer_va'] * grid['power_factor_target']) if av['distribution_transformers'] else 0.0
-    main_loading = abs(bal['export_w'] - bal['import_w']) / (grid['main_transformer_va'] * grid['power_factor_target'])
+    # R8: the main transformer carries the 11 -> 33 kV transfer (generation used minus plant-side 11 kV loads served),
+    # not the PCC exchange; consumers are fed from the 33 kV bus.
+    plant_11kv_served = sum(bal['served_w'].get(c, 0.0) for c in PLANT_11KV_LOADS)
+    main_transfer_w = abs(bal['generation_used_w'] - plant_11kv_served)
+    main_loading = main_transfer_w / (grid['main_transformer_va'] * grid['power_factor_target'])
     if max(dist_loading, main_loading) >= grid['loading_warning_fraction']:
         reasons.append('transformer_loading_warning_at_or_above_80_percent')
     if sum(bal['unserved_w'].values()) > 1e-6:
@@ -517,6 +534,6 @@ def run_simulation(request, scenario=None):
                        'max_abs_residual': {k: max(abs(s[k]) for s in steps) for k in
                                             ['residual_upper_m3', 'residual_lower_m3', 'residual_system_m3', 'residual_supply_ledger_m3', 'residual_electricity_w',
                                              'residual_pumping_power_w']}},
-        'limitations': LIMITATIONS + (AC_LIMITATIONS if ctx['ac'] else []) + (HYDRAULIC_LIMITATIONS if ctx['hyd'] else []),
+        'limitations': run_limitations(bool(ctx['ac']), bool(ctx['hyd'])),
     }
     return result

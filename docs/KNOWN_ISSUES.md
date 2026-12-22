@@ -14,8 +14,11 @@ pgvector.
   deterministic path quotes the nearest sections instead of declining.
 - **Evaluation size.** The B8 set is small (12 retrieval queries, 14 answer cases) and synthetic.
   Its numbers are counts, not accuracy.
-- **Concurrent turns.** Two simultaneous questions on the same conversation can collide on the turn index;
-  the second returns an error. The UI should send one question at a time per conversation.
+- **Concurrent turns.** The API queues questions per conversation (one API process), so simultaneous questions
+  no longer collide on the turn index. With several API replicas the collision could return; it would then need
+  a database lock.
+- **Follow-ups.** A follow-up with "that"/"it" keeps the previous turn's intents and gives the LLM the previous
+  question (untrusted) to resolve the reference; resolution is still rule-based, not semantic.
 - **Unaccounted-water pumping energy.** It includes normal distribution losses, so it is an upper bound for
   any leak share.
 - **Pre-DR-001 runs.** Runs persisted before DR-001 have no per-stage pumping data. Re-run them to get the
@@ -32,7 +35,7 @@ pgvector.
 - The secret screen is pattern-based: deny globs plus key shapes. It is a guard, not a guarantee. Restricted
   datasets must stay out of the allowlisted paths.
 
-## DR-001 pumping energy — 2026-12-22 (branch `fix/dr-001-pumping-energy`, not merged)
+## DR-001 pumping energy — 2026-12-22 (merged to `main`, PR #8)
 
 Pumping energy is now computed from the dynamic lift, and pumped deliveries are limited by the pumping
 power actually served (E1); see [DR-001](decisions/DR-001-distribution-pumping-energy.md) and
@@ -45,8 +48,6 @@ Open:
 - Service tanks get no storage credit, so an outage stops pumped supply at once. Real tanks would bridge
   a few hours.
 - `case.json` `provisional.distribution_head_m` (30 m) is kept for contract compatibility but is unused.
-- The frontend single-line and network-flow views sum only `water_infrastructure` for the plant 11 kV
-  auxiliaries until they add the two new pumping keys (see BACKEND_API.md).
 
 No capacity was changed, and none is proposed.
 

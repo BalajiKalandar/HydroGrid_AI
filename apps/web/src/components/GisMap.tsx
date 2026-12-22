@@ -12,7 +12,8 @@ import { AC_LIMITS, acOf } from '../lib/acflow.ts';
 import { HYD_LIMITS, hydOf } from '../lib/hydraulics.ts';
 import { BAND_COLOR, BAND_WORD, linkMark, overlayFor, type Overlay, type OverlayBand, type OverlayMode } from '../lib/verificationOverlay.ts';
 import { istLabel } from '../lib/format.ts';
-import { useRegistryGraph } from '../api.ts';
+import { useRegistryGraph, useTerrain } from '../api.ts';
+import { syntheticTerrainProvider } from '../lib/terrainProvider.ts';
 import { useApp } from '../store.ts';
 import { liveValues } from './AssetPanel.tsx';
 
@@ -45,6 +46,7 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   const links = useRef<LinkRef[]>([]);
   const graph = useRegistryGraph();
   const [view, setView] = useState<View>('2d');
+  const terrain = useTerrain(view === '3d');
   const [exaggeration, setExaggeration] = useState(3);
   const [layers, setLayers] = useState<LayerState>({ catchments: true, water: true, power: true, labels: true });
   const [layersOpen, setLayersOpen] = useState(false);
@@ -194,6 +196,16 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
     fit(v, view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [features, graph.data, view, exaggeration, byCode, codeById]);
+
+  // R1: synthetic terrain surface in 3D, with the same base and exaggeration as the asset relief; flat ellipsoid in 2D.
+  useEffect(() => {
+    const v = viewer.current;
+    if (!v) return;
+    const g = terrain.data;
+    v.terrainProvider = view === '3d' && g ? syntheticTerrainProvider(g, RELIEF_BASE_M, exaggeration) : new Cesium.EllipsoidTerrainProvider();
+    v.scene.globe.enableLighting = view === '3d' && !!g;
+    v.scene.requestRender();
+  }, [view, exaggeration, terrain.data]);
 
   // Scene mode follows the view toggle.
   useEffect(() => {
@@ -374,7 +386,7 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       )}
       {overlay && <OverlayList overlay={overlay} selectedCode={features.find(f => f.id === selectedId)?.properties.asset_code}
         onPick={code => { const id = byCode.get(code)?.id; if (id) onSelect(id); }} />}
-      <Legend view={view} overlay={overlay} />
+      <Legend view={view} overlay={overlay} terrainShown={!!terrain.data} />
     </div>
   );
 }
@@ -407,7 +419,7 @@ function OverlayList({ overlay, selectedCode, onPick }: { overlay: Overlay; sele
   );
 }
 
-function Legend({ view, overlay }: { view: View; overlay?: Overlay }) {
+function Legend({ view, overlay, terrainShown }: { view: View; overlay?: Overlay; terrainShown: boolean }) {
   const [open, setOpen] = useState(true);
   const line = (color: string, dashed = false) => <i className="inline-block h-0 w-5 border-t-2" style={{ borderColor: color, borderStyle: dashed ? 'dashed' : 'solid' }} />;
   return (
@@ -437,8 +449,8 @@ function Legend({ view, overlay }: { view: View; overlay?: Overlay }) {
           </div>
           )}
           <div className="mt-1 text-ink-3">
-            Fictional synthetic geography (EPSG:4326 display of EPSG:32643 data); no basemap or terrain. Links are schematic registry connections; animation speed follows engine flow.
-            {view === '3d' && ' 3D relief places assets at registry elevations (synthetic datum), exaggerated; no terrain surface.'}
+            Fictional synthetic geography (EPSG:4326 display of EPSG:32643 data); no basemap. Links are schematic registry connections; animation speed follows engine flow.
+            {view === '3d' && (terrainShown ? ' 3D relief: synthetic procedural terrain and registry elevations (synthetic datum), both exaggerated; not surveyed.' : ' 3D relief places assets at registry elevations (synthetic datum), exaggerated; terrain surface unavailable.')}
           </div>
         </>
       )}

@@ -331,3 +331,29 @@ of the simulation, not errors.
 
 Backend test API: `http://127.0.0.1:33001`; intelligence: `http://127.0.0.1:38000`.
 Keep the frontend's independent stack until integration; no implicit repointing is required.
+
+## R3, R5–R9 backend fixes — additive (engine 1.1.1)
+
+- **R8 (engine change, new run IDs).** `main_transformer_loading_fraction` is now the 11→33 kV transfer through
+  TRF001: `|generation_used_w − plant-side 11 kV loads served|` (return_pump, water_infrastructure,
+  water_distribution_pumping, irrigation_pumping, station_auxiliary) / (30 MVA × power factor). It used to be the
+  PCC exchange, which under-read the transformer. `ENGINE_VERSION` is `HG001-engine-m2-1.1.1-dr001`, so every run
+  ID changes; re-run Prepare demo.
+- **R5/R9.** `GET /api/runs` items carry `ac_load_flow: boolean` and `hydraulic_network: boolean` (false for runs
+  that did not request them).
+- **R6.** `GET /api/ready` adds `assistant: { llm_enabled, provider, model, error? } | null` (null if the
+  intelligence service is unreachable). Never includes keys. Intelligence endpoint: `GET /assistant/status`.
+- **R7.** Run `limitations` now match the verification: AC-verified runs no longer say "not an AC load flow", and
+  hydraulic-verified runs no longer say "not a WNTR/EPANET pressure solution".
+- **R3.** Ratings are already machine-readable in `design_parameters`: turbines and pumps `rated_power_w`,
+  `max_flow_m3_s`; transformers `rating_va`; PCC `import_limit_w`, `export_limit_w`; FPV plant and blocks
+  `dc_capacity_w`, `ac_capacity_w`. All SI units, provisional synthetic values.
+
+## R1/R2 synthetic geography — new endpoints, additive
+
+- `GET /api/geography/terrain` → `{crs: "EPSG:4326", west, south, east, north, width, height, heights_m[], vertical_datum_id,
+  provenance: "synthetic_generated", min_m, max_m, note}`. `heights_m` is row-major, rows north → south, 161×161
+  samples over the 30 km regional domain of the procedural DEM (`app/geography.py` `terrain()`). Heights are synthetic
+  (datum HG001-VD-01, ellipsoid offset unresolved). Cached by the API for the process lifetime.
+- `GET /api/geography/catchments` → GeoJSON FeatureCollection (EPSG:4326) of the prescribed subcatchments
+  `SCT001…` with `target_area_m2`, `area_m2`, `provenance`, `delineation`. No river network is generated.

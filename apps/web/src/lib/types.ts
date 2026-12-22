@@ -35,6 +35,8 @@ export interface RunListItem {
   simulation_run_id: string; scenario_id: string; scenario_name: string; dispatch_mode: v1.RunRequest['dispatch_mode'];
   manual_pump_fraction: number | null; start_utc: string; end_utc: string; duration_hours: number; created_at: string;
   event_published_at: string | null; kpis: Kpis;
+  /** R5/R9: verification the run requested (false on older API responses). */
+  ac_load_flow?: boolean; hydraulic_network?: boolean;
 }
 export interface RunDetail extends RunListItem {
   summary: v1.SimulationResult['summary']; solvers: Record<string, string>; limitations: string[];

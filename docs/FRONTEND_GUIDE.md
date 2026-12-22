@@ -123,7 +123,7 @@ Notes on the checks:
 
 ## 6. Open work
 
-**F6: Central AI on the new assistant (not started; backend ready since PR #9).** Spec: `docs/BACKEND_API.md`,
+**F6: Central AI on the new assistant (implemented 2026-12-22; see FRONTEND_PROGRESS "F6").** Spec: `docs/BACKEND_API.md`,
 "B5–B7 central assistant", and ADR 0012. Plan:
 - Chat on `POST /api/assistant/ask`, one `conversation_id` per panel, `context` = selected run, `step_index`, asset,
   phase on every question; restore with `GET /api/assistant/conversations/:id`. Keep the old `POST /api/assistant`
@@ -142,13 +142,13 @@ Notes on the checks:
 
 | # | Need | Priority |
 |---|---|---|
-| R1 | Serve the generated synthetic terrain (DEM) so the map can show relief instead of a blank globe | high |
-| R8 | Confirm `main_transformer_loading_fraction`; it reads well below the AC result for TRF001 | medium |
-| R2 | Catchment / river geometries from M1 generation, if they exist | medium |
-| R5, R9 | `ac_load_flow` / `hydraulic_network` flags on `GET /api/runs` items, so the run selector can tell verified runs apart | low |
-| R6 | Whether an LLM is configured, on `/api/ready` (no secrets) | low |
-| R7 | Assistant limitation text says "not an AC load flow" even on AC-verified runs | low |
-| R3 | Machine-readable rated capacities on asset design parameters | low |
+| R1 | ~~Terrain~~ done: `GET /api/geography/terrain`; 3D map shows the synthetic surface | — |
+| R8 | ~~Confirm `main_transformer_loading_fraction`~~ done: now the 11→33 kV transfer | — |
+| R2 | ~~Catchments~~ done: `GET /api/geography/catchments` (the registry already carried catchment polygons); rivers are not generated | — |
+| R5, R9 | ~~Run flags~~ done: `ac_load_flow` / `hydraulic_network` on `GET /api/runs` items; run selector shows · AC / · hydraulic | — |
+| R6 | ~~LLM status~~ done: `assistant` on `/api/ready` | — |
+| R7 | ~~Limitation text~~ done: matches the run's verification | — |
+| R3 | ~~Ratings~~ already present: see BACKEND_API "R3" | — |
 
 Also visible in the UI and worth knowing: SCN-008 shows TRF002 above 100 % in the AC check while the dispatch ledger
 caps it at the continuous limit (same question as R8).

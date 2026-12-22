@@ -172,6 +172,17 @@ def test_follow_up_inherits_scope_only_from_the_same_run(knowledge):
     assert r10['simulation_run_id'] not in json.dumps(history)
 
 
+def test_referring_follow_up_keeps_previous_topic_and_gives_llm_the_previous_question(knowledge):
+    r9 = result('SCN-009')
+    history = [{'question': 'Is there a leak alarm?', 'intents': ['anomaly'],
+                'scope': {'simulation_run_id': r9['simulation_run_id'], 'asset_code': None, 'step_index': 20, 'phase': None}}]
+    scope, intents = resolve('What should we do about that?', {'simulation_run_id': r9['simulation_run_id']}, history)
+    assert intents[0] == 'anomaly' and 'recommendation' in intents and 'intents' in scope['inherited']
+    out, model = llm('What should we do about that?', 'SCN-009', knowledge,
+                     lambda st: {'answer': 'See the evidence.', 'statement_refs': [st[0]['id']], 'hypotheses': []}, history=history)
+    assert model.prompts[0]['previous_question'] == 'Is there a leak alarm?'
+
+
 def test_resolve_prefers_question_entities_over_context_and_bounds_history():
     history = [{'question': f'q{i}', 'intents': ['simulation'], 'scope': {'simulation_run_id': 'r', 'step_index': i}} for i in range(20)]
     scope, _ = resolve('state of HG001-P3-TRF001 at hour 3', {'simulation_run_id': 'r', 'asset_code': 'HG001-P4-MZN001'}, history)
