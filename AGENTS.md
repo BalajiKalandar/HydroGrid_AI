@@ -6,3 +6,6 @@ Read docs/closed-loop.md. Implement four dispatch modes with deterministic const
 
 ## Approved HG-001 specifications
 Read docs/specifications/01-case-study.md through 07-implementation-plan.md before feature work. These govern engineering and MVP scope; preserve existing ADRs and service boundaries. Migrate legacy config/contracts in M0, not in this documentation change. Document provisional parameters and medium-level decisions; escalate architecture/capacity changes. Update status/issues and test each milestone. No hidden solver fallback or AI actuation.
+
+## Working on main
+All development now happens on `main` in one working directory (frontend and backend together). Follow docs/DEVELOPMENT_GUIDE.md for setup, the per-area checklist, tests before every commit and known pitfalls.

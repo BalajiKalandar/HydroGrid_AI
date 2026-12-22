@@ -45,7 +45,7 @@ From Git Bash, prefix commands that pass `-w /workspace` with `MSYS_NO_PATHCONV=
 
 ## Read next
 
-[Handover](docs/HANDOVER.md) · [development status](docs/DEVELOPMENT_STATUS.md) ·
+[Development guide](docs/DEVELOPMENT_GUIDE.md) · [Handover](docs/HANDOVER.md) · [development status](docs/DEVELOPMENT_STATUS.md) ·
 [known issues](docs/KNOWN_ISSUES.md) · [architecture](docs/architecture.md) ·
 [closed-loop design](docs/closed-loop.md) · [specifications](docs/specifications/07-implementation-plan.md) ·
 ADRs in [docs/adr](docs/adr). Contributors (human or agent) start with [AGENTS.md](AGENTS.md).
