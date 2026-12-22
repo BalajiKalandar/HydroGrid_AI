@@ -1,0 +1,497 @@
+{
+ "ac_noon": {
+  "losses_w": 184983.4178055711,
+  "import_w": 8522727.94552541,
+  "export_w": 0,
+  "ac": {
+   "solver": "pandapower_newton_raphson_ac_verification",
+   "status": "solved",
+   "export_w": 0,
+   "import_w": 8440570.756497039,
+   "losses_w": 102826.22890116855,
+   "warnings": [],
+   "tie_closed": false,
+   "violations": [],
+   "pcc_active_w": 8440570.756497039,
+   "bus_voltage_pu": {
+    "BUS001": 0.9916349087192435,
+    "BUS002": 0.9936646687920815,
+    "GRD001": 1,
+    "DIST1_LV": 0.9794106610681099,
+    "DIST2_LV": 0.9790443157470293,
+    "TRF002_HV": 0.9925140633102519,
+    "TRF003_HV": 0.9921529366978181
+   },
+   "max_voltage_pu": 1,
+   "min_voltage_pu": 0.9790443157470293,
+   "pcc_reactive_var": 3473135.8462698837,
+   "residual_active_w": -0.000123970428830944,
+   "delta_vs_simplified": {
+    "losses_w": -82157.18890440256,
+    "pcc_active_w": -82157.18902837113
+   },
+   "reactive_losses_var": 388169.1381530046,
+   "line_loading_fraction": {
+    "BUS002-GRD001": 0.2662560451501094,
+    "BUS002-TRF002": 0.2408321345595645,
+    "BUS002-TRF003": 0.24092164319943707
+   },
+   "residual_reactive_var": -0.0011868743458762765,
+   "transformers_out_of_service": [],
+   "transformer_loading_fraction": {
+    "TRF001": 0.030743724443808462,
+    "TRF002": 0.41296215818630716,
+    "TRF003": 0.41311564135982637
+   }
+  }
+ },
+ "ac_night": {
+  "losses_w": 194933.97819447436,
+  "import_w": 7545948.902953711,
+  "export_w": 0,
+  "ac": {
+   "solver": "pandapower_newton_raphson_ac_verification",
+   "status": "solved",
+   "export_w": 0,
+   "import_w": 7439850.126580893,
+   "losses_w": 88835.2018503702,
+   "warnings": [],
+   "tie_closed": false,
+   "violations": [],
+   "pcc_active_w": 7439850.126580893,
+   "bus_voltage_pu": {
+    "BUS001": 0.9893689826136152,
+    "BUS002": 0.9938671665663179,
+    "GRD001": 1,
+    "DIST1_LV": 0.9824285007413327,
+    "DIST2_LV": 0.9821354506257746,
+    "TRF002_HV": 0.9929433065521973,
+    "TRF003_HV": 0.9926535501651105
+   },
+   "max_voltage_pu": 1,
+   "min_voltage_pu": 0.9821354506257746,
+   "pcc_reactive_var": 3599284.6026812233,
+   "residual_active_w": -2.8713300707750022e-05,
+   "delta_vs_simplified": {
+    "losses_w": -106098.77634410416,
+    "pcc_active_w": -106098.77637281828
+   },
+   "reactive_losses_var": 281044.8701127761,
+   "line_loading_fraction": {
+    "BUS002-GRD001": 0.2411247113480223,
+    "BUS002-TRF002": 0.1946105611209338,
+    "BUS002-TRF003": 0.19466814311926633
+   },
+   "residual_reactive_var": -0.00027071574004366994,
+   "transformers_out_of_service": [],
+   "transformer_loading_fraction": {
+    "TRF001": 0.0588845976645599,
+    "TRF002": 0.33370462574764576,
+    "TRF003": 0.3338033633442109
+   }
+  }
+ },
+ "forecast": {
+  "forecast_id": "e7148481-7d8f-5f1e-b2e0-4f091325ed21",
+  "simulation_run_id": "54f6b993-df04-5943-865d-7406334a2e8d",
+  "as_of_step": 30,
+  "dispatch_mode": "water_priority",
+  "candidates": [
+   {
+    "dispatch_mode": "water_priority",
+    "feasible": true,
+    "rejection_reason": null,
+    "ranking_key": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.708051
+    ],
+    "upper_storage_end_m3": 60631261.739513755,
+    "lower_storage_end_m3": 4079706.431562983,
+    "net_export_wh": -162625993.54459658,
+    "pump_energy_wh": 48673683.83425656,
+    "water_shortfall_m3": 0,
+    "electricity_unserved_wh": 0,
+    "spill_m3": 0,
+    "validation": {
+     "passed": true,
+     "max_abs_residual": {
+      "residual_upper_m3": 7.044945959933102e-09,
+      "residual_lower_m3": 9.736140782479197e-10,
+      "residual_system_m3": 1.1161318980157375e-08,
+      "residual_supply_ledger_m3": 0,
+      "residual_electricity_w": 2.735760062932968e-09
+     }
+    }
+   },
+   {
+    "dispatch_mode": "grid_priority",
+    "feasible": true,
+    "rejection_reason": null,
+    "ranking_key": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.22823
+    ],
+    "upper_storage_end_m3": 57823023.52676032,
+    "lower_storage_end_m3": 6813242.746964295,
+    "net_export_wh": 167956364.70330712,
+    "pump_energy_wh": 0,
+    "water_shortfall_m3": 0,
+    "electricity_unserved_wh": 0,
+    "spill_m3": 0,
+    "validation": {
+     "passed": true,
+     "max_abs_residual": {
+      "residual_upper_m3": 7.246853783726692e-09,
+      "residual_lower_m3": 1.2369127944111824e-09,
+      "residual_system_m3": 1.2569216778501868e-08,
+      "residual_supply_ledger_m3": 0,
+      "residual_electricity_w": 2.0081643015146255e-09
+     }
+    }
+   },
+   {
+    "dispatch_mode": "hybrid",
+    "feasible": true,
+    "rejection_reason": null,
+    "ranking_key": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.22823
+    ],
+    "upper_storage_end_m3": 57823023.52676032,
+    "lower_storage_end_m3": 6813242.746964295,
+    "net_export_wh": 167956364.70330712,
+    "pump_energy_wh": 0,
+    "water_shortfall_m3": 0,
+    "electricity_unserved_wh": 0,
+    "spill_m3": 0,
+    "validation": {
+     "passed": true,
+     "max_abs_residual": {
+      "residual_upper_m3": 7.246853783726692e-09,
+      "residual_lower_m3": 1.2369127944111824e-09,
+      "residual_system_m3": 1.2569216778501868e-08,
+      "residual_supply_ledger_m3": 0,
+      "residual_electricity_w": 2.0081643015146255e-09
+     }
+    }
+   }
+  ],
+  "recommendation": {
+   "dispatch_mode": "grid_priority",
+   "objective": "balanced",
+   "requires_human_approval": true,
+   "executable": false,
+   "ranking_order": [
+    "essential_water_shortfall_m3",
+    "essential_electricity_unserved_wh",
+    "total_water_shortfall_m3",
+    "total_electricity_unserved_wh",
+    "total_spill_m3",
+    "objective_penalty"
+   ],
+   "rationale": "Lowest lexicographic shortage/spill/objective score among validated fixed modes under identical forecast inputs."
+  },
+  "points": [
+   {
+    "timestamp_utc": "2025-04-18T07:00:00Z",
+    "interval_end_utc": "2025-04-18T08:00:00Z",
+    "upper_storage_m3": 60398710.94447662,
+    "lower_storage_m3": 4410994.345053388,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 6827412.693649921,
+    "electricity_demand_w": 15320255.637561738,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 6827412.693332843
+   },
+   {
+    "timestamp_utc": "2025-04-18T08:00:00Z",
+    "interval_end_utc": "2025-04-18T09:00:00Z",
+    "upper_storage_m3": 60435723.082617104,
+    "lower_storage_m3": 4371079.422715832,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 6275296.29709376,
+    "electricity_demand_w": 14975988.111546656,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 6275296.296833305
+   },
+   {
+    "timestamp_utc": "2025-04-18T09:00:00Z",
+    "interval_end_utc": "2025-04-18T10:00:00Z",
+    "upper_storage_m3": 60469824.50057814,
+    "lower_storage_m3": 4335682.099099669,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 5472431.742169255,
+    "electricity_demand_w": 14312820.090724329,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 5472431.742143938
+   },
+   {
+    "timestamp_utc": "2025-04-18T10:00:00Z",
+    "interval_end_utc": "2025-04-18T11:00:00Z",
+    "upper_storage_m3": 60499778.244577594,
+    "lower_storage_m3": 4307963.133463312,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 4117493.961116509,
+    "electricity_demand_w": 12972423.146373617,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 4117493.9609509725
+   },
+   {
+    "timestamp_utc": "2025-04-18T11:00:00Z",
+    "interval_end_utc": "2025-04-18T12:00:00Z",
+    "upper_storage_m3": 60522545.589964226,
+    "lower_storage_m3": 4289588.14751097,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 2486146.800042501,
+    "electricity_demand_w": 11183601.774289412,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 2486146.7998788874
+   },
+   {
+    "timestamp_utc": "2025-04-18T12:00:00Z",
+    "interval_end_utc": "2025-04-18T13:00:00Z",
+    "upper_storage_m3": 60536536.48436537,
+    "lower_storage_m3": 4281371.207643947,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 726742.1370864253,
+    "electricity_demand_w": 9064486.66449422,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 726742.1367351587
+   },
+   {
+    "timestamp_utc": "2025-04-18T13:00:00Z",
+    "interval_end_utc": "2025-04-18T14:00:00Z",
+    "upper_storage_m3": 60540550.01287512,
+    "lower_storage_m3": 4277333.3219909165,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 7766257.973987007,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T14:00:00Z",
+    "interval_end_utc": "2025-04-18T15:00:00Z",
+    "upper_storage_m3": 60540471.65840286,
+    "lower_storage_m3": 4273310.742258553,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 7000187.873562972,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T15:00:00Z",
+    "interval_end_utc": "2025-04-18T16:00:00Z",
+    "upper_storage_m3": 60540359.76683157,
+    "lower_storage_m3": 4269280.895187888,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 6091839.984929027,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T16:00:00Z",
+    "interval_end_utc": "2025-04-18T17:00:00Z",
+    "upper_storage_m3": 60540308.84416563,
+    "lower_storage_m3": 4265264.286868564,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 5134031.732630825,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T17:00:00Z",
+    "interval_end_utc": "2025-04-18T18:00:00Z",
+    "upper_storage_m3": 60540259.01406254,
+    "lower_storage_m3": 4261247.923221598,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 4254472.838470818,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T18:00:00Z",
+    "interval_end_utc": "2025-04-18T19:00:00Z",
+    "upper_storage_m3": 60540185.16804746,
+    "lower_storage_m3": 4257226.362887091,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 3594055.8895436274,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T19:00:00Z",
+    "interval_end_utc": "2025-04-18T20:00:00Z",
+    "upper_storage_m3": 60540097.10687879,
+    "lower_storage_m3": 4253201.733652016,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 3271840.0604693294,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T20:00:00Z",
+    "interval_end_utc": "2025-04-18T21:00:00Z",
+    "upper_storage_m3": 60540036.25110535,
+    "lower_storage_m3": 4249183.006015323,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 3348105.386689945,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T21:00:00Z",
+    "interval_end_utc": "2025-04-18T22:00:00Z",
+    "upper_storage_m3": 60539940.56013692,
+    "lower_storage_m3": 4245156.748910042,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 3800986.9097364116,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T22:00:00Z",
+    "interval_end_utc": "2025-04-18T23:00:00Z",
+    "upper_storage_m3": 60539811.80610094,
+    "lower_storage_m3": 4241123.352782464,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 4528707.17821372,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-18T23:00:00Z",
+    "interval_end_utc": "2025-04-19T00:00:00Z",
+    "upper_storage_m3": 60539734.39434565,
+    "lower_storage_m3": 4237101.072339258,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 5379237.279208046,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-19T00:00:00Z",
+    "interval_end_utc": "2025-04-19T01:00:00Z",
+    "upper_storage_m3": 60539627.3165456,
+    "lower_storage_m3": 4233072.391847936,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 0,
+    "electricity_demand_w": 6197094.634474005,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 0
+   },
+   {
+    "timestamp_utc": "2025-04-19T01:00:00Z",
+    "interval_end_utc": "2025-04-19T02:00:00Z",
+    "upper_storage_m3": 60539392.79508758,
+    "lower_storage_m3": 4226167.622493159,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 498203.4510076529,
+    "electricity_demand_w": 7367262.472080208,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 498203.4507654456
+   },
+   {
+    "timestamp_utc": "2025-04-19T02:00:00Z",
+    "interval_end_utc": "2025-04-19T03:00:00Z",
+    "upper_storage_m3": 60544122.75602843,
+    "lower_storage_m3": 4210677.685073089,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 2088317.0835847526,
+    "electricity_demand_w": 9439332.008328592,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 2088317.0832948645
+   },
+   {
+    "timestamp_utc": "2025-04-19T03:00:00Z",
+    "interval_end_utc": "2025-04-19T04:00:00Z",
+    "upper_storage_m3": 60555161.00205643,
+    "lower_storage_m3": 4186832.5821093554,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 3455015.680671611,
+    "electricity_demand_w": 11121800.437054211,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 3455015.6803000425
+   },
+   {
+    "timestamp_utc": "2025-04-19T04:00:00Z",
+    "interval_end_utc": "2025-04-19T05:00:00Z",
+    "upper_storage_m3": 60573649.469605476,
+    "lower_storage_m3": 4156564.15060298,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 4593659.899365557,
+    "electricity_demand_w": 12475991.8027814,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 4593659.899048588
+   },
+   {
+    "timestamp_utc": "2025-04-19T05:00:00Z",
+    "interval_end_utc": "2025-04-19T06:00:00Z",
+    "upper_storage_m3": 60598140.92803182,
+    "lower_storage_m3": 4117562.955542101,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 6167567.04901289,
+    "electricity_demand_w": 14236401.956554864,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 6167567.048644256
+   },
+   {
+    "timestamp_utc": "2025-04-19T06:00:00Z",
+    "interval_end_utc": "2025-04-19T07:00:00Z",
+    "upper_storage_m3": 60631261.739513755,
+    "lower_storage_m3": 4079706.431562983,
+    "inflow_m3_s": 0.012015583310632082,
+    "hydro_generation_w": 0,
+    "solar_generation_w": 5965397.042497024,
+    "electricity_demand_w": 14236501.990551557,
+    "water_demand_m3_s": 1.0165128741755454,
+    "pump_power_w": 5965397.042328251
+   }
+  ]
+ }
+}

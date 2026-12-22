@@ -40,6 +40,7 @@ export interface RunDetail extends RunListItem {
   summary: v1.SimulationResult['summary']; solvers: Record<string, string>; limitations: string[];
   initial_state: Record<string, number>; engine_version: string;
   detection_evaluation: DetectionEvaluation | null;
+  request: Partial<v1.RunRequest>;
 }
 
 export interface DetectionEvaluation {

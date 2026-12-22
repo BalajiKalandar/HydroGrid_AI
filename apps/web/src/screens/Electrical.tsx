@@ -1,4 +1,5 @@
 import { Activity, Cable, PlugZap } from 'lucide-react';
+import { AcVerification } from '../components/AcVerification.tsx';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
 import { TimeChart } from '../components/Chart.tsx';
@@ -13,8 +14,8 @@ export function Electrical() {
 }
 
 function Monitoring() {
-  const { series, current, step } = useRunData();
-  if (!series || !current) return null;
+  const { run, steps, series, current, step } = useRunData();
+  if (!run || !steps || !series || !current) return null;
   const unserved = Object.values(current.load_unserved_w).reduce((a, b) => a + b, 0);
   const dist = current.distribution_transformer_loading_fraction;
   return (
@@ -30,6 +31,7 @@ function Monitoring() {
       <Card icon={Cable} title="Single-line diagram at selected hour" subtitle="Click an element to select the asset on every screen; flow animation shows direction of active power">
         <SingleLine step={current} />
       </Card>
+      <AcVerification run={run} steps={steps} current={current} step={step} />
       <TwinCard kinds={['substation']} step={current} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card icon={PlugZap} title="Point of common coupling" subtitle="Import, export and unserved load">

@@ -1,4 +1,4 @@
-// Frontend-specific headless checks (F2 map views, F3 equipment twins). Runs inside the visual-check image:
+// Frontend-specific headless checks (F2 map views; extensions: F3 equipment twins, F4 intelligence views). Runs inside the visual-check image:
 //   docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --rm \
 //     -v "$PWD/tools/frontend-stack:/fe" -e WEB_PORT=25174 -e API_PORT=23001 browser node /fe/check-frontend.mjs
 // Screenshots go to tools/visual-check/output/fe-*.png (git-ignored); exit code non-zero on any issue.
@@ -70,8 +70,8 @@ try {
   if (/^Hour 8\b/.test(hourText)) issues.push({ stage, kind: 'playback', text: `timeline did not advance (${hourText})` });
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await shoot('map-playback');
-  const extra = process.env.FE_EXTRA;
-  if (extra) {
+  // FE_EXTRA: comma-separated extension modules, e.g. /fe/check-twins.mjs,/fe/check-intelligence.mjs
+  for (const extra of (process.env.FE_EXTRA ?? '').split(',').map(s => s.trim()).filter(Boolean)) {
     const mod = await import(extra);
     await mod.default({ page, settle, shoot, issues, selectRun, toHour, setStage: s => { stage = s; } });
   }
