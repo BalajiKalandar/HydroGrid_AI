@@ -44,6 +44,8 @@
     "return_pump": {"split": {"BUS001": 1.0}, "power_factor": 0.95},
     "station_auxiliary": {"split": {"BUS001": 1.0}, "power_factor": 0.9},
     "water_infrastructure": {"split": {"BUS001": 1.0}, "power_factor": 0.9},
+    "water_distribution_pumping": {"split": {"BUS001": 1.0}, "power_factor": 0.9},
+    "irrigation_pumping": {"split": {"BUS001": 1.0}, "power_factor": 0.9},
     "residential": {"split": {"DIST1_LV": 0.5, "DIST2_LV": 0.5}, "power_factor": 0.95},
     "commercial": {"split": {"DIST1_LV": 0.5, "DIST2_LV": 0.5}, "power_factor": 0.95},
     "industrial": {"split": {"DIST1_LV": 0.5, "DIST2_LV": 0.5}, "power_factor": 0.95},

@@ -321,11 +321,132 @@ changed.
 
 ### Not done / open
 
-- The pumping-energy gap needs a decision: see [DR-001](decisions/DR-001-distribution-pumping-energy.md)
-  (options, evidence and the questions to answer). Until then the energy ledger keeps the 30 m surrogate.
+- The pumping-energy gap needed a decision: see [DR-001](decisions/DR-001-distribution-pumping-energy.md).
+  **Resolved by DR-001 (Option B + E1); see the next section.** The findings above describe the
+  pre-DR-001 engine.
 - Tank levels, transients, water quality and wastewater hydraulics are not simulated; the return pipeline
   (lower to upper) keeps its quadratic loss model.
 - No re-dispatch, forecasts and comparisons do not request the check, and there is no frontend display.
+
+## DR-001 — pumping energy from the dynamic lift, delivery limited by served power (2026-12-22)
+
+- **Branch and approval.** Branch `fix/dr-001-pumping-energy`, from `main` at `c10c5af` (PR #5). Approved
+  by the project owner as Option B + E1 ([DR-001](decisions/DR-001-distribution-pumping-energy.md),
+  [ADR 0010](adr/0010-dynamic-lift-pumping-energy.md)).
+- **Merge status.** Not merged: integration verification and approval are pending.
+- **Frontend.** No frontend file was changed.
+
+### Implementation
+
+- **`app/phases/water/pumping.py`.** The authoritative, closed-form pumping calculation.
+  - Per transmission main in `config/water_network.json`:
+    `lift = max(0, z_dest + residual + h_f(Q) − H_source)`.
+  - `H_source` is the lower-reservoir stage at the start of the step (`pumping_lower_stage_m`) or the
+    clearwell level.
+  - `P = ρgQ·lift / 0.75`.
+  - `limit_to_power` finds, by bisection, the largest service fraction whose pumping fits the served
+    power: municipal before industrial on the distribution load, agriculture on the irrigation load.
+- **Engine step order** (`simulation/engine.py`):
+  1. requirements;
+  2. supply allocation limited by water;
+  3. pumping demand from those flows, added to the loads as `water_distribution_pumping` and
+     `irrigation_pumping`;
+  4. dispatch and balance;
+  5. E1: if any pumping load was shed, delivered water is reduced to what the served power lifts
+     (reason `water_delivery_limited_by_pumping_power`, and shortfalls recorded);
+  6. then the lower-reservoir withdrawal and spill.
+  - Water not delivered stays in the lower reservoir. The environmental release needs no pumping.
+- **No double counting.** `config/demand.json` `water_infrastructure` is now treatment and auxiliaries
+  only: 263,038 W average / 631,290 W peak. That is the former category minus its nominal 30 m pumping
+  share (52.6%).
+- **Shed order** (`config/dispatch.json`): irrigation pumping after agriculture; drinking-water pumping
+  after every consumer load and before treatment and station auxiliaries. `DispatchSettings` now rejects
+  a shed order that does not list every load exactly once.
+- **Electrical network.** `config/electrical_network.json` adds both pumping loads on BUS001 (power
+  factor 0.9) for the AC check. The manifest hashes were updated.
+- **Validation.** New per-step check `residual_pumping_power_w` (pumping power used − served, ≤ 0.01 W).
+  It is included in `validation.max_abs_residual`.
+- **Forecasting.** The old 30 m split of `water_infrastructure` was removed. Forecast candidates rank
+  unserved `water_distribution_pumping` as essential power.
+- **WNTR check.** It now compares against the engine's pumping:
+  - `engine_pumping_power_w` and `delta_vs_engine` per step;
+  - `engine_pumping_wh` and `max_abs_pumping_delta_vs_engine_w` in the summary.
+- **Engine version** `HG001-engine-m2-1.1.0-dr001`. All run IDs change.
+- **Unchanged:** capacities (generation, transformers, pumps, PCC limits), terrain, the registry, the
+  four dispatch modes and the safety rules. `case.json` `provisional.distribution_head_m` stays for
+  contract compatibility but is no longer read.
+
+### Previous vs corrected (48 h; previous = engine at `c10c5af`)
+
+| Scenario / mode | Pumping mean | Import | Export | Unserved | Water shortfall |
+|---|---|---|---|---|---|
+| SCN-001 water priority | 237 → 1,181 kW | 324.8 → 371.0 MWh | 0 | 0 | 0 |
+| SCN-001 grid priority | 237 → 1,153 kW | 0 | 231.3 → 195.4 MWh | 0 | 0 |
+| SCN-001 hybrid | 237 → 1,178 kW | 259.4 → 302.0 MWh | 0 | 0 | 0 |
+| SCN-002 flood (all) | 237 → 1,131 kW | 0 | 329.1 → 286.2 MWh | 0 | 0 |
+| SCN-003 drought (all) | 61 → 283 kW | 223.9 → 234.7 MWh | 0 | 0 | 65,753 m³ irrigation (unchanged) |
+| SCN-004 water / grid priority | 237 → 1,182 / 1,153 kW | 325.2 → 371.5 MWh / 0 | 0 / 252.8 → 217.0 MWh | 0 | 0 |
+| SCN-008 transformer (all) | 237 → ~1,180 kW | +46–49 MWh | grid priority 208.6 → 172.7 MWh | 0.84 MWh (unchanged) | 0 |
+| SCN-010 grid outage (hybrid) | 237 → 1,080 kW | 229.7 → 268.5 MWh | 0 | 29.2 → 33.0 MWh | **0 → 7,437 m³** |
+
+- **SCN-010.** The new water shortfall (municipal 1,125, industrial 833, agricultural 5,479 m³) is in the
+  four outage hours. The old engine delivered that water with unpowered pumps.
+- **Mode stability.** The added load is nearly the same in every mode: about +0.94 MW in normal
+  operation, as approved. Return-pump energy is unchanged, within 0.3 MWh, except in SCN-008 hybrid
+  (28.4 → 31.4 MWh).
+- **Leak (SCN-009).** The extra pumping caused by the leak rose from 283 kWh to 1,447 kWh.
+
+### Tests
+
+- **`tests/test_pumping.py` (52).**
+  - Lift and power re-derived by hand.
+  - Source head follows the lower stage; clearwells are fixed.
+  - Gravity-fed and zero-flow mains draw no power.
+  - Every main maps to exactly one category.
+  - Shed-order validator.
+  - No double counting: `water_infrastructure` is identical with and without a leak, and pumping demand
+    equals the stage sum.
+  - Leak raises municipal pumping only while active.
+  - **All 10 scenarios × 4 modes:** validation passes, pumping residual ≤ 0.01 W, energy summary equals
+    the step sums, used ≤ served, `delivered + shortfall = target`.
+  - **Complete outage (SCN-010):** pumped deliveries are zero with full shortfall recorded; the
+    environmental release continues; withdrawal is only the environmental flow; water stays in storage;
+    supply resumes after the outage.
+  - **Partial shortage:** the provisional import limit is lowered in a test-only fault on the drought
+    evening peak. Irrigation pumping is shed and agricultural water is cut, while drinking water and
+    industry keep full delivery.
+  - `limit_to_power`: municipal before industrial, never over budget, monotone.
+  - Lower reservoir at its minimum: water, not power, limits supply.
+  - Drought lowers the stage.
+- **`tests/test_hydraulics.py` (18, +1).**
+  - Engine lift equals WNTR's required lift at every main (≤ 1e-3 m).
+  - Pumping power agrees within 1e-4 relative, per step and over 48 h.
+  - During the outage WNTR finds no unpowered pumping.
+  - A forced understatement still triggers `pumping_power_not_served`.
+- **API integration.** The hydraulic run asserts engine/WNTR agreement and no unpowered pumping.
+- **Contracts.** Optional pumping step fields; renamed hydraulic summary fields.
+- **Isolated Docker run (`hydrogrid-backend-b1`).** Python **208 passed**, API integration **18 passed**,
+  contracts **12 passed**, web **9 passed**, workspace build passed.
+- **Clean-start acceptance (`hydrogrid-dr001-fresh`).** **13/13**, with the visual check at 12
+  screenshots and 0 issues.
+
+### Downstream impact
+
+- **Unchanged:**
+  - dispatch modes and safety rules;
+  - detection (monitoring tests pass, SCN-009 leak still detected 1 h after onset, 0 false alarms);
+  - AI evidence tools and the deterministic assistant;
+  - the AC check, with the pumping loads now on BUS001;
+  - forecasting (history projection unchanged; pumping recomputed in candidate runs).
+- **Changed numbers:** grid exchange, A7 export, the A9 leak pumping impact, and the SCN-010 water
+  shortfall.
+
+### Open
+
+- Treatment load is still a profile, not driven by flow.
+- Single provisional efficiency, no pump curves, radial mains, no tank dynamics.
+- The frontend's single-line diagram sums only `water_infrastructure` for the plant 11 kV auxiliaries.
+  It needs the two new keys; see BACKEND_API.md.
 
 ## Next milestones
 

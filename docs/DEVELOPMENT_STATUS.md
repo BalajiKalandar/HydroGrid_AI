@@ -1,11 +1,24 @@
 ﻿# Development status
 
+## DR-001 pumping energy — 2026-12-22 (branch `fix/dr-001-pumping-energy`, awaiting integration and approval)
+
+Approved as Option B + E1.
+- **Pumping.** Distribution and irrigation pumping are computed from the dynamic lift. They are separate
+  loads, about 1.18 MW mean in normal operation, up from a 0.24 MW surrogate.
+- **E1.** Pumped deliveries are limited to the pumping power served. A grid outage now stops pumped
+  supply and records the shortfall.
+- **Verification.** WNTR agrees with the engine to 1e-4.
+- **Unchanged.** No capacity changed. All four modes and the safety rules are unchanged.
+- **Results.** All suites pass, and clean-start acceptance passes 13/13.
+
+Details in [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md).
+
 ## Backend B3b track — 2026-12-22
 
 Opt-in steady-state hydraulic verification (`hydraulic_network: true`, WNTR 1.5.0) of the committed supply on a
 provisional network: required pump lifts, pumping power, zone pressures, pressure-dependent leakage, with breaches
-reported, never corrected. Non-convergence rejects the run (no fallback). Finding for review: on the registry
-terrain distribution pumping is about 5x the 30 m surrogate. Details in [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md).
+reported, never corrected. Non-convergence rejects the run (no fallback). Its finding (pumping about 5x the
+30 m surrogate) is resolved by DR-001 above. Details in [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md).
 
 ## Backend B3a track — 2026-12-22
 

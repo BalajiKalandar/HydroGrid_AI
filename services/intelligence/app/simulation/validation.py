@@ -3,7 +3,8 @@
 CHECKS = ['upper/lower/system water residuals', 'supply ledger residual', 'electricity residual',
           'non-negative stores and transit', 'full-storage bounds', 'minimum storage not breached by withdrawals',
           'turbine and pump ratings, flow and head envelopes', 'import/export limits, never simultaneous',
-          'solar AC rating and zero at night', 'return pump never shed', 'grid outage safe shutdown']
+          'solar AC rating and zero at night', 'return pump never shed', 'grid outage safe shutdown',
+          'pumped deliveries use exactly the served pumping power (DR-001 E1)']
 
 
 class SimulationValidationError(ValueError):
@@ -26,6 +27,8 @@ def validate_step(s, case, upper_pre, lower_pre):
             errors.append(f'{key}={s[key]}')
     if abs(s['residual_electricity_w']) > prov['electricity_residual_w']:
         errors.append(f"residual_electricity_w={s['residual_electricity_w']}")
+    if abs(s['residual_pumping_power_w']) > prov['electricity_residual_w']:
+        errors.append(f"residual_pumping_power_w={s['residual_pumping_power_w']}")
 
     eps = 1e-6
     for key in ['upper_storage_end_m3', 'lower_storage_end_m3', 'transit_to_upper_end_m3', 'transit_to_lower_end_m3',

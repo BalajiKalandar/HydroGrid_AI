@@ -21,8 +21,9 @@
       "peak_w": 2500000
     },
     "water_infrastructure": {
-      "average_w": 500000,
-      "peak_w": 1200000
+      "average_w": 263038,
+      "peak_w": 631290,
+      "note": "DR-001: water treatment and auxiliaries only. Equals the non-pumping 52.6% of the former 500 kW / 1.2 MW category; distribution and irrigation pumping are separate loads computed from the dynamic lift (not profiled)."
     },
     "station_auxiliary": {
       "average_w": 300000,

@@ -25,9 +25,11 @@
   "load_shed_order": [
     "return_pump",
     "agricultural",
+    "irrigation_pumping",
     "commercial",
     "industrial",
     "residential",
+    "water_distribution_pumping",
     "water_infrastructure",
     "station_auxiliary"
   ],

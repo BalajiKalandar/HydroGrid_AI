@@ -1,5 +1,8 @@
 """B3b: opt-in steady-state hydraulic verification (WNTR) of the committed simplified water supply.
 
+Since DR-001 the engine's own closed-form pumping (app/phases/water/pumping.py) is authoritative and
+WNTR is the independent check: both must agree on lifts and pumping power.
+
 Checks: default runs unchanged; the hydraulic solve never alters the supply ledger; flows mapped from
 the ledger; independent Hazen-Williams re-calculation of pressures and lifts; pumping power from flow,
 lift and efficiency; pressure-dependent leakage; pressure-band, pressure-deficient delivery and unserved
@@ -119,9 +122,12 @@ def test_pressures_and_lifts_match_hand_calculation():
     eta = CASE['provisional']['distribution_efficiency']
     assert h['pumping_power_w'] == pytest.approx(sum(RHO * G * t['flow_m3_s'] * t['required_lift_m'] / eta
                                                      for t in h['transmission'].values()))
-    conveyed = sum(v['conveyed_m3'] for k, v in s['supply'].items() if k != 'environment') / 3600
-    assert h['simplified_pumping_power_w'] == pytest.approx(RHO * G * conveyed * CASE['provisional']['distribution_head_m'] / eta)
-    assert h['simplified_pumping_power_w'] == pytest.approx(s['distribution_pumping_w'])
+    assert h['engine_pumping_power_w'] == pytest.approx(s['distribution_pumping_w'])
+    # DR-001: the engine's closed-form lift agrees with WNTR's independent solve, stage by stage.
+    for dest, st in s['pumping_stages'].items():
+        assert st['lift_m'] == pytest.approx(h['transmission'][dest]['required_lift_m'], abs=1e-3), dest
+    assert h['pumping_power_w'] == pytest.approx(h['engine_pumping_power_w'], rel=1e-4)
+    assert h['delta_vs_engine']['pumping_power_w'] == pytest.approx(h['pumping_power_w'] - h['engine_pumping_power_w'])
 
 
 def test_nominal_supply_meets_the_municipal_pressure_band_and_is_summarised():
@@ -131,9 +137,10 @@ def test_nominal_supply_meets_the_municipal_pressure_band_and_is_summarised():
     w = CASE['water']
     assert w['pressure_min_m'] <= a['min_service_pressure_m'] <= a['max_service_pressure_m'] <= w['pressure_max_m']
     assert a['hydraulic_pumping_wh'] == pytest.approx(sum(s['hydraulic']['pumping_power_w'] for s in r['steps']))
-    assert a['simplified_pumping_wh'] == pytest.approx(r['summary']['energy_wh']['distribution_pumping'])
-    assert a['hydraulic_pumping_wh'] > a['simplified_pumping_wh'], 'registry terrain needs more lift than the 30 m surrogate'
-    assert a['max_required_lift_m'] > CASE['provisional']['distribution_head_m']
+    assert a['engine_pumping_wh'] == pytest.approx(r['summary']['energy_wh']['distribution_pumping'])
+    assert a['hydraulic_pumping_wh'] == pytest.approx(a['engine_pumping_wh'], rel=1e-4), 'DR-001: engine and WNTR agree'
+    assert a['max_abs_pumping_delta_vs_engine_w'] <= 1e-4 * max(s['distribution_pumping_w'] for s in r['steps'])
+    assert a['max_required_lift_m'] > CASE['provisional']['distribution_head_m'], 'terrain needs more than the old 30 m surrogate'
 
 
 def test_hydraulic_run_is_deterministic():
@@ -169,16 +176,30 @@ def test_leak_is_pressure_dependent_at_the_target_zone():
             for s in r['steps']))
 
 
-def test_grid_outage_reports_pumping_that_was_not_powered():
+def test_grid_outage_stops_pumped_delivery_so_no_unpowered_pumping_remains():
+    """DR-001 E1: unpowered pumps deliver nothing, so WNTR finds no pumping without power."""
     r = run('SCN-010')
     ev = scenarios()['SCN-010'].physical_events[0]
     outage = set(range(ev.start_offset_h, ev.start_offset_h + ev.duration_h))
     for s in r['steps']:
         kinds = [v['kind'] for v in s['hydraulic']['violations']]
-        assert ('pumping_power_not_served' in kinds) == (s['step_index'] in outage)
+        assert 'pumping_power_not_served' not in kinds
         if s['step_index'] in outage:
-            assert 'hydraulic_constraint_violation_reported' in s['reasons']
-    assert r['summary']['hydraulic']['violation_counts'] == {'pumping_power_not_served': len(outage)}
+            assert 'water_delivery_limited_by_pumping_power' in s['reasons']
+            assert s['hydraulic']['pumping_power_w'] == pytest.approx(0, abs=1.0)
+    assert 'pumping_power_not_served' not in r['summary']['hydraulic']['violation_counts']
+
+
+def test_unserved_pumping_is_still_detected(monkeypatch):
+    """The violation remains as a guard: forced if the served pumping budget is understated."""
+    original = hydraulics.HydraulicNetwork.solve
+
+    def understated(self, *args, **kwargs):
+        kwargs['served_pumping_w'] = {k: 0.0 for k in kwargs['served_pumping_w']}
+        return original(self, *args, **kwargs)
+    monkeypatch.setattr(hydraulics.HydraulicNetwork, 'solve', understated)
+    s = run_simulation(request(hours=1))['steps'][0]
+    assert 'pumping_power_not_served' in {v['kind'] for v in s['hydraulic']['violations']}
 
 
 def test_pressure_violations_and_deficient_delivery_are_reported(monkeypatch):
@@ -192,7 +213,7 @@ def test_pressure_violations_and_deficient_delivery_are_reported(monkeypatch):
     assert ('MZN004', 'underpressure') in kinds and ('MZN004', 'pressure_deficient_delivery') in kinds
     node = s['hydraulic']['service']['MZN004']
     assert node['delivered_m3_s'] < node['requested_m3_s']
-    assert s['hydraulic']['delta_vs_simplified']['service_delivered_m3'] < 0
+    assert s['hydraulic']['delta_vs_engine']['service_delivered_m3'] < 0
     assert 'hydraulic_constraint_violation_reported' in s['reasons']
 
 

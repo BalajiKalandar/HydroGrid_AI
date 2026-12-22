@@ -50,6 +50,10 @@ test('simulation steps reject simultaneous import and export and negative storag
  assert.ok(simulationStep.safeParse(step).success);
  assert.equal(simulationStep.safeParse({...step,export_w:1}).success,false);
  assert.equal(simulationStep.safeParse({...step,lower_storage_end_m3:-1}).success,false);
+ const pumped={...step,distribution_pumping_w:1.2e6,water_distribution_pumping_w:2.7e5,irrigation_pumping_w:9.3e5,
+  pumping_lower_stage_m:538.2,residual_pumping_power_w:0};
+ assert.ok(simulationStep.safeParse(pumped).success,'DR-001 pumping fields');
+ assert.equal(simulationStep.safeParse({...pumped,irrigation_pumping_w:-1}).success,false);
  assert.equal(physicalEvent.safeParse({event_type:'pump_trip',target_asset_code:'PMP001',start_offset_h:0,duration_h:1,parameters:{}}).success,false);
 });
 test('observations use null only with missing quality',()=>{
@@ -122,8 +126,8 @@ test('hydraulic network is an opt-in boolean and its summary is strictly typed',
  assert.equal(runRequest.safeParse({...request,hydraulic_network:1}).success,false);
  const base={energy_wh:{},water_m3:{},storage_m3:{},steps_with_unserved_load:0,steps_with_water_shortfall:0,flags:[],reasons:[]};
  const hyd={solver:'wntr_steady_state_hydraulic_verification',network_status:'provisional_screening_parameters_not_approved',steps_solved:24,
-  steps_with_violations:4,steps_with_warnings:0,violation_counts:{pumping_power_not_served:4},min_service_pressure_m:24.4,max_service_pressure_m:39.4,
-  max_velocity_m_s:1.0,max_required_lift_m:177.6,hydraulic_pumping_wh:5.6e7,simplified_pumping_wh:1.1e7,service_delivered_delta_m3:0,
+  steps_with_violations:0,steps_with_warnings:0,violation_counts:{},min_service_pressure_m:24.4,max_service_pressure_m:39.4,
+  max_velocity_m_s:1.0,max_required_lift_m:177.6,hydraulic_pumping_wh:5.6e7,engine_pumping_wh:5.6e7,max_abs_pumping_delta_vs_engine_w:0.4,service_delivered_delta_m3:0,
   leakage_delta_m3:166.4,max_continuity_residual_m3_s:0};
  assert.ok(simulationSummary.safeParse({...base,hydraulic:hyd}).success);
  assert.equal(simulationSummary.safeParse({...base,hydraulic:{...hyd,extra:1}}).success,false);

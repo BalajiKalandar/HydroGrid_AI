@@ -26,7 +26,8 @@ IMPACTS = {
     'unit_unavailable_suspected': 'Lost unit capacity: a pump fault reduces water returned uphill (P1); a turbine fault increases grid import (P3).',
     'transformer_overload': 'Consumer load above the remaining transformer rating is shed (P3); water infrastructure loads are protected last (P4).',
     'transformer_loading_warning': 'Reduced margin on the remaining distribution transformer (P3).',
-    'supply_interruption': 'No islanding: generation and return pumps stop safely, so pumping and hydro release pause (P1/P2/P4).',
+    'supply_interruption': ('No islanding: generation and return pumps stop safely, so pumping and hydro release pause (P1/P2/P4); '
+                            'unpowered water pumping stops pumped deliveries and the shortfall is recorded (P4).'),
 }
 
 

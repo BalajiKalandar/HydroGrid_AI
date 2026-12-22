@@ -4,8 +4,8 @@ SOLVER = WNTRSimulator on a provisional representative network (data/synthetic/c
 Opt-in per run (RunRequest.hydraulic_network).
 
 Scope, stated plainly:
-- The supply ledger (withdrawals, deliveries, losses, leakage, shortfalls) and the electrical
-  distribution-pumping load are still the labelled simplified mass balance. This module solves, for the
+- The supply ledger (withdrawals, deliveries, losses, leakage, shortfalls) is the labelled simplified mass
+  balance and the pumping load is the engine's closed-form lift (pumping.py). This module solves, for the
   hour's committed mean flows:
   1. Transmission (demand-driven): gravity sources (lower reservoir at its start-of-step stage, treatment
      clearwells) to treatment inlets, service-tank inlets and agricultural zones. The pump lift each
@@ -13,8 +13,10 @@ Scope, stated plainly:
      flow, lift and the engine's distribution efficiency.
   2. Distribution (pressure-dependent demand and leakage): service tanks as fixed-head sources feeding the
      municipal zones (two pressure zones, high zone looped) and the industrial node.
-- Pressure-band breaches, pressure-deficient delivery and pumping that the electrical balance did not
-  serve are reported as violations; they do not change the committed supply. No re-dispatch.
+- Pressure-band breaches, pressure-deficient delivery and pumping that needs more power than the electrical
+  balance served are reported as violations; they do not change the committed supply. No re-dispatch.
+- Since DR-001 the engine computes pumping power itself from the same lifts (pumping.py, closed form);
+  this module verifies it with an independent solver (delta_vs_engine).
 - Non-convergence raises HydraulicsNotConverged; a node-continuity residual above tolerance is rejected
   by the engine. There is no fallback to the simplified result.
 - Steady state per hour: tank levels, transients, water quality and wastewater are not simulated.
@@ -26,6 +28,7 @@ SOLVER = 'wntr_steady_state_hydraulic_verification'
 # WNTRSimulator is not bit-reproducible run to run (last-ulp differences, ~1e-13 m), so solver outputs are
 # quantised to a fixed resolution far above that noise and far below anything physically meaningful.
 HEAD_DECIMALS, FLOW_DECIMALS = 6, 12  # 1 micrometre of head; 1e-12 m3/s
+PUMPING_TOLERANCE = 1e-4  # relative; WNTR's smoothed Hazen-Williams and quantised heads vs the engine's closed form
 
 
 def _h(value):
@@ -160,7 +163,6 @@ class HydraulicNetwork:
         self.cfg = NetworkConfig.model_validate(config)
         self.water, self.rho, self.g = water, rho, g
         self.efficiency = provisional['distribution_efficiency']
-        self.simplified_head_m = provisional['distribution_head_m']
 
     def label(self):
         return f'{SOLVER} (wntr {self.version}; network {self.cfg.dataset_version})'
@@ -205,7 +207,7 @@ class HydraulicNetwork:
         return _q(max((abs(v) for v in residual.values()), default=0.0))
 
     # -- per-step verification ------------------------------------------------------------------
-    def solve(self, *, supply, dt_s, lower_stage_m, leaks_m3_s, water_infrastructure_served_fraction):
+    def solve(self, *, supply, dt_s, lower_stage_m, leaks_m3_s, engine_pumping_w, served_pumping_w):
         """supply: engine supply dict for the step; leaks_m3_s: {service node: engine leak flow}."""
         cfg, rho, g = self.cfg, self.rho, self.g
         flows = {
@@ -288,9 +290,11 @@ class HydraulicNetwork:
             if short > cfg.solver.continuity_tolerance_m3_s:
                 violations.append({'element': name, 'kind': 'pressure_deficient_delivery', 'value': s['delivered_m3_s'],
                                    'limit': s['requested_m3_s']})
-        if pumping > 0 and water_infrastructure_served_fraction < 1 - 1e-9:
-            violations.append({'element': 'water_infrastructure', 'kind': 'pumping_power_not_served',
-                               'value': water_infrastructure_served_fraction, 'limit': 1.0})
+        # Independent E1 check: pumping the delivered flows needs no more power than the balance served.
+        served = sum(served_pumping_w.values())
+        if pumping > served * (1 + PUMPING_TOLERANCE) + 1.0:
+            violations.append({'element': 'distribution_and_irrigation_pumping', 'kind': 'pumping_power_not_served',
+                               'value': pumping, 'limit': served})
         vmax = cfg.limits['velocity_warning_m_s']
         velocities = {**{k: v['velocity_m_s'] for k, v in transmission.items()},
                       **{p.id: _h(abs(float(v_d[p.id]))) for p in dist.pipes}}
@@ -298,8 +302,7 @@ class HydraulicNetwork:
             if v > vmax:
                 warnings.append({'element': name, 'kind': 'velocity_warning', 'value': v, 'limit': vmax})
 
-        conveyed = sum(v['conveyed_m3'] for k, v in supply.items() if k != 'environment') / dt_s
-        simplified_pumping = rho * g * conveyed * self.simplified_head_m / self.efficiency
+        engine_pumping = sum(engine_pumping_w.values())
         delivered_h = sum(s['delivered_m3_s'] for s in service.values()) * dt_s
         leak_h = sum(s['leak_m3_s'] for s in service.values()) * dt_s
         delivered_e = sum(supply[c]['delivered_m3'] + supply[c]['distribution_loss_m3'] for c in ('municipal', 'industrial'))
@@ -308,12 +311,12 @@ class HydraulicNetwork:
         return {
             'status': 'solved', 'solver': SOLVER, 'lower_source_head_m': lower_stage_m,
             'transmission': transmission, 'service': service,
-            'pumping_power_w': pumping, 'simplified_pumping_power_w': simplified_pumping,
+            'pumping_power_w': pumping, 'engine_pumping_power_w': engine_pumping,
             'min_service_pressure_m': min(pressures, default=None), 'max_service_pressure_m': max(pressures, default=None),
             'max_velocity_m_s': max(velocities.values(), default=0.0),
             'violations': violations, 'warnings': warnings,
             'continuity_residual_m3_s': max(continuity_t, continuity_d),
-            'delta_vs_simplified': {'pumping_power_w': pumping - simplified_pumping,
+            'delta_vs_engine': {'pumping_power_w': pumping - engine_pumping,
                                     'service_delivered_m3': delivered_h - delivered_e,
                                     'leakage_m3': leak_h - leak_e},
         }
