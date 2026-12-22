@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AssetFeature, ComparisonResult, RunDetail, RunListItem, RunRequest, ScenarioDefinition, Step } from './lib/types.ts';
 import type { v1 } from '@hydrogrid/contracts';
 import { getSession, setSession, type Session } from './lib/session.ts';
+import { BUILTIN_VERSION, useApp } from './store.ts';
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3001';
 
@@ -9,7 +10,7 @@ export class ApiError extends Error {
   constructor(public status: number, public body: unknown) { super(`API ${status}`); }
 }
 
-async function api<T>(path: string, init?: RequestInit): Promise<T> {
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getSession()?.token;
   const response = await fetch(`${BASE}${path}`, { ...init, headers: { 'content-type': 'application/json',
     ...(token ? { authorization: `Bearer ${token}` } : {}), ...init?.headers } });
@@ -29,18 +30,42 @@ export function errorText(error: unknown): string {
 }
 
 export const useReady = () => useQuery({ queryKey: ['ready'], queryFn: () => api<{ ready: boolean; assistant?: { llm_enabled: boolean; provider: string; model: string | null } | null }>('/api/ready'), refetchInterval: 15_000, retry: false });
-export const useScenarios = () => useQuery({ queryKey: ['scenarios'], queryFn: () => api<ScenarioDefinition[]>('/api/scenarios'), staleTime: Infinity });
-export const useAssets = () => useQuery({ queryKey: ['assets'], queryFn: () => api<{ features: AssetFeature[] }>('/api/assets'), staleTime: Infinity });
+/** Active Project Studio scope. Built-in HG-001 keeps the original endpoints; other projects read their frozen version. */
+export function useScope() {
+  const projectId = useApp(s => s.projectId), versionId = useApp(s => s.versionId);
+  return { projectId, versionId, builtin: !versionId || versionId === BUILTIN_VERSION };
+}
+const versioned = (versionId: string | undefined, builtinPath: string, suffix: string) =>
+  !versionId || versionId === BUILTIN_VERSION ? builtinPath : `/api/versions/${versionId}/${suffix}`;
+export const useScenarios = () => {
+  const { versionId } = useScope();
+  return useQuery({ queryKey: ['scenarios', versionId], staleTime: Infinity,
+    queryFn: () => api<ScenarioDefinition[]>(versioned(versionId, '/api/scenarios', 'scenarios')) });
+};
+export const useAssets = () => {
+  const { versionId } = useScope();
+  return useQuery({ queryKey: ['assets', versionId], staleTime: Infinity,
+    queryFn: () => api<{ features: AssetFeature[] }>(versioned(versionId, '/api/assets', 'assets')) });
+};
 export const useAsset = (id?: string) => useQuery({ queryKey: ['asset', id], enabled: !!id, staleTime: Infinity,
   queryFn: () => api<Record<string, unknown> & { ports: unknown[]; connections: unknown[]; sensors: { metric_code: string; unit: string }[] }>(`/api/assets/${id}`) });
 export interface RegistryGraph {
   assets: { asset_id: string; asset_code: string; phase_id: number; asset_type: string; name: string }[];
   connections: { source_asset_id: string; target_asset_id: string; connection_type: string }[];
 }
-export const useRegistryGraph = () => useQuery({ queryKey: ['registry-graph'], queryFn: () => api<RegistryGraph>('/api/registry/graph'), staleTime: Infinity });
-export const useTerrain = (enabled = true) => useQuery({ queryKey: ['terrain'], enabled, staleTime: Infinity, retry: 1,
+export const useRegistryGraph = () => {
+  const { versionId } = useScope();
+  return useQuery({ queryKey: ['registry-graph', versionId], staleTime: Infinity,
+    queryFn: () => api<RegistryGraph>(versioned(versionId, '/api/registry/graph', 'graph')) });
+};
+/** Terrain relief exists for the built-in HG-001 DEM only; project twins render flat. */
+export const useTerrain = (enabled = true) => useQuery({ queryKey: ['terrain'], enabled: enabled && useScope().builtin, staleTime: Infinity, retry: 1,
   queryFn: () => api<import('./lib/terrain.ts').TerrainGrid>('/api/geography/terrain') });
-export const useRuns = () => useQuery({ queryKey: ['runs'], queryFn: () => api<RunListItem[]>('/api/runs?limit=100') });
+export const useRuns = () => {
+  const { projectId, versionId, builtin } = useScope();
+  return useQuery({ queryKey: ['runs', projectId, versionId],
+    queryFn: () => api<RunListItem[]>(`/api/runs?limit=100&project_id=${projectId}${builtin || !versionId ? '' : `&version_id=${versionId}`}`) });
+};
 export const useRun = (id?: string) => useQuery({ queryKey: ['run', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<RunDetail>(`/api/runs/${id}`) });
 export const stepsQuery = (id?: string) => ({ queryKey: ['steps', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<Step[]>(`/api/runs/${id}/steps`) });
 export const useSteps = (id?: string) => useQuery(stepsQuery(id));
@@ -52,8 +77,17 @@ export const useComparison = (id?: string) => useQuery({ queryKey: ['comparison'
 export function useCreateRun() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (request: RunRequest) => api<{ created: boolean; run: RunDetail }>('/api/runs', { method: 'POST', body: JSON.stringify(request) }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['runs'] }),
+    mutationFn: async (request: RunRequest) => {
+      const { projectId, versionId } = useApp.getState();
+      if (!versionId || versionId === BUILTIN_VERSION)
+        return api<{ created: boolean; run: RunDetail }>('/api/runs', { method: 'POST', body: JSON.stringify(request) });
+      // Project twins run as asynchronous jobs against their frozen version.
+      const job = await waitForJob(await submitJob(projectId, versionId, 'run', request));
+      const runId = job.result_run_ids?.[0];
+      if (job.status !== 'completed' || !runId) throw new Error(job.error ?? `Job ${job.status}`);
+      return { created: true, run: await api<RunDetail>(`/api/runs/${runId}`) };
+    },
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['runs'] }), client.invalidateQueries({ queryKey: ['jobs'] })]),
   });
 }
 
@@ -61,7 +95,10 @@ export interface ComparisonListItem { comparison_id: string; scenario_id: string
 export interface DemoInfo { reset_enabled: boolean; reset_phrase: string; comparisons: { key: string; title: string; request: v1.ComparisonRequest }[]; runs: { key: string; title: string }[] }
 export interface SeedResult { comparisons: { key: string; title: string; comparison_id: string }[]; runs: { key: string; title: string; simulation_run_id: string }[] }
 
-export const useComparisons = () => useQuery({ queryKey: ['comparisons'], queryFn: () => api<ComparisonListItem[]>('/api/comparisons?limit=50') });
+export const useComparisons = () => {
+  const { projectId } = useScope();
+  return useQuery({ queryKey: ['comparisons', projectId], queryFn: () => api<ComparisonListItem[]>(`/api/comparisons?limit=50&project_id=${projectId}`) });
+};
 export const useDemo = () => useQuery({ queryKey: ['demo'], queryFn: () => api<DemoInfo>('/api/demo'), staleTime: Infinity });
 
 export function useSeedDemo() {
@@ -100,9 +137,10 @@ export const imageUrl = (contentUrl: string) => {
 export type UploadItem = { upload_id: string; filename: string; kind: string; content_type: string; size_bytes: number; sha256: string;
   summary: Record<string, unknown>; provenance: 'uploaded_unverified'; uploaded_by: string; created_at: string; indexed_chunks?: number };
 export type UploadHit = { upload_id: string; filename: string; kind: string; ordinal: number; body: string; score: number };
-export const searchUploads = (q: string) => api<{ note: string; results: UploadHit[] }>(`/api/uploads/search?q=${encodeURIComponent(q)}`);
-export const listUploads = () => api<{ enabled: boolean; max_bytes: number; uploads: UploadItem[] }>('/api/uploads');
-export const uploadFile = (file: File) => api<UploadItem>(`/api/uploads?filename=${encodeURIComponent(file.name)}`,
+const pid = () => useApp.getState().projectId;
+export const searchUploads = (q: string) => api<{ note: string; results: UploadHit[] }>(`/api/uploads/search?q=${encodeURIComponent(q)}&project_id=${pid()}`);
+export const listUploads = () => api<{ enabled: boolean; max_bytes: number; uploads: UploadItem[] }>(`/api/uploads?project_id=${pid()}`);
+export const uploadFile = (file: File) => api<UploadItem>(`/api/uploads?filename=${encodeURIComponent(file.name)}&project_id=${pid()}`,
   { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' } });
 export const deleteUpload = (id: string) => api<null>(`/api/uploads/${id}`, { method: 'DELETE' });
 export const changePassword = (current_password: string, new_password: string) =>
@@ -156,15 +194,15 @@ export type AskContext = { simulation_run_id?: string | null; step_index?: numbe
 export function useAsk() {
   return useMutation({
     mutationFn: (request: { question: string; conversation_id?: string; context: AskContext }) =>
-      api<v1.CentralAnswer>('/api/assistant/ask', { method: 'POST', body: JSON.stringify(request) }),
+      api<v1.CentralAnswer>('/api/assistant/ask', { method: 'POST', body: JSON.stringify({ ...request, project_id: useApp.getState().projectId }) }),
   });
 }
 export const useConversation = (id?: string) => useQuery({ queryKey: ['conversation', id], enabled: !!id, staleTime: Infinity, retry: false,
   queryFn: () => api<{ conversation_id: string; created_at_utc: string; turns: v1.CentralAnswer[] }>(`/api/assistant/conversations/${id}`) });
 export const useKnowledgeSearch = (q: string, statuses: string, phases: string) => useQuery({
-  queryKey: ['knowledge', q, statuses, phases], enabled: q.trim().length >= 2, staleTime: 60_000,
+  queryKey: ['knowledge', q, statuses, phases, pid()], enabled: q.trim().length >= 2, staleTime: 60_000,
   queryFn: () => api<v1.KnowledgeSearchResult>(`/api/knowledge/search?${new URLSearchParams({ q: q.trim(), k: '8',
-    ...(statuses ? { statuses } : {}), ...(phases ? { phases } : {}) })}`) });
+    ...(statuses ? { statuses } : {}), ...(phases ? { phases } : {}), project_id: pid() })}`) });
 
 /** B2 causal 24 h forecast from a completed run: advisory, not persisted, no events, never actuates. */
 export function useForecast() {
@@ -177,7 +215,110 @@ export function useForecast() {
 export function useCreateComparison() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (request: v1.ComparisonRequest) => api<ComparisonResult>('/api/comparisons', { method: 'POST', body: JSON.stringify(request) }),
+    mutationFn: async (request: v1.ComparisonRequest) => {
+      const { projectId, versionId } = useApp.getState();
+      if (!versionId || versionId === BUILTIN_VERSION)
+        return api<ComparisonResult>('/api/comparisons', { method: 'POST', body: JSON.stringify(request) });
+      const job = await waitForJob(await submitJob(projectId, versionId, 'comparison', request));
+      if (job.status !== 'completed' || !job.comparison_id) throw new Error(job.error ?? `Job ${job.status}`);
+      return api<ComparisonResult>(`/api/comparisons/${job.comparison_id}`);
+    },
     onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['runs'] }), client.invalidateQueries({ queryKey: ['comparisons'] })]),
   });
+}
+
+// ---------------------------------------------------------------- Project Studio (HG-PDS v1.0)
+export type Finding = { layer: string; severity: 'error' | 'warning' | 'info'; dataset: string | null; record: number | null; field: string | null; message: string; action: string | null };
+export type LayerCounts = Record<string, { errors: number; warnings: number }>;
+export interface ProjectListItem {
+  project_id: string; project_code: string; name: string; description: string; data_mode: string; source: string; builtin: boolean; status: string;
+  created_at: string; archived_at: string | null; latest_version_id: string | null; latest_version: number | null; latest_version_label: string | null;
+  dataset_count: number; latest_run: { simulation_run_id: string; scenario_id: string; dispatch_mode: string; created_at: string } | null;
+  latest_validation: { ready: boolean; counts: LayerCounts; created_at: string } | null;
+}
+export interface RequiredAssumption { parameter: string; file: string; path: string; suggested_value: unknown; unit?: string | null; reason?: string; source?: string; [k: string]: unknown }
+export interface ValidationReport { report_id: string; ready: boolean; findings: Finding[]; required_assumptions: RequiredAssumption[]; summary: Record<string, unknown>; counts: LayerCounts; created_at?: string }
+export interface ProjectVersion { version_id: string; version_number: number; label: string; normalized_sha256: string; bundle_sha256: string | null;
+  summary: Record<string, unknown>; created_by: string | null; created_at: string; run_count: number }
+export interface ProjectDataset { path: string; file_id: string; source: string; format: string; row_count: number | null; sha256: string; findings: Finding[]; updated_at: string; meta: Record<string, unknown> | null }
+export interface ProjectFile { file_id: string; filename: string; size_bytes: number; sha256: string; status: string; rejection: string | null; dataset_paths: string[]; uploaded_by: string | null; uploaded_at: string }
+export interface Approval { parameter: string; value: unknown; unit: string | null; justification: string; approved_by: string | null; approved_at: string }
+export interface ProjectDetail extends Omit<ProjectListItem, 'latest_validation'> {
+  versions: ProjectVersion[]; datasets: ProjectDataset[]; files: ProjectFile[]; approvals: Approval[]; latest_validation: ValidationReport | null;
+}
+export interface CatalogueColumn { name: string; type: string; unit: string | null; required: boolean; description: string; enum?: string[] }
+export interface CatalogueDataset { dataset_id: string; path: string; phase_id: number | null; requirement: string; format: string; description: string; columns: CatalogueColumn[]; condition?: string | null }
+export interface Catalogue { schema_version: string; kit_root: string; datasets: CatalogueDataset[]; limits: Record<string, unknown>; topology_limits?: Record<string, unknown> }
+export interface VersionDetail { version_id: string; project_id: string; project_code: string; builtin: boolean; version_number: number; label: string;
+  normalized_sha256: string; bundle_sha256: string | null; approvals: Record<string, unknown>; summary: Record<string, unknown>; registry_case: string;
+  source_ids: Record<string, string>; configuration: { case: Record<string, unknown>; dispatch: Record<string, unknown>; geography: Record<string, unknown>; service_storage: unknown } | null; created_at: string }
+export interface JobLog { at: string; stage: string; message: string; level?: string }
+export interface Job { job_id: string; project_id: string; version_id: string; kind: 'run' | 'comparison'; request: Record<string, unknown>; status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  stage: string | null; progress: number; error: string | null; result_run_ids: string[] | null; comparison_id: string | null; cancel_requested: boolean;
+  logs?: JobLog[]; created_by: string | null; created_at: string; started_at: string | null; finished_at: string | null }
+
+export const useCatalogue = () => useQuery({ queryKey: ['pds-catalogue'], staleTime: Infinity, queryFn: () => api<Catalogue>('/api/pds/catalogue') });
+export const packageUrl = (kind: string) => `${BASE}/api/pds/packages/${kind}`;
+export const useProjects = (archived = false) => useQuery({ queryKey: ['projects', archived], queryFn: () => api<ProjectListItem[]>(`/api/projects${archived ? '?archived=true' : ''}`) });
+export const useProject = (id?: string) => useQuery({ queryKey: ['project', id], enabled: !!id, queryFn: () => api<ProjectDetail>(`/api/projects/${id}`) });
+export const useVersion = (id?: string) => useQuery({ queryKey: ['version', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<VersionDetail>(`/api/versions/${id}`) });
+export const useJobs = (projectId?: string) => useQuery({ queryKey: ['jobs', projectId], enabled: !!projectId, refetchInterval: q =>
+  (q.state.data ?? []).some(j => j.status === 'queued' || j.status === 'running') ? 1500 : false,
+  queryFn: () => api<Job[]>(`/api/projects/${projectId}/jobs`) });
+export const useJob = (id?: string) => useQuery({ queryKey: ['job', id], enabled: !!id, refetchInterval: q =>
+  q.state.data && (q.state.data.status === 'queued' || q.state.data.status === 'running') ? 1500 : false,
+  queryFn: () => api<Job>(`/api/jobs/${id}`) });
+export const datasetPreview = (projectId: string, path: string, rows = 20) =>
+  api<{ path: string; format: string; row_count: number | null; preview: unknown }>(`/api/projects/${projectId}/datasets/preview?path=${encodeURIComponent(path)}&limit=${rows}`);
+
+const post = <T>(path: string, body: unknown = {}) => api<T>(path, { method: 'POST', body: JSON.stringify(body) });
+export const projectApi = {
+  create: (body: { project_code?: string; name: string; description?: string; data_mode: 'synthetic' | 'measured' | 'mixed' }) => post<ProjectDetail>('/api/projects', body),
+  update: (id: string, body: { name?: string; description?: string }) => api<ProjectDetail>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  duplicate: (id: string, body: { project_code?: string; name: string }) => post<ProjectDetail>(`/api/projects/${id}/duplicate`, body),
+  archive: (id: string) => post<ProjectDetail>(`/api/projects/${id}/archive`),
+  deleteDataset: (id: string, path: string) => api<null>(`/api/projects/${id}/datasets?path=${encodeURIComponent(path)}`, { method: 'DELETE' }),
+  validate: (id: string) => post<ValidationReport>(`/api/projects/${id}/validate`),
+  approve: (id: string, items: { parameter: string; value: unknown; unit?: string | null; justification: string }[]) => post<ProjectDetail>(`/api/projects/${id}/assumptions`, { items }),
+  revoke: (id: string, parameter: string) => api<null>(`/api/projects/${id}/assumptions?parameter=${encodeURIComponent(parameter)}`, { method: 'DELETE' }),
+  freeze: (id: string, label?: string) => post<{ version_id: string; version_number: number; bundle_sha256: string }>(`/api/projects/${id}/versions`, label ? { label } : {}),
+  cancelJob: (id: string) => post<Job>(`/api/jobs/${id}/cancel`),
+  rerunJob: (id: string) => post<Job>(`/api/jobs/${id}/rerun`),
+};
+export const submitJob = (projectId: string, versionId: string, kind: 'run' | 'comparison', request: unknown) =>
+  post<Job>(`/api/projects/${projectId}/jobs`, { version_id: versionId, kind, request });
+export async function waitForJob(job: Job, onUpdate?: (job: Job) => void): Promise<Job> {
+  let current = job;
+  while (current.status === 'queued' || current.status === 'running') {
+    await new Promise(r => setTimeout(r, 1500));
+    current = await api<Job>(`/api/jobs/${current.job_id}`);
+    onUpdate?.(current);
+  }
+  return current;
+}
+
+/** Upload with byte progress (fetch has no upload progress); resolves with the ingest result. */
+export function uploadProjectFile(projectId: string, file: File, onProgress: (fraction: number) => void) {
+  return new Promise<{ file_id: string; status: string; datasets: { path: string | null; source: string; rows: number | null; errors: number; warnings: number; status: string }[]; rejection?: string | null }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${BASE}/api/projects/${projectId}/files?filename=${encodeURIComponent(file.name)}`);
+    xhr.setRequestHeader('content-type', 'application/octet-stream');
+    const token = getSession()?.token;
+    if (token) xhr.setRequestHeader('authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      let body: unknown = null;
+      try { body = JSON.parse(xhr.responseText); } catch { /* non-JSON error */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(body as never); else reject(new ApiError(xhr.status, body));
+    };
+    xhr.onerror = () => reject(new Error('Network error during upload'));
+    xhr.send(file);
+  });
+}
+
+/** Engine slot code → the project's own asset ID (empty for the built-in HG-001 project, whose codes are its IDs). */
+export function useSourceIds(): Record<string, string> {
+  const { versionId, builtin } = useScope();
+  const v = useVersion(builtin ? undefined : versionId);
+  return v.data?.source_ids ?? {};
 }

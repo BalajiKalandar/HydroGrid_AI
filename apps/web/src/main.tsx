@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useMemo, type ComponentType } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Bot, ChevronsLeft, ChevronsRight, Droplets, Globe, Network, Scale, Waves, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, ChevronsLeft, ChevronsRight, Droplets, FolderKanban, Globe, ListChecks, Network, Scale, Settings2, ShieldCheck, Upload, Waves, Zap, type LucideIcon } from 'lucide-react';
 import './style.css';
 import { useApp, type ScreenId } from './store.ts';
 import { useAcknowledgements, useAnomalies, useReady } from './api.ts';
@@ -10,6 +10,7 @@ import { AuthGate, UserChip } from './components/Auth.tsx';
 import { Status } from './components/ui.tsx';
 import { activeAt } from './lib/health.ts';
 import { PHASE_COLOR } from './lib/palette.ts';
+import { NeedsVersion, ProjectSelector, ScopeCaption } from './screens/ProjectStudio.tsx';
 // Each screen is its own chunk, loaded on first visit (or on hover / focus of its nav button), so the shell and the
 // default screen do not wait for the other six screens, the Cesium map or the equipment twins.
 function screen<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) {
@@ -24,10 +25,23 @@ const Electrical = screen(() => import('./screens/Electrical.tsx'), 'Electrical'
 const Water = screen(() => import('./screens/Water.tsx'), 'Water');
 const Operations = screen(() => import('./screens/Operations.tsx'), 'Operations');
 const CentralAI = screen(() => import('./screens/CentralAI.tsx'), 'CentralAI');
+const studio = () => import('./screens/ProjectStudio.tsx');
+const Projects = screen(studio, 'Projects');
+const Workspace = screen(studio, 'DataWorkspace');
+const Validation = screen(studio, 'DataValidation');
+const Twin = screen(studio, 'TwinConfiguration');
+const Jobs = screen(studio, 'Jobs');
 
 type LazyScreen = ReturnType<typeof screen>;
-interface ScreenDef { id: ScreenId; label: string; caption: string; icon: LucideIcon; view: LazyScreen; phase?: number }
+interface ScreenDef { id: ScreenId; label: string; caption: string; icon: LucideIcon; view: LazyScreen; phase?: number; studio?: boolean }
 const GROUPS: { title: string; screens: ScreenDef[] }[] = [
+  { title: 'Project Studio', screens: [
+    { id: 'projects', label: 'Projects', caption: 'Create · duplicate · switch', icon: FolderKanban, view: Projects, studio: true },
+    { id: 'workspace', label: 'Data Workspace', caption: 'Templates · uploads', icon: Upload, view: Workspace, studio: true },
+    { id: 'validation', label: 'Data Validation', caption: 'Six layers · assumptions', icon: ShieldCheck, view: Validation, studio: true },
+    { id: 'twin', label: 'Twin Configuration', caption: 'Versions · assets', icon: Settings2, view: Twin, studio: true },
+    { id: 'jobs', label: 'Simulation Jobs', caption: 'Queue · logs · cancel', icon: ListChecks, view: Jobs, studio: true },
+  ] },
   { title: 'System', screens: [{ id: 'overview', label: 'Overview', caption: 'Integrated GIS twin', icon: Globe, view: Overview }] },
   { title: 'Phases', screens: [
     { id: 'watershed', label: 'P1 Watershed', caption: 'Catchment · reservoirs', icon: Droplets, view: Watershed, phase: 1 },
@@ -54,7 +68,8 @@ function App() {
     for (const a of activeAt(anomalies.data ?? [], step)) out[a.phase_id] = (out[a.phase_id] ?? 0) + 1;
     return out;
   }, [anomalies.data, step]);
-  const View = SCREENS.find(s => s.id === screen)!.view.view;
+  const def = SCREENS.find(s => s.id === screen) ?? SCREENS.find(s => s.id === 'overview')!;
+  const View = def.view.view;
   return (
     <div className="flex h-screen flex-col">
       <header className="relative z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-line bg-panel px-4">
@@ -64,7 +79,7 @@ function App() {
           </div>
           <div className="min-w-0 leading-tight">
             <h1 className="text-[15px] font-semibold tracking-wide text-ink">HydroGrid AI</h1>
-            <div className="truncate text-[11px] text-ink-3">Digital twin · HG-001 fictional synthetic case</div>
+            <div className="truncate text-[11px] text-ink-3"><ScopeCaption /></div>
           </div>
           <div className="ml-3 hidden items-center gap-3 border-l border-line pl-4 lg:flex">
             {ready.data?.ready ? <Status kind="ok">API ready</Status>
@@ -73,7 +88,7 @@ function App() {
             {unacked > 0 && <Status kind="alarm">{unacked} alarm{unacked > 1 ? 's' : ''} not acknowledged</Status>}
           </div>
         </div>
-        <div className="flex items-center gap-3"><RunBar /><UserChip /></div>
+        <div className="flex items-center gap-3"><ProjectSelector /><RunBar /><UserChip /></div>
       </header>
       <div className="flex min-h-0 flex-1">
         <nav className={`flex shrink-0 flex-col border-r border-line bg-panel transition-[width] ${navCollapsed ? 'w-14' : 'w-56'}`} aria-label="Screens">
@@ -110,7 +125,7 @@ function App() {
           </button>
         </nav>
         <main className="workspace-grid min-w-0 flex-1 overflow-y-auto p-5">
-          <Suspense fallback={<div className="p-6 text-sm text-ink-3" role="status">Loading screen…</div>}><View /></Suspense>
+          <Suspense fallback={<div className="p-6 text-sm text-ink-3" role="status">Loading screen…</div>}>{def.studio ? <View /> : <NeedsVersion key={def.id}><View /></NeedsVersion>}</Suspense>
         </main>
       </div>
       <StepTimeline />

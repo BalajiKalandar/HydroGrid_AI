@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Boxes, MessageSquareText, X } from 'lucide-react';
-import { useAsset, useAssets } from '../api.ts';
+import { useAsset, useAssets, useSourceIds } from '../api.ts';
 import { TWIN_TITLE, twinKindFor } from '../lib/twins.ts';
 import { Twin } from './twins/Twin.tsx';
 import { useApp } from '../store.ts';
@@ -44,12 +44,13 @@ export function AssetPanel({ step }: { step?: Step }) {
   const detail = useAsset(assetId);
   const feature = assets.data?.features.find(f => f.id === assetId);
   const [twinOpen, setTwinOpen] = useState(false);
+  const sourceIds = useSourceIds();
   if (!assetId || !feature) return <Card title="Asset"><Empty>Select an asset on the map.</Empty></Card>;
   const p = feature.properties;
   const live = step ? liveValues(p.asset_code, step) : [];
   const kind = twinKindFor(p.asset_code);
   return (
-    <Card title={<span>{p.asset_code}</span>} actions={<button className="text-xs text-ink-3 hover:underline" onClick={() => setAsset(undefined)}>Clear</button>}>
+    <Card title={<span>{sourceIds[p.asset_code] ?? p.asset_code}{sourceIds[p.asset_code] && <span className="ml-2 font-mono text-[11px] font-normal text-ink-3" title="Engine slot code">{p.asset_code}</span>}</span>} actions={<button className="text-xs text-ink-3 hover:underline" onClick={() => setAsset(undefined)}>Clear</button>}>
       <p className="mb-2 text-sm font-medium">{p.name}</p>
       <div className="mb-3 flex flex-wrap gap-1"><Badge tone="blue">P{p.phase_id} {PHASE_NAME[p.phase_id]}</Badge><Badge>{p.asset_type}</Badge><Badge>{p.criticality}</Badge><Badge tone="amber">{p.provenance}</Badge></div>
       {live.length > 0 && <div className="mb-3 rounded-lg bg-panel-2 p-2"><div className="mb-1 text-xs font-semibold text-ink-2">At selected hour</div><KeyValues rows={live} /></div>}

@@ -53,13 +53,13 @@ export function SingleLine({ step }: { step: Step }) {
       <style>{`.sld-flow{animation:sld 0.9s linear infinite}@keyframes sld{to{stroke-dashoffset:-16}}@media (prefers-reduced-motion:reduce){.sld-flow{animation:none}}`}</style>
       {/* Generation into the 11 kV pooling bus */}
       {s.generators.map((g, i) => <g key={g.code}><Flow x1={80 + i * 130} y1={66} x2={80 + i * 130} y2={130} w={g.power_w} /><Box x={28 + i * 130} y={20} title={`${g.label} hydro 6 MW`} value={MWs(g.power_w)} status={g.status} code={g.code} /></g>)}
-      <Flow x1={340} y1={66} x2={340} y2={130} w={s.solar.power_w} /><Box x={288} y={20} title="FPV 8 MW AC" value={MWs(s.solar.power_w)} status={s.solar.status} code="HG001-P2-SPP001" />
+      <Flow x1={340} y1={66} x2={340} y2={130} w={s.solar.power_w} /><Box x={288} y={20} title="FPV array AC" value={MWs(s.solar.power_w)} status={s.solar.status} code="HG001-P2-SPP001" />
       {bus(130, 20, 520, '11 kV pooling bus', 122)}
       {s.pumps.map((p, i) => <g key={p.code}><Flow x1={80 + i * 130} y1={130} x2={80 + i * 130} y2={186} w={p.power_w} /><Box x={28 + i * 130} y={186} title={`${p.label} return pump`} value={MWs(p.power_w)} status={p.status} code={p.code} /></g>)}
       <Flow x1={340} y1={130} x2={340} y2={186} w={aux} /><Box x={288} y={186} title="Water plant loads" value={MWs(aux)} status="normal" />
       {/* Main transformer to 33 kV and PCC */}
       <Flow x1={470} y1={130} x2={470} y2={170} w={s.bus11.to_33kv_w} energised={!s.gridOutage} />
-      <Box x={418} y={170} title="Main TRF 30 MVA" value={`${(s.mainTransformer.loading * 100).toFixed(0)}%`} status={s.mainTransformer.status} code={s.mainTransformer.code} />
+      <Box x={418} y={170} title="Main transformer" value={`${(s.mainTransformer.loading * 100).toFixed(0)}%`} status={s.mainTransformer.status} code={s.mainTransformer.code} />
       <Flow x1={470} y1={216} x2={470} y2={260} w={s.bus11.to_33kv_w} energised={!s.gridOutage} />
       {bus(260, 420, 940, '33 kV regional bus', 278)}
       <Flow x1={880} y1={260} x2={880} y2={200} w={pccFlow} energised={!s.gridOutage} />
