@@ -40,8 +40,9 @@ test('single-line state reflects pumping, transformer outage and grid outage', (
   assert.equal(p.pcc.direction, 'import');
   assert.ok(p.pumps.some(u => u.status === 'normal' && u.power_w > 0));
   const t = singleLineState(shed);
-  assert.deepEqual(t.distribution.map(d => d.available), [false, true]);
-  assert.equal(t.distribution[1].status, 'overload');
+  // SCN-008 takes TRF003 out (scenario config since DR-001); the remaining unit runs at its limit.
+  assert.deepEqual(t.distribution.map(d => d.available), [true, false]);
+  assert.equal(t.distribution[0].status, 'overload');
   assert.ok(t.consumers.some(c => c.status === 'overload'));
   const g = singleLineState(outage);
   assert.equal(g.gridOutage, true);
@@ -57,8 +58,8 @@ test('GIS overlay styles follow run state', () => {
   assert.equal(stateStyle(feature('HG001-P4-MZN001', 'consumer', 4), leak).alert, undefined, 'ground-truth leak is not shown without an alarm');
   assert.equal(stateStyle(feature('HG001-P4-MZN001', 'consumer', 4), leak, [{ category: 'leak', asset_code: 'HG001-P4-MZN001' }]).label, 'Leak alarm');
   assert.equal(stateStyle(feature('HG001-P3-GRD001', 'grid', 3), outage).label, 'Grid outage');
-  assert.equal(stateStyle(feature('HG001-P3-TRF002', 'transformer', 3), shed).alert, true);
-  assert.equal(stateStyle(feature('HG001-P3-TRF003', 'transformer', 3), shed).alert, undefined);
+  assert.equal(stateStyle(feature('HG001-P3-TRF003', 'transformer', 3), shed).alert, true);
+  assert.equal(stateStyle(feature('HG001-P3-TRF002', 'transformer', 3), shed).alert, undefined);
   assert.deepEqual(stateStyle(feature('HG001-P1-SCT001', 'catchment'), undefined), baseStyle(feature('HG001-P1-SCT001', 'catchment')));
 });
 
@@ -133,7 +134,7 @@ test('equipment twins map assets to views and take state from the engine step', 
   const sub = t.substationState(outage);
   assert.equal(sub.gridOutage, true);
   const shedSub = t.substationState(shed);
-  assert.equal(shedSub.distribution.find(d => d.code === 'HG001-P3-TRF002')!.out, true, 'transformer outage shown as out of service');
+  assert.equal(shedSub.distribution.find(d => d.code === 'HG001-P3-TRF003')!.out, true, 'transformer outage shown as out of service');
   assert.equal(t.substationState(pumping).direction, 'import');
   assert.equal(t.substationState(leak).direction, 'export');
   const solar = t.solarState(pumping, design);
@@ -194,10 +195,14 @@ test('assistant answers say whether rules, an LLM, or a fallback produced them',
   assert.equal(authorship({ generated_by: 'langgraph_evidence_v1', provenance: 'ai_derived', limitations: ['x'], llm_used: true }).label, 'LLM explanation');
 });
 
-// ---- F5: hydraulic network verification (fixtures are real B3b API steps: SCN-001 hybrid, SCN-010 outage, SCN-009 leak)
-import { HYD_LIMITS, HYD_MAINS, HYD_ZONES, SURROGATE, assetCodeOf, hydOf, hydSeries, pressureBand, stagePower, velocityBand } from './hydraulics.ts';
+// ---- F5: hydraulic network verification (fixtures are real B3b API steps after DR-001: SCN-001 hybrid, SCN-010 outage,
+// SCN-009 leak; hydraulics-pre-dr001.json keeps the older shape to test the deprecated-alias fallback)
+import { HYD_LIMITS, HYD_MAINS, HYD_ZONES, SURROGATE, assetCodeOf, deltaVsEngine, enginePumping, enginePumpingW, hydOf, hydSeries, pressureBand, stagePower, velocityBand } from './hydraulics.ts';
+import { linkFlow } from './networkFlows.ts';
+import { PLANT_11KV } from './singleLine.ts';
 import { rerunRequest } from './rerun.ts';
 const hyd = JSON.parse(readFileSync(new URL('./fixtures/hydraulics.json', import.meta.url), 'utf8'));
+const hydLegacy = JSON.parse(readFileSync(new URL('./fixtures/hydraulics-pre-dr001.json', import.meta.url), 'utf8'));
 
 test('hydraulic view covers every engine element, groups mains into stages and sums to the engine total', () => {
   assert.deepEqual(HYD_LIMITS, { pressureMinM: 15, pressureMaxM: 40, velocityWarningMs: 2 });
@@ -211,7 +216,13 @@ test('hydraulic view covers every engine element, groups mains into stages and s
   assert.equal(assetCodeOf('WTP001_IN'), 'HG001-P4-WTP001'); assert.equal(assetCodeOf('MZN004'), 'HG001-P4-MZN004');
   const stages = stagePower(h);
   assert.ok(Math.abs(stages.raw + stages.treated + stages.irrigation - h.pumping_power_w) < 1e-6, 'stages sum to the engine total');
-  assert.ok(Math.abs(h.pumping_power_w - h.simplified_pumping_power_w - h.delta_vs_simplified.pumping_power_w) < 1e-6);
+  assert.ok(Math.abs(h.pumping_power_w - enginePumpingW(h) - deltaVsEngine(h).pumping_power_w) < 1e-6);
+  // DR-001: the engine computes pumping from the dynamic lift, so WNTR agrees within a few watts.
+  assert.ok(Math.abs(deltaVsEngine(h).pumping_power_w) < 10);
+  // Older runs only carry the deprecated simplified_* names; the view falls back to them.
+  const old = hydOf(hydLegacy.hyd_normal as Step)!;
+  assert.equal(enginePumpingW(old), old.simplified_pumping_power_w);
+  assert.equal(deltaVsEngine(old), old.delta_vs_simplified);
   assert.equal(pressureBand(15), 'ok'); assert.equal(pressureBand(14.9), 'violation'); assert.equal(pressureBand(40.1), 'violation');
   assert.equal(pressureBand(10, { requested_m3_s: 0, delivered_m3_s: 0, leak_m3_s: 0, pressure_m: 10 }), 'idle');
   assert.equal(velocityBand(2), 'ok'); assert.equal(velocityBand(2.01), 'warning');
@@ -220,8 +231,11 @@ test('hydraulic view covers every engine element, groups mains into stages and s
 });
 
 test('hydraulic fixtures carry the outage and leak cases the view must show', () => {
+  // E1: with no served power the engine stops pumped delivery, so WNTR sees no flow instead of unserved pumping.
   const outage = hydOf(hyd.hyd_outage as Step)!;
-  assert.deepEqual(outage.violations.map(v => v.kind), ['pumping_power_not_served']);
+  assert.deepEqual(outage.violations, []);
+  assert.equal(outage.pumping_power_w, 0);
+  assert.ok((hyd.hyd_outage.reasons as string[]).includes('water_delivery_limited_by_pumping_power'));
   const leak = hydOf(hyd.hyd_leak as Step)!;
   assert.ok(Object.values(leak.service).some(v => v.leak_m3_s > 0));
 });
@@ -231,4 +245,19 @@ test('re-run with verification keeps the original request and existing flags', (
     request: { ac_load_flow: true } } as unknown as Parameters<typeof rerunRequest>[0];
   assert.deepEqual(rerunRequest(run, 'hydraulic_network'), { schema_version: '1.0.0', scenario_id: 'SCN-009', dispatch_mode: 'manual', duration_hours: 24,
     start_utc: '2025-01-15T00:00:00Z', manual_pump_fraction: 0.4, ac_load_flow: true, hydraulic_network: true });
+});
+
+test('DR-001 pumping loads are on the plant 11 kV bus and in the network flows', () => {
+  const summary = { engine_pumping_wh: 1, simplified_pumping_wh: 2 } as Parameters<typeof enginePumping>[0];
+  assert.equal(enginePumping(summary).label, 'Engine pumping (dynamic lift)');
+  for (const step of [pumping, shed, leak]) {
+    const served = (k: string) => step.load_served_w[k] ?? 0;
+    assert.ok(served('water_distribution_pumping') > 0 && served('irrigation_pumping') > 0);
+    assert.ok(Math.abs((step.water_distribution_pumping_w ?? 0) + (step.irrigation_pumping_w ?? 0) - step.distribution_pumping_w) < 1);
+    const local11 = PLANT_11KV.reduce((a, k) => a + served(k), 0);
+    const fdr3 = linkFlow('HG001-P3-BUS001', 'HG001-P3-FDR003', 'electrical_connects', step)!;
+    assert.ok(Math.abs(fdr3.value - served('water_infrastructure') - served('water_distribution_pumping') - served('irrigation_pumping')) < 1e-6);
+    const trf1 = linkFlow('HG001-P3-BUS001', 'HG001-P3-TRF001', 'electrical_connects', step)!;
+    assert.ok(Math.abs(trf1.value - (step.generation_used_w - local11)) < 1e-6, 'pumping loads stay on BUS001, not exported via TRF001');
+  }
 });

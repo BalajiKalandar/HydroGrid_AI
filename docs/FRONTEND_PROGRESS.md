@@ -12,6 +12,8 @@ migrations, synthetic configuration, shared contracts, `package.json` dependenci
 | F2 Advanced GIS | done | Dark Cesium map, registry network layer with engine-driven animated flows, 2D / 3D relief, layers, hover tooltips, fly-to, legend, playback overlay |
 | F5 Hydraulic network verification | done | WNTR pressures, pumped-main lift/power and breaches on P4, pumping-energy gap vs ledger (DR-001) |
 | F4 Backend intelligence in the UI | done | AC load-flow verification (P3), 24 h forecast with mode ranking (Operations), LLM / rules authorship on Central AI |
+| Performance pass | done | Lazy screens and Cesium map, modular ECharts, map / twin render loops paused off screen or in a hidden tab, reduced-motion support |
+| DR-001 frontend follow-ups | done | Pumping loads on the plant 11 kV bus (single-line, map flows, P3 load chart), P4 water vs irrigation pumping split, F5 view on `engine_*` names |
 | F3 Engineering twins | done | Three.js / R3F twins for dam + hydropower, floating solar, pooling substation and return pumping, driven by engine steps, telemetry and alarms |
 
 ## F1 — Professional UI/UX (2026-12-22)
@@ -151,10 +153,39 @@ re-run keeps flags); stock visual check 12/0; `check-frontend.mjs` with
 `FE_EXTRA=/fe/check-twins.mjs,/fe/check-intelligence.mjs,/fe/check-hydraulics.mjs` 18 screenshots / 0 issues.
 
 Screenshots: [summary + gap](frontend/screenshots/f5-hydraulics-summary.png) · [hour detail](frontend/screenshots/f5-hydraulics-hour.png) ·
-[grid outage violation](frontend/screenshots/f5-hydraulics-outage.png)
+[grid outage, pumped delivery limited](frontend/screenshots/f5-hydraulics-outage.png) (refreshed after DR-001)
 
-When DR-001 is decided (e.g. option B with separate irrigation pumping load), the electrical charts need the new load
-category in `LOAD_ORDER` and the ledger comparison here will shrink accordingly; no other frontend change is expected.
+## DR-001 frontend follow-ups (2026-12-22, branch feature/frontend-performance, on `main` @ e1353e4)
+
+Applies the frontend actions Codex listed in `docs/BACKEND_API.md` after DR-001 (Option B + E1, PR #8).
+
+- **Plant 11 kV loads**: `water_distribution_pumping` and `irrigation_pumping` are added wherever
+  `water_infrastructure` was summed for BUS001. Single-line box "Water plant loads" (`PLANT_AUX` in
+  `lib/singleLine.ts`). Map flows: BUS001→TRF001 = generation − all plant 11 kV loads, BUS001→FDR003 includes
+  both pumping loads, FDR003→plants adds water distribution pumping, FDR003→farm zones adds irrigation pumping.
+  Without this about 1.2 MW of pumping was missing from those views.
+- **P3 load chart**: `LOAD_ORDER` replaced by `LOAD_GROUPS`. The two pumping keys form one "Water pumping" series,
+  and `water_infrastructure` + `station_auxiliary` form "Treatment + aux". There are still 7 categorical
+  slots, so the validated palette is unchanged.
+- **P4 Water**: the distribution-pumping stat shows the water / irrigation split. A new full-width chart shows the
+  two systems stacked. Runs from before DR-001 show only the total and are labelled as such.
+- **F5 view**: reads `engine_pumping_power_w`, `delta_vs_engine` and `summary.engine_pumping_wh`, and falls back to
+  the deprecated `simplified_*` names for older runs. The engine figure is labelled "Engine pumping (dynamic lift)";
+  older runs keep "engine ledger (30 m surrogate)". The gap note appears only above a 5 % difference; post-DR-001
+  SCN-001 is 56.5 vs 56.5 MWh (×1.00), so it is hidden. In a grid-outage hour (E1) the hour detail now says
+  "pumped delivery limited" (reason `water_delivery_limited_by_pumping_power`) with 0 L/s and 0 kW, instead of
+  `pumping_power_not_served`. "−0 kW" no longer appears.
+- **Reasons**: labels for `water_delivery_limited_by_pumping_power`, hydraulic and AC verification reason codes.
+- **Fixtures**: `steps.json` and `hydraulics.json` were regenerated from post-DR-001 runs on the isolated stack.
+  `hydraulics-pre-dr001.json` keeps the old shape so the alias fallback is still tested. SCN-008 now takes
+  **TRF003** out (scenario config), so the transformer expectations follow the config.
+- **Checks**: `check-hydraulics.mjs` now asserts that the gap note is absent, that the "Engine pumping (dynamic
+  lift)" label is present, and that SCN-010 hour 13 needs 0 W with the pumped-delivery note. It no longer expects
+  "pumping power not served".
+
+Tests: `tsc`, production build and web image pass; web unit tests 16/16 (new: plant 11 kV and feeder flows include
+the pumping loads, the water + irrigation split sums to `distribution_pumping_w`, alias fallback); stock visual
+check 12/0; frontend check with all three extras 18 screenshots / 0 issues; acceptance 13/13 (with reset).
 
 ## F4 — Backend intelligence in the UI (2026-12-22)
 
@@ -188,7 +219,39 @@ reproduces the engine choice with ties and rejected modes; assistant authorship)
 Screenshots: [AC summary](frontend/screenshots/f4-ac-verification.png) · [AC hour detail](frontend/screenshots/f4-ac-hour-detail.png) ·
 [forecast](frontend/screenshots/f4-forecast.png) · [assistant authorship](frontend/screenshots/f4-assistant.png)
 
-## How to run the frontend against an isolated stack
+## Performance pass (2026-12-22, branch feature/frontend-performance)
+
+Frontend only; no dependency, API or config changes.
+
+- **Code splitting.** Each of the seven screens is a lazy chunk, preloaded on hover or focus of its nav button.
+  Cesium (`GisMap`) is its own chunk; its download starts when the Overview module loads, in parallel with the asset
+  registry request. The main bundle went from 5.78 MB (one file) to 304 KB (94 KB gzip). Charts are 524 KB, the
+  map 4.3 MB and the twins 920 KB, each loaded only when needed.
+- **Modular ECharts** (`echarts/core` plus line, bar, grid, tooltip, legend, markLine, axisPointer and the canvas
+  renderer) instead of the full `echarts` package.
+- **Render loops follow visibility** (`lib/visibility.ts`). The Cesium default render loop stops when the map is off
+  screen or the tab is hidden. The R3F twins use `frameloop` `never` off screen (`data-frameloop` exposes it).
+- **Reduced motion** (`prefers-reduced-motion`). Map flow pulses stand still and Cesium renders on demand; twins use
+  `frameloop="demand"`, so orbiting and state changes still redraw. The CSS alarm pulse was already disabled.
+
+Measured with `tools/frontend-stack/perf-measure.mjs`: production build via `vite preview`, headless Chromium with
+software WebGL, so CPU is main-thread task time and only relative. Both builds were measured with the same script.
+
+| Metric | Baseline (main @ e1353e4) | After |
+|---|---|---|
+| JS before first screen | 1597 KB, 1 file | 1403 KB, 11 files, Cesium included (shell needs ≈ 94 KB gzip) |
+| App shell ready (API ready shown) | 1.0–1.7 s | 0.4–0.6 s |
+| Map canvas ready | 2.2–4.4 s | 2.4–2.7 s |
+| CPU, Overview with map visible | 73–83 ms/s | 77 ms/s |
+| CPU, map scrolled fully out of view | 210 ms/s | 0 ms/s |
+| CPU, P1 twin scrolled fully out of view | 964 ms/s | 7 ms/s |
+| CPU, P1 twin visible | 103–118 ms/s | 97–99 ms/s |
+
+The first baseline run's "offscreen" values (69 and 111 ms/s) were not valid: the views were still 41 % and 6 %
+visible at the 1000 px viewport. The script now records the visible fraction and uses a 560 px viewport for those
+phases. Visible-view cost is unchanged by design; the map and twins still animate while they are seen.
+
+
 
 Never touches the main development stack (`hydrogrid_ai`, ports 3001/5173) or the backend agent's stack.
 

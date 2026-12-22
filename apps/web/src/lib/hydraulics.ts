@@ -13,10 +13,13 @@ export interface HydService { requested_m3_s: number; delivered_m3_s: number; le
 export interface HydMain { flow_m3_s: number; velocity_m_s: number; required_lift_m: number; gravity_pressure_m: number; pumping_power_w: number }
 export interface HydStep {
   solver: string; status: string; service: Record<string, HydService>; transmission: Record<string, HydMain>;
-  violations: HydIssue[]; warnings: HydIssue[]; pumping_power_w: number; simplified_pumping_power_w: number;
+  violations: HydIssue[]; warnings: HydIssue[]; pumping_power_w: number;
+  /** Since DR-001; `simplified_pumping_power_w` / `delta_vs_simplified` are deprecated aliases kept for older runs. */
+  engine_pumping_power_w?: number; simplified_pumping_power_w?: number;
   max_velocity_m_s: number; min_service_pressure_m: number | null; max_service_pressure_m: number | null;
   lower_source_head_m: number; continuity_residual_m3_s: number;
-  delta_vs_simplified: { pumping_power_w: number; service_delivered_m3: number; leakage_m3: number };
+  delta_vs_engine?: { pumping_power_w: number; service_delivered_m3: number; leakage_m3: number };
+  delta_vs_simplified?: { pumping_power_w: number; service_delivered_m3: number; leakage_m3: number };
 }
 export type HydSummary = v1.HydraulicSummary;
 
@@ -48,6 +51,17 @@ export const HYD_MAINS: { id: string; stage: Stage; source: string; elevationM: 
 export const HYD_ZONES: { id: string; elevationM: number; assetCode: string | null }[] =
   Object.entries(network.distribution.service_nodes as Record<string, { elevation_m: number }>).map(([id, n]) => ({ id, elevationM: n.elevation_m, assetCode: assetCodeOf(id) }));
 
+/** Engine pumping power for the hour (W), preferring the DR-001 name. */
+export const enginePumpingW = (h: HydStep) => h.engine_pumping_power_w ?? h.simplified_pumping_power_w ?? 0;
+export const deltaVsEngine = (h: HydStep) => h.delta_vs_engine ?? h.delta_vs_simplified ?? { pumping_power_w: 0, service_delivered_m3: 0, leakage_m3: 0 };
+/** Run-level engine pumping energy (Wh) and how the engine computed it: dynamic lift (DR-001) or the old fixed surrogate. */
+export function enginePumping(summary: HydSummary): { wh: number; basis: string; label: string; dynamic: boolean } {
+  return summary.engine_pumping_wh !== undefined
+    ? { wh: summary.engine_pumping_wh, basis: 'engine pumping (dynamic lift)', label: 'Engine pumping (dynamic lift)', dynamic: true }
+    : { wh: summary.simplified_pumping_wh, basis: `engine ledger (${SURROGATE.headM} m surrogate, run before DR-001)`,
+        label: `Engine ledger (${SURROGATE.headM} m surrogate)`, dynamic: false };
+}
+
 export const hydOf = (step: Step | undefined): HydStep | undefined => (step as (Step & { hydraulic?: HydStep }) | undefined)?.hydraulic;
 export const hydSummaryOf = (run: RunDetail | undefined): HydSummary | undefined => run?.summary?.hydraulic;
 
@@ -78,7 +92,7 @@ export function hydSeries(steps: Step[]) {
   return {
     minPressure: col(h => h.min_service_pressure_m), maxPressure: col(h => h.max_service_pressure_m),
     stageKw: Object.fromEntries(STAGE_ORDER.map(st => [st, col(h => stagePower(h)[st] / 1e3)])) as Record<Stage, (number | null)[]>,
-    simplifiedKw: col(h => h.simplified_pumping_power_w / 1e3),
+    engineKw: col(h => enginePumpingW(h) / 1e3),
     maxVelocity: col(h => h.max_velocity_m_s),
   };
 }

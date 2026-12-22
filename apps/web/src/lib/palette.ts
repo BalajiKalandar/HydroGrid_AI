@@ -39,9 +39,15 @@ export const ENTITY = {
  * Validated stacking orders (adjacent pairs pass CVD and normal-vision checks on #111b26).
  * Electrical load categories follow the canonical slot order; water categories green→blue→yellow→violet.
  */
-export const LOAD_ORDER: [string, string][] = [
-  ['residential', SLOT.blue], ['return_pump', SLOT.orange], ['water_infrastructure', SLOT.aqua], ['agricultural', SLOT.yellow],
-  ['commercial', SLOT.magenta], ['station_auxiliary', SLOT.green], ['industrial', SLOT.violet],
+export const LOAD_GROUPS: { name: string; keys: string[]; color: string }[] = [
+  { name: 'Residential', keys: ['residential'], color: SLOT.blue },
+  { name: 'Return pumps', keys: ['return_pump'], color: SLOT.orange },
+  // DR-001: distribution + irrigation pumping (split on P4); max 7 categorical slots, so related keys share one.
+  { name: 'Water pumping', keys: ['water_distribution_pumping', 'irrigation_pumping'], color: SLOT.aqua },
+  { name: 'Agricultural', keys: ['agricultural'], color: SLOT.yellow },
+  { name: 'Commercial', keys: ['commercial'], color: SLOT.magenta },
+  { name: 'Treatment + aux', keys: ['water_infrastructure', 'station_auxiliary'], color: SLOT.green },
+  { name: 'Industrial', keys: ['industrial'], color: SLOT.violet },
 ];
 
 export const STATUS = { ok: '#22c55e', warn: '#fbb315', serious: '#f18a59', crit: '#ef4444', off: '#6f8296' } as const;

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import * as echarts from 'echarts';
+import * as echarts from 'echarts/core';
+import { BarChart, LineChart, type BarSeriesOption, type LineSeriesOption } from 'echarts/charts';
+import {
+  AxisPointerComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent,
+  type GridComponentOption, type LegendComponentOption, type MarkLineComponentOption, type TooltipComponentOption,
+} from 'echarts/components';
+import { CanvasRenderer } from 'echarts/renderers';
 import { Table2 } from 'lucide-react';
 import { CHROME } from '../lib/palette.ts';
 import { useApp } from '../store.ts';
@@ -10,6 +16,10 @@ export interface SeriesSpec {
   /** 1 = draw in a second panel below with its own y-scale (small multiples; never a dual-axis chart). */
   axis?: 0 | 1; dashed?: boolean;
 }
+
+// Modular ECharts: register only what TimeChart draws (about a third of the full bundle).
+echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, AxisPointerComponent, CanvasRenderer]);
+type ChartOption = echarts.ComposeOption<LineSeriesOption | BarSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption | MarkLineComponentOption>;
 
 const axisText = { color: CHROME.ink3, fontSize: 10 };
 const fmt = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? (Math.abs(v) >= 1000 ? v.toLocaleString('en-IN', { maximumFractionDigits: 0 }) : v.toFixed(Math.abs(v) >= 100 ? 1 : 3)) : '—');
@@ -26,8 +36,10 @@ export function TimeChart({ labels, series, step, yName, y2Name, height = 240, t
   const setStep = useApp(s => s.setStep);
   const split = series.some(s => s.axis === 1);
   const total = split ? Math.round(height * 1.45) : height;
-  const option = useMemo<echarts.EChartsOption>(() => {
-    const top = 52, gap = 34, bottom = 40;
+  const option = useMemo<ChartOption>(() => {
+    // Legends with many series wrap to a second row instead of paging, so every series stays named.
+    const wrapLegend = series.length > 5;
+    const top = wrapLegend ? 72 : 52, gap = 34, bottom = 40;
     const plot = total - top - bottom - (split ? gap : 0);
     const h0 = split ? Math.round(plot * 0.62) : plot;
     const h1 = plot - h0;
@@ -52,7 +64,7 @@ export function TimeChart({ labels, series, step, yName, y2Name, height = 240, t
       backgroundColor: 'transparent',
       textStyle: { fontFamily: 'Inter, Segoe UI, system-ui, sans-serif' },
       grid: grids,
-      legend: { top: 0, left: 0, right: 28, type: 'scroll', icon: 'roundRect', itemWidth: 10, itemHeight: 4, itemGap: 14,
+      legend: { top: 0, left: 0, right: 28, type: wrapLegend ? 'plain' : 'scroll', icon: 'roundRect', itemWidth: 10, itemHeight: 4, itemGap: 14,
         textStyle: { color: CHROME.ink2, fontSize: 11 }, pageTextStyle: { color: CHROME.ink2 }, inactiveColor: '#3b4b5c' },
       tooltip: {
         trigger: 'axis', backgroundColor: '#0d1520', borderColor: CHROME.axis, textStyle: { color: CHROME.ink, fontSize: 12 },
@@ -115,9 +127,9 @@ function DataTable({ labels, series, height, step }: { labels: string[]; series:
   );
 }
 
-export function EChart({ option, height, onPick }: { option: echarts.EChartsOption; height: number; onPick?: (dataIndex: number) => void }) {
+export function EChart({ option, height, onPick }: { option: ChartOption; height: number; onPick?: (dataIndex: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const chart = useRef<echarts.ECharts | null>(null);
+  const chart = useRef<echarts.EChartsType | null>(null);
   const pick = useRef(onPick);
   pick.current = onPick;
   useEffect(() => {

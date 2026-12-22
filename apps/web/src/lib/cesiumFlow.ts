@@ -6,6 +6,10 @@ import * as Cesium from 'cesium';
  */
 const TYPE = 'HydroGridFlowLine';
 let registered = false;
+let motion = true;
+
+/** Reduced motion: pulses stay at fixed positions (direction still readable from the dash pattern). */
+export function setFlowMotion(on: boolean) { motion = on; }
 
 const SOURCE = `
 czm_material czm_getMaterial(czm_materialInput materialInput) {
@@ -37,7 +41,7 @@ export class FlowMaterialProperty {
     result.color = this.color;
     result.speed = this.speed;
     result.repeat = this.repeat;
-    result.phase = (performance.now() / 1000) % 10_000;
+    result.phase = motion ? (performance.now() / 1000) % 10_000 : 0;
     return result;
   }
   equals(other: unknown) { return other === this; }

@@ -17,12 +17,17 @@ const unitStatus = (s: string): Status => (s === 'faulted' ? 'fault' : s === 'ru
  * Values for the representative single-line diagram at one step. This mirrors the engine's
  * simplified active-power balance; it is not an AC load-flow result (no voltages or reactive power).
  */
+/** Plant-side 11 kV loads on BUS001 (DR-001 added distribution and irrigation pumping). */
+export const PLANT_11KV = ['return_pump', 'water_infrastructure', 'water_distribution_pumping', 'irrigation_pumping', 'station_auxiliary'] as const;
+/** The same without the return pumps, which the diagram draws separately. */
+export const PLANT_AUX = PLANT_11KV.filter(k => k !== 'return_pump');
+
 export function singleLineState(step: Step) {
   const events = step.active_events ?? [];
   const outage = (code: string) => events.some(e => e.event_type === 'transformer_outage' && e.target_asset_code === code);
   const gridOutage = events.some(e => e.event_type === 'grid_outage');
   const served = step.load_served_w;
-  const uses11kv = (served.return_pump ?? 0) + (served.water_infrastructure ?? 0) + (served.station_auxiliary ?? 0);
+  const uses11kv = PLANT_11KV.reduce((a, k) => a + (served[k] ?? 0), 0);
   const distLoading = step.distribution_transformer_loading_fraction;
   return {
     gridOutage,

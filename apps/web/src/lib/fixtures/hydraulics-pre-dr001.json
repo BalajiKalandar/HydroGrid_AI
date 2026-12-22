@@ -1,0 +1,552 @@
+{
+ "hyd_normal": {
+  "step_index": 14,
+  "supply": {
+   "municipal": {
+    "leakage_m3": 0,
+    "conveyed_m3": 330.88235294117646,
+    "delivered_m3": 281.25,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 348.29721362229105,
+    "target_delivery_m3": 281.25,
+    "treatment_reject_m3": 17.41486068111459,
+    "distribution_loss_m3": 49.632352941176464
+   },
+   "industrial": {
+    "leakage_m3": 0,
+    "conveyed_m3": 231.48148148148147,
+    "delivered_m3": 208.33333333333331,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 243.66471734892787,
+    "target_delivery_m3": 208.33333333333331,
+    "treatment_reject_m3": 12.183235867446399,
+    "distribution_loss_m3": 23.148148148148152
+   },
+   "environment": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1800,
+    "delivered_m3": 1800,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1800,
+    "target_delivery_m3": 1800,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   },
+   "agricultural": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1611.6035455278002,
+    "delivered_m3": 1369.86301369863,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1611.6035455278002,
+    "target_delivery_m3": 1369.86301369863,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 241.7405318291701
+   }
+  },
+  "hydraulic": {
+   "solver": "wntr_steady_state_hydraulic_verification",
+   "status": "solved",
+   "service": {
+    "IND001": {
+     "leak_m3_s": 0,
+     "pressure_m": 33.881793,
+     "delivered_m3_s": 0.064300411535,
+     "requested_m3_s": 0.06430041152263374
+    },
+    "MZN001": {
+     "leak_m3_s": 0,
+     "pressure_m": 34.696017,
+     "delivered_m3_s": 0.022977941181,
+     "requested_m3_s": 0.022977941176470586
+    },
+    "MZN002": {
+     "leak_m3_s": 0,
+     "pressure_m": 39.396017,
+     "delivered_m3_s": 0.022977941182,
+     "requested_m3_s": 0.022977941176470586
+    },
+    "MZN003": {
+     "leak_m3_s": 0,
+     "pressure_m": 35.196017,
+     "delivered_m3_s": 0.022977941181,
+     "requested_m3_s": 0.022977941176470586
+    },
+    "MZN004": {
+     "leak_m3_s": 0,
+     "pressure_m": 24.396017,
+     "delivered_m3_s": 0.022977941179,
+     "requested_m3_s": 0.022977941176470586
+    }
+   },
+   "warnings": [],
+   "violations": [],
+   "transmission": {
+    "AZN001": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 172521.71949503088,
+     "required_lift_m": 147.316138,
+     "gravity_pressure_m": -127.316138
+    },
+    "AZN002": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 159737.23099650818,
+     "required_lift_m": 136.399475,
+     "gravity_pressure_m": -116.399475
+    },
+    "AZN003": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 175391.9087832393,
+     "required_lift_m": 149.76699,
+     "gravity_pressure_m": -129.76699
+    },
+    "AZN004": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 191365.37365565402,
+     "required_lift_m": 163.406717,
+     "gravity_pressure_m": -143.406717
+    },
+    "AZN005": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 207615.58785925328,
+     "required_lift_m": 177.28276,
+     "gravity_pressure_m": -157.28276
+    },
+    "ITP001_IN": {
+     "flow_m3_s": 0.06768464370803552,
+     "velocity_m_s": 0.957542,
+     "pumping_power_w": 50086.287045159195,
+     "required_lift_m": 56.574529,
+     "gravity_pressure_m": -51.574529
+    },
+    "SRV001_IN": {
+     "flow_m3_s": 0.022977941176470586,
+     "velocity_m_s": 0.731411,
+     "pumping_power_w": 16934.20623805147,
+     "required_lift_m": 56.343781,
+     "gravity_pressure_m": -19.843781
+    },
+    "SRV002_IN": {
+     "flow_m3_s": 0.022977941176470586,
+     "velocity_m_s": 0.731411,
+     "pumping_power_w": 21886.02434283088,
+     "required_lift_m": 72.819555,
+     "gravity_pressure_m": -31.619555
+    },
+    "SRV003_IN": {
+     "flow_m3_s": 0.022977941176470586,
+     "velocity_m_s": 0.731411,
+     "pumping_power_w": 22506.368589154412,
+     "required_lift_m": 74.883575,
+     "gravity_pressure_m": -37.883575
+    },
+    "SRV004_IN": {
+     "flow_m3_s": 0.022977941176470586,
+     "velocity_m_s": 0.731411,
+     "pumping_power_w": 22700.054776654415,
+     "required_lift_m": 75.528011,
+     "gravity_pressure_m": -49.328011
+    },
+    "SRV005_IN": {
+     "flow_m3_s": 0.06430041152263374,
+     "velocity_m_s": 0.909665,
+     "pumping_power_w": 68834.60766203703,
+     "required_lift_m": 81.843717,
+     "gravity_pressure_m": -39.043717
+    },
+    "WTP001_IN": {
+     "flow_m3_s": 0.09674922600619196,
+     "velocity_m_s": 1.005591,
+     "pumping_power_w": 67325.44408281734,
+     "required_lift_m": 53.201513,
+     "gravity_pressure_m": -48.201513
+    }
+   },
+   "pumping_power_w": 1176904.8135263904,
+   "max_velocity_m_s": 1.005591,
+   "delta_vs_simplified": {
+    "leakage_m3": 0,
+    "pumping_power_w": 939942.3691117904,
+    "service_delivered_m3": 1.061421244230587e-07
+   },
+   "lower_source_head_m": 538.7247499156048,
+   "max_service_pressure_m": 39.396017,
+   "min_service_pressure_m": 24.396017,
+   "continuity_residual_m3_s": 0,
+   "simplified_pumping_power_w": 236962.44441459994
+  }
+ },
+ "hyd_outage": {
+  "step_index": 12,
+  "supply": {
+   "municipal": {
+    "leakage_m3": 0,
+    "conveyed_m3": 330.88235294117646,
+    "delivered_m3": 281.25,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 348.29721362229105,
+    "target_delivery_m3": 281.25,
+    "treatment_reject_m3": 17.41486068111459,
+    "distribution_loss_m3": 49.632352941176464
+   },
+   "industrial": {
+    "leakage_m3": 0,
+    "conveyed_m3": 231.48148148148147,
+    "delivered_m3": 208.33333333333331,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 243.66471734892787,
+    "target_delivery_m3": 208.33333333333331,
+    "treatment_reject_m3": 12.183235867446399,
+    "distribution_loss_m3": 23.148148148148152
+   },
+   "environment": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1800,
+    "delivered_m3": 1800,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1800,
+    "target_delivery_m3": 1800,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   },
+   "agricultural": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1611.6035455278002,
+    "delivered_m3": 1369.86301369863,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1611.6035455278002,
+    "target_delivery_m3": 1369.86301369863,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 241.7405318291701
+   }
+  },
+  "hydraulic": {
+   "solver": "wntr_steady_state_hydraulic_verification",
+   "status": "solved",
+   "service": {
+    "IND001": {
+     "leak_m3_s": 0,
+     "pressure_m": 33.881793,
+     "delivered_m3_s": 0.064300411535,
+     "requested_m3_s": 0.06430041152263374
+    },
+    "MZN001": {
+     "leak_m3_s": 0,
+     "pressure_m": 34.696017,
+     "delivered_m3_s": 0.022977941181,
+     "requested_m3_s": 0.022977941176470586
+    },
+    "MZN002": {
+     "leak_m3_s": 0,
+     "pressure_m": 39.396017,
+     "delivered_m3_s": 0.022977941182,
+     "requested_m3_s": 0.022977941176470586
+    },
+    "MZN003": {
+     "leak_m3_s": 0,
+     "pressure_m": 35.196017,
+     "delivered_m3_s": 0.022977941181,
+     "requested_m3_s": 0.022977941176470586
+    },
+    "MZN004": {
+     "leak_m3_s": 0,
+     "pressure_m": 24.396017,
+     "delivered_m3_s": 0.022977941179,
+     "requested_m3_s": 0.022977941176470586
+    }
+   },
+   "warnings": [],
+   "violations": [
+    {
+     "kind": "pumping_power_not_served",
+     "limit": 1,
+     "value": 0,
+     "element": "water_infrastructure"
+    }
+   ],
+   "transmission": {
+    "AZN001": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 172507.85720118185,
+     "required_lift_m": 147.304301,
+     "gravity_pressure_m": -127.304301
+    },
+    "AZN002": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 159723.36987375774,
+     "required_lift_m": 136.387639,
+     "gravity_pressure_m": -116.387639
+    },
+    "AZN003": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 175378.04766048887,
+     "required_lift_m": 149.755154,
+     "gravity_pressure_m": -129.755154
+    },
+    "AZN004": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 191351.51253290358,
+     "required_lift_m": 163.394881,
+     "gravity_pressure_m": -143.394881
+    },
+    "AZN005": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 207601.72556540425,
+     "required_lift_m": 177.270923,
+     "gravity_pressure_m": -157.270923
+    },
+    "ITP001_IN": {
+     "flow_m3_s": 0.06768464370803552,
+     "velocity_m_s": 0.957542,
+     "pumping_power_w": 50075.80756985055,
+     "required_lift_m": 56.562692,
+     "gravity_pressure_m": -51.562692
+    },
+    "SRV001_IN": {
+     "flow_m3_s": 0.022977941176470586,
+     "velocity_m_s": 0.731411,
+     "pumping_power_w": 16934.20623805147,
+     "required_lift_m": 56.343781,
+     "gravity_pressure_m": -19.843781
+    },
+    "SRV002_IN": {
+     "flow_m3_s": 0.022977941176470586,
+     "velocity_m_s": 0.731411,
+     "pumping_power_w": 21886.02434283088,
+     "required_lift_m": 72.819555,
+     "gravity_pressure_m": -31.619555
+    },
+    "SRV003_IN": {
+     "flow_m3_s": 0.022977941176470586,
+     "velocity_m_s": 0.731411,
+     "pumping_power_w": 22506.368589154412,
+     "required_lift_m": 74.883575,
+     "gravity_pressure_m": -37.883575
+    },
+    "SRV004_IN": {
+     "flow_m3_s": 0.022977941176470586,
+     "velocity_m_s": 0.731411,
+     "pumping_power_w": 22700.054776654415,
+     "required_lift_m": 75.528011,
+     "gravity_pressure_m": -49.328011
+    },
+    "SRV005_IN": {
+     "flow_m3_s": 0.06430041152263374,
+     "velocity_m_s": 0.909665,
+     "pumping_power_w": 68834.60766203703,
+     "required_lift_m": 81.843717,
+     "gravity_pressure_m": -39.043717
+    },
+    "WTP001_IN": {
+     "flow_m3_s": 0.09674922600619196,
+     "velocity_m_s": 1.005591,
+     "pumping_power_w": 67310.46459752323,
+     "required_lift_m": 53.189676,
+     "gravity_pressure_m": -48.189676
+    }
+   },
+   "pumping_power_w": 1176810.0466098383,
+   "max_velocity_m_s": 1.005591,
+   "delta_vs_simplified": {
+    "leakage_m3": 0,
+    "pumping_power_w": 939847.6021952383,
+    "service_delivered_m3": 1.061421244230587e-07
+   },
+   "lower_source_head_m": 538.7365865601029,
+   "max_service_pressure_m": 39.396017,
+   "min_service_pressure_m": 24.396017,
+   "continuity_residual_m3_s": 0,
+   "simplified_pumping_power_w": 236962.44441459994
+  }
+ },
+ "hyd_leak": {
+  "step_index": 30,
+  "supply": {
+   "municipal": {
+    "leakage_m3": 72,
+    "conveyed_m3": 402.88235294117646,
+    "delivered_m3": 281.25,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 424.0866873065016,
+    "target_delivery_m3": 281.25,
+    "treatment_reject_m3": 21.20433436532511,
+    "distribution_loss_m3": 49.632352941176464
+   },
+   "industrial": {
+    "leakage_m3": 0,
+    "conveyed_m3": 231.48148148148147,
+    "delivered_m3": 208.33333333333331,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 243.66471734892787,
+    "target_delivery_m3": 208.33333333333331,
+    "treatment_reject_m3": 12.183235867446399,
+    "distribution_loss_m3": 23.148148148148152
+   },
+   "environment": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1800,
+    "delivered_m3": 1800,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1800,
+    "target_delivery_m3": 1800,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 0
+   },
+   "agricultural": {
+    "leakage_m3": 0,
+    "conveyed_m3": 1611.6035455278002,
+    "delivered_m3": 1369.86301369863,
+    "shortfall_m3": 0,
+    "withdrawal_m3": 1611.6035455278002,
+    "target_delivery_m3": 1369.86301369863,
+    "treatment_reject_m3": 0,
+    "distribution_loss_m3": 241.7405318291701
+   }
+  },
+  "hydraulic": {
+   "solver": "wntr_steady_state_hydraulic_verification",
+   "status": "solved",
+   "service": {
+    "IND001": {
+     "leak_m3_s": 0,
+     "pressure_m": 33.881793,
+     "delivered_m3_s": 0.064300411535,
+     "requested_m3_s": 0.06430041152263374
+    },
+    "MZN001": {
+     "leak_m3_s": 0.021284219894,
+     "pressure_m": 33.976351,
+     "delivered_m3_s": 0.022977941181,
+     "requested_m3_s": 0.022977941176470586
+    },
+    "MZN002": {
+     "leak_m3_s": 0,
+     "pressure_m": 39.396017,
+     "delivered_m3_s": 0.022977941182,
+     "requested_m3_s": 0.022977941176470586
+    },
+    "MZN003": {
+     "leak_m3_s": 0,
+     "pressure_m": 35.196017,
+     "delivered_m3_s": 0.022977941181,
+     "requested_m3_s": 0.022977941176470586
+    },
+    "MZN004": {
+     "leak_m3_s": 0,
+     "pressure_m": 24.396017,
+     "delivered_m3_s": 0.022977941179,
+     "requested_m3_s": 0.022977941176470586
+    }
+   },
+   "warnings": [],
+   "violations": [],
+   "transmission": {
+    "AZN001": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 172687.43228579103,
+     "required_lift_m": 147.45764,
+     "gravity_pressure_m": -127.45764
+    },
+    "AZN002": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 159902.9449583669,
+     "required_lift_m": 136.540978,
+     "gravity_pressure_m": -116.540978
+    },
+    "AZN003": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 175557.62274509805,
+     "required_lift_m": 149.908493,
+     "gravity_pressure_m": -129.908493
+    },
+    "AZN004": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 191531.08761751276,
+     "required_lift_m": 163.54822,
+     "gravity_pressure_m": -143.54822
+    },
+    "AZN005": {
+     "flow_m3_s": 0.08953353030710001,
+     "velocity_m_s": 0.712485,
+     "pumping_power_w": 207781.3006500134,
+     "required_lift_m": 177.424262,
+     "gravity_pressure_m": -157.424262
+    },
+    "ITP001_IN": {
+     "flow_m3_s": 0.06768464370803552,
+     "velocity_m_s": 0.957542,
+     "pumping_power_w": 50211.56179337232,
+     "required_lift_m": 56.716032,
+     "gravity_pressure_m": -51.716032
+    },
+    "SRV001_IN": {
+     "flow_m3_s": 0.027977941176470587,
+     "velocity_m_s": 0.890566,
+     "pumping_power_w": 21157.467438291176,
+     "required_lift_m": 57.814954,
+     "gravity_pressure_m": -21.314954
+    },
+    "SRV002_IN": {
+     "flow_m3_s": 0.027977941176470587,
+     "velocity_m_s": 0.890566,
+     "pumping_power_w": 27343.90925231471,
+     "required_lift_m": 74.720042,
+     "gravity_pressure_m": -33.520042
+    },
+    "SRV003_IN": {
+     "flow_m3_s": 0.027977941176470587,
+     "velocity_m_s": 0.890566,
+     "pumping_power_w": 28431.5660604,
+     "required_lift_m": 77.692176,
+     "gravity_pressure_m": -40.692176
+    },
+    "SRV004_IN": {
+     "flow_m3_s": 0.027977941176470587,
+     "velocity_m_s": 0.890566,
+     "pumping_power_w": 28771.158412513236,
+     "required_lift_m": 78.620147,
+     "gravity_pressure_m": -52.420147
+    },
+    "SRV005_IN": {
+     "flow_m3_s": 0.06430041152263374,
+     "velocity_m_s": 0.909665,
+     "pumping_power_w": 68834.60766203703,
+     "required_lift_m": 81.843717,
+     "gravity_pressure_m": -39.043717
+    },
+    "WTP001_IN": {
+     "flow_m3_s": 0.11780185758513932,
+     "velocity_m_s": 1.224408,
+     "pumping_power_w": 85872.13046424148,
+     "required_lift_m": 55.730425,
+     "gravity_pressure_m": -50.730425
+    }
+   },
+   "pumping_power_w": 1218082.7893399522,
+   "max_velocity_m_s": 1.408908,
+   "delta_vs_simplified": {
+    "leakage_m3": 4.6231916184,
+    "pumping_power_w": 973272.3449253523,
+    "service_delivered_m3": 1.061421244230587e-07
+   },
+   "lower_source_head_m": 538.5832473763795,
+   "max_service_pressure_m": 39.396017,
+   "min_service_pressure_m": 24.396017,
+   "continuity_residual_m3_s": 0,
+   "simplified_pumping_power_w": 244810.44441459992
+  }
+ }
+}

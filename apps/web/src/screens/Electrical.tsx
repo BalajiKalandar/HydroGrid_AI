@@ -5,7 +5,7 @@ import { PhaseTabs } from '../components/PhaseTabs.tsx';
 import { TimeChart } from '../components/Chart.tsx';
 import { SingleLine } from '../components/SingleLine.tsx';
 import { Card, Stat } from '../components/ui.tsx';
-import { ENTITY, LOAD_ORDER, STATUS } from '../lib/palette.ts';
+import { ENTITY, LOAD_GROUPS, STATUS } from '../lib/palette.ts';
 import { mw, pct } from '../lib/format.ts';
 import { NeedsRun, RunBadges, useRunData } from './common.tsx';
 
@@ -41,7 +41,7 @@ function Monitoring() {
             { name: 'Unserved', data: series.unservedMw, color: ENTITY.leakage, dashed: true }]} />
         </Card>
         <Card icon={Activity} title="Served load by category" subtitle="Stacked MW">
-          <TimeChart labels={series.labels} step={step} yName="MW" series={LOAD_ORDER.map(([c, color]) => ({ name: c.replace('_', ' '), data: series.loadMw(c), color, type: 'bar' as const, stack: 'load' }))} />
+          <TimeChart labels={series.labels} step={step} yName="MW" series={LOAD_GROUPS.map(g => ({ name: g.name, data: series.loadGroupMw(g.keys), color: g.color, type: 'bar' as const, stack: 'load' }))} />
         </Card>
         <Card icon={Activity} title="Transformer loading" subtitle="Warning 80 %, continuous limit 100 %" className="lg:col-span-2">
           <TimeChart labels={series.labels} step={step} yName="fraction" thresholds={[{ value: 0.8, label: '80%', color: STATUS.warn }, { value: 1, label: '100%', color: STATUS.crit }]} series={[

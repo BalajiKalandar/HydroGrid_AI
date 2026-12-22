@@ -11,6 +11,7 @@ import type { Step } from '../../lib/types.ts';
 import { liveValues } from '../AssetPanel.tsx';
 import { Badge, Status } from '../ui.tsx';
 import { TwinContext } from './primitives.tsx';
+import { useOnScreen, useReducedMotion } from '../../lib/visibility.ts';
 import { HydroScene } from './HydroScene.tsx';
 import { SolarScene } from './SolarScene.tsx';
 import { SubstationScene } from './SubstationScene.tsx';
@@ -44,12 +45,17 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   const ctx = useMemo(() => ({ selected: selectedCode, alarms, hovered, hover: setHovered, pick: (code: string) => { const id = byCode.get(code)?.id; if (id) setAsset(id); } }),
     [selectedCode, alarms, hovered, byCode, setAsset]);
   const cam = CAMERA[kind];
+  // Animate only while visible; reduced motion renders on demand (orbiting and state changes still redraw).
+  const frame = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(frame);
+  const reducedMotion = useReducedMotion();
+  const frameloop = !onScreen ? 'never' : reducedMotion ? 'demand' : 'always';
   const scene = kind === 'hydro' ? <HydroScene s={hydroState(step, design)} /> : kind === 'solar' ? <SolarScene s={solarState(step, design)} />
     : kind === 'substation' ? <SubstationScene s={substationState(step, design)} /> : <PumpingScene s={pumpingState(step, design)} />;
   return (
     <div className={`grid gap-3 ${panel ? 'xl:grid-cols-[1fr_300px]' : ''}`}>
-      <div className="relative overflow-hidden rounded-md border border-line bg-[#070b11]" style={{ height }} data-twin={kind}>
-        <Canvas shadows dpr={[1, 1.75]} camera={{ position: cam.position, fov: 38 }} onPointerMissed={() => setHovered(undefined)} aria-label={`${TWIN_TITLE[kind]} 3D view`}>
+      <div ref={frame} className="relative overflow-hidden rounded-md border border-line bg-[#070b11]" style={{ height }} data-twin={kind} data-frameloop={frameloop}>
+        <Canvas frameloop={frameloop} shadows dpr={[1, 1.75]} camera={{ position: cam.position, fov: 38 }} onPointerMissed={() => setHovered(undefined)} aria-label={`${TWIN_TITLE[kind]} 3D view`}>
           <color attach="background" args={['#070b11']} />
           <fog attach="fog" args={['#070b11', 60, 120]} />
           <hemisphereLight args={['#bcd7ff', '#0b1118', 0.55]} />

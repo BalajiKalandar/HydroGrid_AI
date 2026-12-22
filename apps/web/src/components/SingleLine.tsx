@@ -1,4 +1,4 @@
-import { STATUS_COLOR, singleLineState, type Status } from '../lib/singleLine.ts';
+import { STATUS_COLOR, singleLineState, type Status, PLANT_AUX } from '../lib/singleLine.ts';
 import type { Step } from '../lib/types.ts';
 import { useApp } from '../store.ts';
 import { useAssets } from '../api.ts';
@@ -45,7 +45,7 @@ export function SingleLine({ step }: { step: Step }) {
   const bus = (y: number, x1: number, x2: number, label: string, labelY: number) => (
     <g><line x1={x1} x2={x2} y1={y} y2={y} stroke={s.gridOutage ? '#ef4444' : INK2} strokeWidth={5} /><text x={x2} y={labelY} textAnchor="end" fontSize={11} fill={INK3}>{label}</text></g>
   );
-  const aux = (step.load_served_w.water_infrastructure ?? 0) + (step.load_served_w.station_auxiliary ?? 0);
+  const aux = PLANT_AUX.reduce((a, k) => a + (step.load_served_w[k] ?? 0), 0);
   const pccFlow = s.pcc.direction === 'export' ? s.pcc.export_w : -s.pcc.import_w; // + = up to the grid
   const toDistribution = s.consumers.reduce((a, c) => a + c.served_w, 0) / Math.max(1, s.distribution.filter(d => d.available).length);
   return (
@@ -56,7 +56,7 @@ export function SingleLine({ step }: { step: Step }) {
       <Flow x1={340} y1={66} x2={340} y2={130} w={s.solar.power_w} /><Box x={288} y={20} title="FPV 8 MW AC" value={MWs(s.solar.power_w)} status={s.solar.status} code="HG001-P2-SPP001" />
       {bus(130, 20, 520, '11 kV pooling bus', 122)}
       {s.pumps.map((p, i) => <g key={p.code}><Flow x1={80 + i * 130} y1={130} x2={80 + i * 130} y2={186} w={p.power_w} /><Box x={28 + i * 130} y={186} title={`${p.label} return pump`} value={MWs(p.power_w)} status={p.status} code={p.code} /></g>)}
-      <Flow x1={340} y1={130} x2={340} y2={186} w={aux} /><Box x={288} y={186} title="Water infra + aux" value={MWs(aux)} status="normal" />
+      <Flow x1={340} y1={130} x2={340} y2={186} w={aux} /><Box x={288} y={186} title="Water plant loads" value={MWs(aux)} status="normal" />
       {/* Main transformer to 33 kV and PCC */}
       <Flow x1={470} y1={130} x2={470} y2={170} w={s.bus11.to_33kv_w} energised={!s.gridOutage} />
       <Box x={418} y={170} title="Main TRF 30 MVA" value={`${(s.mainTransformer.loading * 100).toFixed(0)}%`} status={s.mainTransformer.status} code={s.mainTransformer.code} />
