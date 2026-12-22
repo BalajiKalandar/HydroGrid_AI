@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { caseConfig } from '../src/config.js';
-import { metricRecord,runRequest,comparisonRequest,simulationStep,physicalEvent } from '../src/v1.js';
+import { metricRecord,runRequest,comparisonRequest,simulationStep,physicalEvent,observation,aiAssessment } from '../src/v1.js';
 import { adaptLegacyWatershed } from '../src/legacy.js';
 const read=(url:URL)=>JSON.parse(readFileSync(url,'utf8'));
 const config=read(new URL('../../../data/synthetic/case.json',import.meta.url));
@@ -51,4 +51,27 @@ test('simulation steps reject simultaneous import and export and negative storag
  assert.equal(simulationStep.safeParse({...step,export_w:1}).success,false);
  assert.equal(simulationStep.safeParse({...step,lower_storage_end_m3:-1}).success,false);
  assert.equal(physicalEvent.safeParse({event_type:'pump_trip',target_asset_code:'PMP001',start_offset_h:0,duration_h:1,parameters:{}}).success,false);
+});
+test('observations use null only with missing quality',()=>{
+ const o={observation_id:'11111111-1111-5111-8111-111111111111',sensor_id:'22222222-2222-5222-8222-222222222222',asset_id:'33333333-3333-5333-8333-333333333333',
+  asset_code:'HG001-P4-MZN001',simulation_run_id:'44444444-4444-5444-8444-444444444444',scenario_id:'SCN-009',step_index:0,timestamp_utc:'2025-01-15T01:00:00Z',
+  metric_code:'flow',observed_value:0.023,unit:'m3/s',quality_flag:'good',received_at_utc:'2025-01-15T01:00:00Z',sequence_number:0,dataset_version:'x',
+  provenance:'simulated_observation',schema_version:'1.0.0'};
+ assert.ok(observation.safeParse(o).success);
+ assert.ok(observation.safeParse({...o,observed_value:null,quality_flag:'missing'}).success);
+ assert.equal(observation.safeParse({...o,observed_value:null}).success,false);
+ assert.equal(observation.safeParse({...o,provenance:'calculated'}).success,false);
+});
+test('AI assessments must cite retrieved evidence and validate executable actions',()=>{
+ const e='11111111-1111-5111-8111-111111111111';
+ const a={assessment_id:'22222222-2222-5222-8222-222222222222',simulation_run_id:'33333333-3333-5333-8333-333333333333',question:'q',step_index:0,intents:['leak'],
+  affected_asset_ids:[],summary:'s',findings:[{finding_id:'44444444-4444-5444-8444-444444444444',statement:'f',status:'confirmed',evidence_refs:[e]}],
+  evidence_refs:[{evidence_id:e,tool:'get_active_anomalies',args:{},retrieved_at_utc:'2025-01-01T00:00:00Z',summary:'x'}],probable_causes:[],cross_phase_impacts:[],
+  recommended_actions:[],constraint_status:{},confidence_level:'medium',limitations:['l'],generated_by:'g',llm_used:false,provenance:'calculated',schema_version:'1.0.0',
+  created_at_utc:'2025-01-01T00:00:00Z'};
+ assert.ok(aiAssessment.safeParse(a).success);
+ assert.equal(aiAssessment.safeParse({...a,findings:[{...a.findings[0],evidence_refs:['55555555-5555-5555-8555-555555555555']}]}).success,false);
+ assert.equal(aiAssessment.safeParse({...a,recommended_actions:[{action:'x',rationale:'',requires_human_approval:true,executable:true,validation:null}]}).success,false);
+ assert.equal(aiAssessment.safeParse({...a,recommended_actions:[{action:'x',rationale:'',requires_human_approval:false,executable:false,validation:null}]}).success,false);
+ assert.equal(aiAssessment.safeParse({...a,evidence_refs:[{...a.evidence_refs[0],tool:'actuate_pump'}]}).success,false);
 });

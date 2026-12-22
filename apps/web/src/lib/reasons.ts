@@ -21,7 +21,6 @@ const TEXT: Record<string, [PhaseId, string]> = {
   transformer_loading_warning_at_or_above_80_percent: [3, 'Transformer loading at or above the 80% warning level.'],
   lower_low_essential_supply_only: [4, 'Lower reservoir at/below 2 MCM: essential water supply only.'],
   water_supply_shortfall_recorded: [4, 'Water supply shortfall recorded.'],
-  pipeline_leak_active: [4, 'Pipeline leak active (simulated physical event).'],
   pumping_blocked_during_controlled_release: [4, 'Return pumping blocked during controlled release.'],
   pumping_stopped_lower_low: [4, 'Return pumping stopped: lower reservoir low.'],
   manual_pump_request_limited_by_solar_allocation_or_import_headroom: [4, 'Manual pump request reduced to the solar allocation / import headroom.'],
@@ -31,7 +30,11 @@ const TEXT: Record<string, [PhaseId, string]> = {
   no_pumpable_volume_or_upper_headroom: [4, 'No pumpable lower volume or upper headroom.'],
 };
 
+/** Ground truth an operator cannot observe; leaks are known only through detector alarms (Anomalies tab). */
+const HIDDEN = new Set(['pipeline_leak_active']);
+
 export function describe(code: string): { phase: PhaseId | null; text: string } {
+  if (HIDDEN.has(code)) return { phase: null, text: 'hidden ground truth' };
   if (TEXT[code]) return { phase: TEXT[code][0], text: TEXT[code][1] };
   if (code.startsWith('insufficient_upper_volume')) return { phase: 2, text: 'Insufficient upper volume for the turbine minimum flow.' };
   return { phase: null, text: code.replace(/_/g, ' ') };

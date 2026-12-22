@@ -6,6 +6,7 @@ import { intelligenceClient } from "./clients/intelligence.js";
 import { loadConfig } from "./config.js";
 import { migrate } from "./db/migrate.js";
 import { mqttPublisher } from "./events.js";
+import { minioStore } from "./storage.js";
 import { ensureRegistry } from "./services/simulation.js";
 
 loadEnv({ path: "../../.env" });
@@ -16,6 +17,10 @@ const deps = {
   pool, log,
   intelligence: intelligenceClient(config.INTELLIGENCE_URL, config.INTELLIGENCE_TIMEOUT_MS),
   events: mqttPublisher(config.MQTT_URL, config.MQTT_TIMEOUT_MS),
+  objects: config.MINIO_ROOT_USER && config.MINIO_ROOT_PASSWORD
+    ? minioStore({ endPoint: config.MINIO_ENDPOINT, port: config.MINIO_PORT, accessKey: config.MINIO_ROOT_USER,
+      secretKey: config.MINIO_ROOT_PASSWORD, bucket: config.INSPECTION_BUCKET })
+    : undefined,
 };
 
 // Schema first: the API refuses to serve on a drifted or failed migration.

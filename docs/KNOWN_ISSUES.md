@@ -14,6 +14,21 @@ Exact coordinates, lower flood/crest and vertical offset remain unresolved or
 explicit provisional inputs. (Superseded: the representative registry was accepted
 at M2; see the M2 section above.)
 
+## Implementation update (M6)
+
+- No LLM: the assistant is deterministic keyword routing over evidence tools; the provider is
+  undecided (user choice). No 24 h forecasting tool yet (reported as unavailable).
+- Detectors are rule-based and tuned to the synthetic design (e.g. flat municipal demand makes
+  the leak residual very clean); no sensor faults (bias, drift, dropout) are injected yet.
+- 37 % of channels have no simulated source (null/missing); the representative registry has
+  only one district meter and one distribution-transformer sensor, so some faults are
+  unobservable by design.
+- Inspection uses 16 procedural 512 px images; analyzer thresholds were set on the same images
+  (no held-out set) — agreement is not an accuracy claim. No upload pipeline for real images.
+- The API uses the MinIO root account for the inspection bucket (local development only).
+- Config changes alter run IDs (input hashes are part of run identity); runs from earlier
+  inputs remain as separate historical runs.
+
 ## Implementation update (M5)
 
 - Demo reset deletes all persisted runs and comparisons, including any created

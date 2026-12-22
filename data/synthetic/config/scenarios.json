@@ -103,7 +103,7 @@
       "default_start_utc": "2025-01-15T00:00:00Z",
       "initial_state": {},
       "demand_overrides": {"electrical_load_multiplier": 1.25, "multiplier_hours_ist": [12, 13, 14, 15, 19, 20, 21]},
-      "physical_events": [{"event_type": "transformer_outage", "target_asset_code": "HG001-P3-TRF002", "start_offset_h": 0, "duration_h": 24, "parameters": {}}],
+      "physical_events": [{"event_type": "transformer_outage", "target_asset_code": "HG001-P3-TRF003", "start_offset_h": 0, "duration_h": 24, "parameters": {}}],
       "sensor_events": [],
       "expected_behaviour": "One 10 MVA distribution transformer out on a day with 25% higher peak-hour consumer load; the remaining unit runs above the 80% warning and load above its continuous rating is shed and recorded as unserved."
     },

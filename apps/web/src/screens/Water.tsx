@@ -25,7 +25,7 @@ function Monitoring() {
         <Stat label="Return pumps" value={mw(current.pump_power_w)} hint={`${current.pump_flow_m3_s.toFixed(2)} m³/s · ${current.pump_unit_status.join(' / ')}`} />
         <Stat label="Pumped this run" value={m3(run.kpis.pumped_from_lower_m3)} hint={`${mwh(run.kpis.return_pump_consumption_wh)} used`} />
         <Stat label="Raw withdrawal now" value={m3(current.supply_withdrawal_m3)} />
-        <Stat label="Leakage now" value={m3(current.supply.municipal.leakage_m3)} tone={current.supply.municipal.leakage_m3 > 0 ? 'bad' : 'default'} />
+        <Stat label="Leakage (simulated truth, unmetered)" value={m3(current.supply.municipal.leakage_m3)} tone={current.supply.municipal.leakage_m3 > 0 ? 'bad' : 'default'} />
         <Stat label="Distribution pumping" value={mw(current.distribution_pumping_w)} />
       </div>
       <Card title="Supply by priority (selected hour and whole run)">
@@ -58,7 +58,7 @@ function Monitoring() {
         <Card title="Deliveries and losses (m³ per hour)">
           <TimeChart labels={series.labels} step={step} yName="m³/h" series={[
             ...CATEGORIES.map(([c, label, color]) => ({ name: label, data: series.supplyDeliveredM3(c), color, type: 'bar' as const, stack: 'd' })),
-            { name: 'Leakage', data: series.leakageM3, color: '#dc2626' }]} />
+            { name: 'Leakage (simulated truth)', data: series.leakageM3, color: '#dc2626' }]} />
         </Card>
       </div>
     </div>

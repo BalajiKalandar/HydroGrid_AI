@@ -77,6 +77,11 @@ Before a demo: Operations → **Prepare demo** (or `POST /api/demo/seed`). To st
 clean: Operations → **Reset demo…**, type `RESET HG-001 DEMO` (deletes all
 persisted runs/comparisons, keeps the registry, then re-prepares the demo set).
 Reset is enabled only because docker-compose.yml sets ALLOW_DEMO_RESET=true.
+M6: phase screens have working Anomalies and Inspection tabs; Central AI answers questions
+from evidence (no LLM). Load inspection images once with `POST /api/inspection/sync` (or the
+button in any Inspection tab); demo reset keeps them. Assistant: `POST /api/assistant` with
+`{"question":"Are we losing water anywhere?","simulation_run_id":"<id>","step_index":20}`.
+The intelligence service reads evidence from the API via API_URL (set in docker-compose.yml).
 Visual smoke check (separate Compose project, see tools/visual-check/README.md):
 `docker compose -f tools/visual-check/compose.yaml run --rm --build browser`. Rebuild the web image
 after source changes (`docker compose up -d --build web`); UI logic tests:

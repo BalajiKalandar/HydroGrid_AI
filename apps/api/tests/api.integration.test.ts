@@ -19,6 +19,8 @@ import { persistRun } from "../src/repositories/runs.js";
 import type { Deps } from "../src/services/simulation.js";
 import { uuidv5 } from "../src/lib/ids.js";
 import { DEMO_COMPARISONS, RESET_PHRASE } from "../src/services/demo.js";
+import { minioStore } from "../src/storage.js";
+import { createHash } from "node:crypto";
 
 const config = loadConfig();
 const TEST_DB = "hydrogrid_m3_test";
@@ -76,7 +78,7 @@ after(async () => {
 });
 
 test("migrations apply once, keep the legacy table, and refuse drift", async () => {
-  assert.deepEqual((await migrate(pool)).applied, [1]);
+  assert.deepEqual((await migrate(pool)).applied, [1, 2]);
   assert.deepEqual((await migrate(pool)).applied, []);
   assert.equal(await count("legacy_assets_v0"), 0);
   const original = (await pool.query("SELECT checksum FROM schema_migrations WHERE version = 1")).rows[0].checksum;
@@ -129,6 +131,8 @@ test("runs persist atomically before the MQTT event, and replays are idempotent"
   assert.ok(created.body.run.event_published_at);
   assert.equal(await count("simulation_steps"), 24);
   assert.equal(await count("metric_records"), 24 * 24);
+  assert.equal(await count("sensor_observations"), 60 * 24, "monitoring stored with the run");
+  assert.equal(await count("anomalies"), 0, "no false alarms on a fault-free run");
   const again = await http("POST", "/api/runs", runRequest("SCN-004", "water_priority", APR));
   assert.equal(again.status, 200);
   assert.equal(again.body.run.simulation_run_id, runId);
@@ -243,7 +247,7 @@ test("demo reset is opt-in, phrase-guarded, deletes only simulation data and res
     assert.ok(reset.body.deleted.simulation_runs > 0 && reset.body.event_published);
     for (const table of ["simulation_runs", "simulation_steps", "metric_records", "comparisons", "comparison_runs"]) assert.equal(await count(table), 0, table);
     assert.equal(await count("registry_assets"), 84, "registry untouched");
-    assert.equal(await count("schema_migrations"), 1, "schema untouched");
+    assert.equal(await count("schema_migrations"), 2, "schema untouched");
     await new Promise(resolve => setTimeout(resolve, 300));
     await Promise.all(pending);
     assert.equal(resetEvents.at(-1)?.runsAtReceipt, 0, "reset event published after the delete committed");
@@ -263,5 +267,81 @@ test("demo reset is opt-in, phrase-guarded, deletes only simulation data and res
     assert.equal(await count("comparisons"), DEMO_COMPARISONS.length);
   } finally {
     demo.close();
+  }
+});
+
+test("leak run stores detector anomalies, observations and evaluation; pre-M6 runs are backfilled", async () => {
+  const request = runRequest("SCN-009", "water_priority", JAN, 24);
+  const result = await intelligence.run(request as any);
+  const { observations, anomalies, detection_evaluation, ...bare } = result;  // simulate a run persisted before M6
+  await persistRun(pool, bare as any);
+  assert.equal(Number((await pool.query("SELECT count(*) AS n FROM sensor_observations WHERE simulation_run_id = $1", [result.simulation_run_id])).rows[0].n), 0);
+  const again = await http("POST", "/api/runs", request);
+  assert.equal(again.body.created, false);
+  const id = result.simulation_run_id;
+  const found = await http("GET", `/api/runs/${id}/anomalies`);
+  assert.deepEqual(found.body.map((a: any) => [a.category, a.asset_code]), [["leak", "HG001-P4-MZN001"]], "backfilled on replay");
+  const flow = await http("GET", `/api/runs/${id}/observations?asset_code=HG001-P4-MZN001&metric_code=flow`);
+  assert.equal(flow.body.length, 24);
+  assert.ok(flow.body[20].observed_value > flow.body[5].observed_value * 1.5, "leak visible in district inflow");
+  const missing = await http("GET", `/api/runs/${id}/observations?asset_code=HG001-P3-GRD001&metric_code=voltage`);
+  assert.ok(missing.body.every((o: any) => o.observed_value === null && o.quality_flag === "missing"), "unsimulated channels are null, not zero");
+  const run = await http("GET", `/api/runs/${id}`);
+  assert.equal(run.body.detection_evaluation.recall, 1);
+  assert.equal(run.body.detection_evaluation.labels_hidden_from_detectors, true);
+  assert.equal((await http("GET", "/api/registry/graph")).body.connections.length, 124);
+});
+
+test("inspection imagery: checksum-verified upload to object storage, metadata in PostgreSQL, idempotent", async () => {
+  assert.equal((await http("POST", "/api/inspection/sync")).status, 503, "no object store configured");
+  const store = minioStore({ endPoint: process.env.MINIO_ENDPOINT ?? "minio", port: Number(process.env.MINIO_PORT ?? 9000),
+    accessKey: process.env.MINIO_ROOT_USER!, secretKey: process.env.MINIO_ROOT_PASSWORD!, bucket: "hydrogrid-inspection-test" });
+  const withStore = createApp({ ...deps, objects: store }).listen(0);
+  await new Promise(resolve => withStore.once("listening", resolve));
+  const url = `http://127.0.0.1:${(withStore.address() as AddressInfo).port}`;
+  try {
+    const sync = await (await fetch(`${url}/api/inspection/sync`, { method: "POST" })).json() as any;
+    assert.deepEqual([sync.images, sync.inserted], [16, 16]);
+    assert.equal(((await (await fetch(`${url}/api/inspection/sync`, { method: "POST" })).json()) as any).inserted, 0, "idempotent");
+    const images = await (await fetch(`${url}/api/inspection/images?phase=4`)).json() as any[];
+    assert.equal(images.length, 4);
+    const bytes = Buffer.from(await (await fetch(`${url}${images[0].content_url}`)).arrayBuffer());
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), images[0].checksum_sha256);
+    const evaluation = await (await fetch(`${url}/api/inspection/evaluation`)).json() as any;
+    assert.equal(evaluation.images, 16);
+    assert.match(evaluation.note, /not an accuracy claim/);
+  } finally {
+    withStore.close();
+    await store.removeAll("images/");
+  }
+});
+
+test("assistant route validates, persists and lists assessments; malformed output is rejected", async () => {
+  const runId = (await http("GET", "/api/runs?scenario_id=SCN-009")).body[0].simulation_run_id;
+  const evidenceId = "11111111-1111-5111-8111-111111111111";
+  const valid = { assessment_id: "22222222-2222-5222-8222-222222222222", simulation_run_id: runId, question: "Is there a leak?", step_index: 20,
+    intents: ["leak"], affected_asset_ids: [], summary: "stub", findings: [{ finding_id: "33333333-3333-5333-8333-333333333333", statement: "stub",
+    status: "confirmed", evidence_refs: [evidenceId] }], evidence_refs: [{ evidence_id: evidenceId, tool: "get_active_anomalies", args: {},
+    retrieved_at_utc: "2025-01-01T00:00:00Z", summary: "stub" }], probable_causes: [], cross_phase_impacts: [], recommended_actions: [],
+    constraint_status: {}, confidence_level: "medium", limitations: ["stub"], generated_by: "stub", llm_used: false, provenance: "calculated",
+    schema_version: "1.0.0", created_at_utc: "2025-01-01T00:00:00Z" };
+  let reply: unknown = valid;
+  const stubbed = createApp({ ...deps, intelligence: { ...intelligence, assess: async () => {
+    const { aiAssessment } = (await import("@hydrogrid/contracts")).v1;
+    const parsed = aiAssessment.safeParse(reply);
+    if (!parsed.success) { const { UpstreamError } = await import("../src/clients/intelligence.js"); throw new UpstreamError(-1, parsed.error.issues); }
+    return parsed.data; } } }).listen(0);
+  await new Promise(resolve => stubbed.once("listening", resolve));
+  const url = `http://127.0.0.1:${(stubbed.address() as AddressInfo).port}`;
+  const post = async (body: unknown) => fetch(`${url}/api/assistant`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  try {
+    assert.equal((await post({ question: "Is there a leak?", simulation_run_id: runId, step_index: 20 })).status, 200);
+    assert.equal(((await (await fetch(`${url}/api/runs/${runId}/assessments`)).json()) as any[]).length, 1);
+    reply = { ...valid, findings: [{ ...valid.findings[0], evidence_refs: ["44444444-4444-5444-8444-444444444444"] }] };  // uncited finding
+    assert.equal((await post({ question: "Is there a leak?", simulation_run_id: runId })).status, 502);
+    assert.equal((await post({ question: "", simulation_run_id: runId })).status, 400);
+    assert.equal((await post({ question: "x", simulation_run_id: "00000000-0000-4000-8000-000000000000" })).status, 404);
+  } finally {
+    stubbed.close();
   }
 });

@@ -47,7 +47,12 @@ export async function persistRun(pool: pg.Pool, result: v1.SimulationResult): Pr
         result.provenance, result.engine_version, result.code_sha256, json(result.input_hashes), result.forcing_ref, json(result.solvers),
         json(result.request), json(result.initial_state), json(result.final_state), json(result.summary), json(runKpis(result)),
         json(result.validation), json(result.limitations)]);
-    if (!inserted.rowCount) return { created: false };
+    if (!inserted.rowCount) {
+      // Runs persisted before M6 have no monitoring data; backfill it atomically (identity is unchanged).
+      const has = await client.query("SELECT 1 FROM sensor_observations WHERE simulation_run_id = $1 LIMIT 1", [result.simulation_run_id]);
+      if (!has.rowCount && result.observations?.length) await persistMonitoring(client, result);
+      return { created: false };
+    }
     await insertRows(client, "simulation_steps",
       ["simulation_run_id", "step_index", "timestamp_utc", "interval_end_utc", "upper_storage_end_m3", "lower_storage_end_m3",
         "hydro_power_w", "solar_ac_w", "pump_power_w", "import_w", "export_w", "unserved_w", "record"],
@@ -62,8 +67,55 @@ export async function persistRun(pool: pg.Pool, result: v1.SimulationResult): Pr
         metrics.map(m => [m.simulation_run_id, m.asset_id, m.step_index, m.timestamp_utc, m.metric_code, m.value, m.unit, m.quality_flag,
           m.provenance, m.case_id, m.scenario_id, m.dataset_version, m.schema_version]));
     }
+    if (result.observations?.length) await persistMonitoring(client, result);
     return { created: true };
   });
+}
+
+/** Observations (L4), detector anomalies and their evaluation, in the caller's transaction. */
+async function persistMonitoring(client: pg.PoolClient, result: v1.SimulationResult) {
+  await insertRows(client, "sensor_observations",
+    ["observation_id", "simulation_run_id", "sensor_id", "asset_id", "step_index", "timestamp_utc", "received_at_utc", "sequence_number",
+      "metric_code", "observed_value", "unit", "quality_flag", "provenance", "dataset_version"],
+    (result.observations ?? []).map(o => [o.observation_id, o.simulation_run_id, o.sensor_id, o.asset_id, o.step_index, o.timestamp_utc,
+      o.received_at_utc, o.sequence_number, o.metric_code, o.observed_value, o.unit, o.quality_flag, o.provenance, o.dataset_version]));
+  const anomalies = result.anomalies ?? [];
+  if (anomalies.length) {
+    await insertRows(client, "anomalies",
+      ["anomaly_id", "simulation_run_id", "asset_id", "phase_id", "category", "anomaly_type", "severity", "start_step", "end_step",
+        "detected_step", "onset_utc", "detected_utc", "end_utc", "confidence", "record"],
+      anomalies.map(a => [a.anomaly_id, a.simulation_run_id, a.asset_id, a.phase_id, a.category, a.anomaly_type, a.severity, a.start_step,
+        a.end_step, a.detected_step, a.onset_utc, a.detected_utc, a.end_utc, a.confidence, json(a)]));
+  }
+  await client.query("UPDATE simulation_runs SET detection_evaluation = $2 WHERE simulation_run_id = $1",
+    [result.simulation_run_id, json(result.detection_evaluation ?? null)]);
+}
+
+export async function getAnomalies(pool: pg.Pool, runId: string) {
+  const { rows } = await pool.query("SELECT record FROM anomalies WHERE simulation_run_id = $1 ORDER BY start_step, category", [runId]);
+  return rows.map(r => r.record);
+}
+
+export async function getObservations(pool: pg.Pool, runId: string, filter: { asset_code?: string; metric_code?: string; step?: number }) {
+  const { rows } = await pool.query(
+    `SELECT o.observation_id, o.sensor_id, o.asset_id, a.asset_code, o.simulation_run_id, o.step_index, o.timestamp_utc, o.metric_code,
+            o.observed_value, o.unit, o.quality_flag, o.provenance
+       FROM sensor_observations o JOIN registry_assets a USING (asset_id)
+      WHERE o.simulation_run_id = $1 AND ($2::text IS NULL OR a.asset_code = $2) AND ($3::text IS NULL OR o.metric_code = $3)
+        AND ($4::int IS NULL OR o.step_index = $4)
+      ORDER BY a.asset_code, o.metric_code, o.step_index`, [runId, filter.asset_code ?? null, filter.metric_code ?? null, filter.step ?? null]);
+  return rows.map(r => ({ ...r, timestamp_utc: (r.timestamp_utc as Date).toISOString().replace('.000Z', 'Z') }));
+}
+
+export async function getRunComparisons(pool: pg.Pool, runId: string) {
+  const { rows } = await pool.query(
+    `SELECT c.comparison_id, c.identical_inputs, c.request,
+            json_agg(json_build_object('dispatch_mode', cr2.dispatch_mode, 'simulation_run_id', r.simulation_run_id, 'kpis', r.kpis)
+                     ORDER BY cr2.dispatch_mode) AS runs
+       FROM comparison_runs cr JOIN comparisons c USING (comparison_id)
+       JOIN comparison_runs cr2 ON cr2.comparison_id = c.comparison_id JOIN simulation_runs r ON r.simulation_run_id = cr2.simulation_run_id
+      WHERE cr.simulation_run_id = $1 GROUP BY c.comparison_id ORDER BY c.created_at DESC`, [runId]);
+  return rows;
 }
 
 export async function markPublished(pool: pg.Pool, runId: string) {
@@ -83,7 +135,7 @@ export async function listRuns(pool: pg.Pool, filter: { scenario_id?: string; di
 
 export async function getRun(pool: pg.Pool, runId: string) {
   const { rows } = await pool.query(
-    `SELECT ${RUN_COLUMNS}, code_sha256, input_hashes, forcing_ref, solvers, request, initial_state, final_state, summary, kpis,
+    `SELECT ${RUN_COLUMNS}, code_sha256, input_hashes, forcing_ref, solvers, request, initial_state, final_state, summary, kpis, detection_evaluation,
             validation, limitations FROM simulation_runs WHERE simulation_run_id = $1`, [runId]);
   return rows[0] ?? null;
 }

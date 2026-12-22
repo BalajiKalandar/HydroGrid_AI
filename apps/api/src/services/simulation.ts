@@ -3,11 +3,12 @@ import type { Logger } from "pino";
 import type { v1 } from "@hydrogrid/contracts";
 import type { IntelligenceClient } from "../clients/intelligence.js";
 import { runTopic, type EventPublisher } from "../events.js";
+import type { ObjectStore } from "../storage.js";
 import { registryLoaded, syncRegistry } from "../repositories/registry.js";
 import { markPublished, persistRun, runKpis } from "../repositories/runs.js";
 import { identicalInputs, persistComparison } from "../repositories/comparisons.js";
 
-export type Deps = { pool: pg.Pool; intelligence: IntelligenceClient; events: EventPublisher; log: Logger };
+export type Deps = { pool: pg.Pool; intelligence: IntelligenceClient; events: EventPublisher; log: Logger; objects?: ObjectStore };
 
 export async function ensureRegistry(deps: Deps) {
   if (await registryLoaded(deps.pool)) return { status: "already_loaded" as const };

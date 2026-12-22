@@ -20,7 +20,7 @@ export function baseStyle(f: AssetFeature): Style {
 }
 
 /** Run-state overlay at the selected step: storage, flows, faults, leak and PCC direction. */
-export function stateStyle(f: AssetFeature, step: Step | undefined): Style {
+export function stateStyle(f: AssetFeature, step: Step | undefined, alarms: { category: string; asset_code: string }[] = []): Style {
   const base = baseStyle(f);
   if (!step) return base;
   const code = f.properties.asset_code;
@@ -45,9 +45,9 @@ export function stateStyle(f: AssetFeature, step: Step | undefined): Style {
       if (events.some(e => e.event_type === 'grid_outage')) return { ...base, color: RED, alert: true, label: 'Grid outage' };
       return step.import_w > 0 ? { ...base, color: '#d97706', label: `Import ${(step.import_w / 1e6).toFixed(1)} MW` }
         : { ...base, color: '#059669', label: `Export ${(step.export_w / 1e6).toFixed(1)} MW` };
-    case 'HG001-P4-MZN001':
-      return step.supply.municipal.leakage_m3 > 0 ? { ...base, color: RED, alpha: 0.5, alert: true, label: 'Leak' } : base;
   }
+  const alarm = alarms.find(a => a.asset_code === code);
+  if (alarm) return { ...base, color: RED, alpha: Math.max(base.alpha, 0.5), alert: true, label: alarm.category === 'leak' ? 'Leak alarm' : 'Alarm' };
   if (f.properties.asset_type === 'turbine' && faulted(code, 'turbine_trip')) return { ...base, color: RED, alert: true, label: 'Tripped' };
   if (f.properties.asset_type === 'pump' && faulted(code, 'pump_trip')) return { ...base, color: RED, alert: true, label: 'Tripped' };
   if (f.properties.asset_type === 'transformer' && faulted(code, 'transformer_outage')) return { ...base, color: RED, alert: true, label: 'Out of service' };

@@ -53,7 +53,8 @@ test('single-line state reflects pumping, transformer outage and grid outage', (
 test('GIS overlay styles follow run state', () => {
   assert.equal(stateStyle(feature('HG001-P4-RPL001', 'pipe', 4), pumping).color, '#ea580c');
   assert.match(stateStyle(feature('HG001-P4-RPL001', 'pipe', 4), pumping).label!, /Return .* m³\/s/);
-  assert.equal(stateStyle(feature('HG001-P4-MZN001', 'consumer', 4), leak).alert, true);
+  assert.equal(stateStyle(feature('HG001-P4-MZN001', 'consumer', 4), leak).alert, undefined, 'ground-truth leak is not shown without an alarm');
+  assert.equal(stateStyle(feature('HG001-P4-MZN001', 'consumer', 4), leak, [{ category: 'leak', asset_code: 'HG001-P4-MZN001' }]).label, 'Leak alarm');
   assert.equal(stateStyle(feature('HG001-P3-GRD001', 'grid', 3), outage).label, 'Grid outage');
   assert.equal(stateStyle(feature('HG001-P3-TRF002', 'transformer', 3), shed).alert, true);
   assert.equal(stateStyle(feature('HG001-P3-TRF003', 'transformer', 3), shed).alert, undefined);
@@ -61,7 +62,7 @@ test('GIS overlay styles follow run state', () => {
 });
 
 test('engine reasons map to owning phases', () => {
-  assert.equal(describe('pipeline_leak_active').phase, 4);
+  assert.equal(describe('pipeline_leak_active').phase, null, 'leak ground truth is never shown as an operator rule');
   assert.equal(describe('grid_outage_safe_shutdown_no_islanding').phase, 3);
   assert.equal(describe('unknown_code').text, 'unknown code');
   assert.deepEqual(reasonsForPhase(shed.reasons, 3).map(r => r.code).sort(),
@@ -84,4 +85,15 @@ test('comparison narrative is computed only from KPIs', async () => {
   assert.ok(lines.some(l => l.startsWith('Grid priority recorded a water supply shortfall')));
   assert.match(lines.at(-1)!, /not free energy/);
   assert.deepEqual(comparisonNarrative([water]), []);
+});
+
+test('health scores follow spec bands and evidence coverage', async () => {
+  const { healthAt, band } = await import('./health.ts');
+  const a = (severity: string, start: number, end: number, asset_code = 'HG001-P4-MZN001') => ({ severity, start_step: start, end_step: end, asset_code, category: 'leak' }) as any;
+  const scores = healthAt([a('major', 2, 5), a('minor', 0, 9)], 3, { 'HG001-P4-MZN001': { total: 3, missing: 2 }, 'HG001-P4-PMP001': { total: 3, missing: 0 } });
+  assert.deepEqual(scores.map(s => [s.asset_code, s.score, s.band, s.confidence]),
+    [['HG001-P4-MZN001', 50, 'degraded', 'medium'], ['HG001-P4-PMP001', 100, 'healthy', 'high']]);
+  assert.equal(healthAt([a('major', 2, 5)], 7, { 'HG001-P4-MZN001': { total: 3, missing: 0 } })[0].score, 100, 'alarm no longer active');
+  assert.deepEqual(healthAt([], 7), [], 'no evidence, no score');
+  assert.deepEqual([band(80), band(79), band(40), band(39)], ['healthy', 'attention', 'degraded', 'critical']);
 });

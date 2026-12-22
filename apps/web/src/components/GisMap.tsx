@@ -8,8 +8,9 @@ import { PHASE_COLOR, PHASE_NAME, stateStyle } from '../lib/gisStyle.ts';
 const HEIGHT: Record<string, number> = { catchment: 0, consumer: 5, reservoir: 10, solar: 15 };
 
 /** Interactive GIS of the fictional HG-001 case. Click an asset to select it across all screens. */
-export function GisMap({ features, step, selectedId, onSelect, height = 560 }: {
-  features: AssetFeature[]; step?: Step; selectedId?: string; onSelect: (id?: string) => void; height?: number;
+export function GisMap({ features, step, selectedId, onSelect, alarms = [], height = 560 }: {
+  features: AssetFeature[]; step?: Step; selectedId?: string; onSelect: (id?: string) => void;
+  alarms?: { category: string; asset_code: string }[]; height?: number;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const viewer = useRef<Cesium.Viewer | null>(null);
@@ -74,7 +75,7 @@ export function GisMap({ features, step, selectedId, onSelect, height = 560 }: {
     const v = viewer.current;
     if (!v) return;
     for (const [id, { entity, feature }] of entities.current) {
-      const style = stateStyle(feature, step);
+      const style = stateStyle(feature, step, alarms);
       const selected = id === selectedId;
       const color = Cesium.Color.fromCssColorString(selected ? '#0f172a' : style.color);
       if (entity.polygon) {
@@ -94,7 +95,7 @@ export function GisMap({ features, step, selectedId, onSelect, height = 560 }: {
       entity.label!.fillColor = new Cesium.ConstantProperty(style.alert ? Cesium.Color.RED : Cesium.Color.fromCssColorString('#0f172a'));
     }
     v.scene.requestRender();
-  }, [step, selectedId, features]);
+  }, [step, selectedId, features, alarms]);
 
   return (
     <div className="relative overflow-hidden rounded-xl border border-slate-200">

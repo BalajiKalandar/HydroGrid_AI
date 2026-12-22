@@ -1,4 +1,6 @@
-import { useAssets } from '../api.ts';
+import { useMemo } from 'react';
+import { useAnomalies, useAssets } from '../api.ts';
+import { activeAt } from '../lib/health.ts';
 import { useApp } from '../store.ts';
 import { GisMap } from '../components/GisMap.tsx';
 import { AssetPanel } from '../components/AssetPanel.tsx';
@@ -11,6 +13,8 @@ export function Overview() {
   const assets = useAssets();
   const { assetId, setAsset } = useApp();
   const { run, series, current, step } = useRunData();
+  const anomalies = useAnomalies(run?.simulation_run_id);
+  const alarms = useMemo(() => activeAt(anomalies.data ?? [], step), [anomalies.data, step]);
   const k = run?.kpis;
   return (
     <div className="space-y-4">
@@ -19,7 +23,7 @@ export function Overview() {
         {run && <div className="flex gap-1"><Badge tone="blue">{run.scenario_id} · {run.scenario_name}</Badge><Badge>{MODE_LABEL[run.dispatch_mode]}</Badge><Badge tone="amber">calculated · synthetic</Badge></div>}
       </div>
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
-        {assets.data ? <GisMap features={assets.data.features} step={current} selectedId={assetId} onSelect={setAsset} />
+        {assets.data ? <GisMap features={assets.data.features} step={current} selectedId={assetId} onSelect={setAsset} alarms={alarms} />
           : <Empty>{assets.isError ? 'Asset registry unavailable — is the API running?' : 'Loading registry…'}</Empty>}
         <AssetPanel step={current} />
       </div>

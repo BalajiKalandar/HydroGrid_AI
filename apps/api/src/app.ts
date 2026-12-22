@@ -4,7 +4,8 @@ import { z, ZodError } from "zod";
 import { v1 } from "@hydrogrid/contracts";
 import { UpstreamError } from "./clients/intelligence.js";
 import { ConflictError, assetDetail, assetsGeoJson, syncRegistry } from "./repositories/registry.js";
-import { getMetrics, getRun, getState, getSteps, listRuns } from "./repositories/runs.js";
+import { getAnomalies, getMetrics, getObservations, getRun, getRunComparisons, getState, getSteps, listRuns } from "./repositories/runs.js";
+import { IntegrityError, imageObjectKey, inspectionEvaluation, listAssessments, listInspection, persistAssessment, registryGraph, syncInspection } from "./repositories/inspection.js";
 import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
@@ -12,6 +13,7 @@ import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "
 export type AppOptions = { allowDemoReset: boolean };
 class NotFound extends Error {}
 class Forbidden extends Error {}
+class Unavailable extends Error {}
 const uuid = z.string().uuid();
 const route = (handler: (req: Request, res: Response) => Promise<unknown>) =>
   (req: Request, res: Response, next: NextFunction) => handler(req, res).catch(next);
@@ -92,6 +94,49 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
   app.get("/api/comparisons/:comparisonId", route(async (req, res) =>
     res.json(found(await getComparison(pool, uuid.parse(req.params.comparisonId)), "Comparison"))));
 
+  // M6 monitoring evidence: simulated observations and detector anomalies (detectors never see truth)
+  app.get("/api/runs/:runId/anomalies", route(async (req, res) => {
+    const id = uuid.parse(req.params.runId);
+    found(await getRun(pool, id), "Run");
+    res.json(await getAnomalies(pool, id));
+  }));
+  app.get("/api/runs/:runId/observations", route(async (req, res) => {
+    const id = uuid.parse(req.params.runId);
+    const q = z.object({ asset_code: z.string().regex(/^HG001-P[1-4]-[A-Z]{3}\d{3}$/).optional(), metric_code: z.string().min(1).optional(),
+      step: z.coerce.number().int().min(0).max(71).optional() }).parse(req.query);
+    found(await getRun(pool, id), "Run");
+    res.json(await getObservations(pool, id, q));
+  }));
+  app.get("/api/runs/:runId/comparisons", route(async (req, res) => {
+    const id = uuid.parse(req.params.runId);
+    found(await getRun(pool, id), "Run");
+    res.json(await getRunComparisons(pool, id));
+  }));
+  app.get("/api/registry/graph", route(async (_req, res) => res.json(await registryGraph(pool))));
+
+  // Inspection imagery (synthetic, private object storage; metadata in PostgreSQL)
+  const objects = () => { if (!deps.objects) throw new Unavailable("Object storage is not configured (MINIO_ROOT_USER/PASSWORD)"); return deps.objects; };
+  app.post("/api/inspection/sync", route(async (_req, res) => res.json(await syncInspection(pool, objects(), await intelligence.inspectionCatalog()))));
+  app.get("/api/inspection/images", route(async (req, res) => {
+    const q = z.object({ asset_code: z.string().optional(), phase: z.coerce.number().int().min(1).max(4).optional() }).parse(req.query);
+    res.json(await listInspection(pool, q));
+  }));
+  app.get("/api/inspection/evaluation", route(async (_req, res) => res.json(await inspectionEvaluation(pool))));
+  app.get("/api/inspection/images/:imageId/content", route(async (req, res) => {
+    const key = found(await imageObjectKey(pool, uuid.parse(req.params.imageId)), "Image");
+    res.type("image/png").set("Cache-Control", "private, max-age=3600").send(await objects().get(key));
+  }));
+
+  // Central AI: deterministic assistant over persisted evidence; assessments are stored, nothing is actuated
+  app.post("/api/assistant", route(async (req, res) => {
+    const request = v1.assessRequest.parse(req.body);
+    found(await getRun(pool, request.simulation_run_id), "Run");
+    const assessment = await intelligence.assess(request);
+    await persistAssessment(pool, assessment);
+    res.json(assessment);
+  }));
+  app.get("/api/runs/:runId/assessments", route(async (req, res) => res.json(await listAssessments(pool, uuid.parse(req.params.runId)))));
+
   // Demo preparation and reset (synthetic data only; registry and schema are never touched)
   app.get("/api/demo", (_req, res) => res.json({
     reset_enabled: options.allowDemoReset, reset_phrase: RESET_PHRASE,
@@ -110,6 +155,8 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (error instanceof ZodError) return res.status(400).json({ error: "invalid_request", issues: error.issues });
     if (error instanceof NotFound) return res.status(404).json({ error: "not_found", message: error.message });
     if (error instanceof Forbidden) return res.status(403).json({ error: "forbidden", message: error.message });
+    if (error instanceof Unavailable) return res.status(503).json({ error: "unavailable", message: error.message });
+    if (error instanceof IntegrityError) return res.status(502).json({ error: "integrity_check_failed", message: error.message });
     if (error instanceof ConflictError) return res.status(409).json({ error: "conflict", message: error.message });
     if (error instanceof UpstreamError) {
       if (error.status === 422) return res.status(422).json({ error: "simulation_rejected_request", detail: error.detail });

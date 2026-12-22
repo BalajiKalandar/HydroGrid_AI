@@ -39,6 +39,13 @@ export interface RunListItem {
 export interface RunDetail extends RunListItem {
   summary: v1.SimulationResult['summary']; solvers: Record<string, string>; limitations: string[];
   initial_state: Record<string, number>; engine_version: string;
+  detection_evaluation: DetectionEvaluation | null;
+}
+
+export interface DetectionEvaluation {
+  events: { event_type: string; target_asset_code: string; first_step: number; last_step: number; detected: boolean; detection_delay_h: number | null }[];
+  detections: number; true_positive_detections: number; false_positive_detections: number; missed_events: number;
+  precision: number | null; recall: number | null; f1: number | null; mean_detection_delay_h: number | null; detector_version: string;
 }
 
 export interface AssetFeature {

@@ -28,7 +28,7 @@ export function TimeChart({ labels, series, step, yName, y2Name, height = 240, t
         symbol: 'none', silent: true, animation: false,
         data: [
           ...(step !== undefined ? [{ xAxis: step, lineStyle: { color: '#0f172a', type: 'dashed' as const, width: 1 }, label: { show: false } }] : []),
-          ...thresholds.map(t => ({ yAxis: t.value, lineStyle: { color: t.color, type: 'dotted' as const }, label: { formatter: t.label, fontSize: 10 } })),
+          ...thresholds.map(t => ({ yAxis: t.value, lineStyle: { color: t.color, type: 'dotted' as const }, label: { formatter: t.label, fontSize: 10, position: 'insideEndTop' as const } })),
         ],
       } : undefined,
     })),

@@ -1,5 +1,29 @@
 ﻿# Development status
 
+## M6 implementation update — 2026-12-21
+
+M6 complete with the user's choices: deterministic assistant now (LLM provider later) and
+procedural inspection imagery. Every run now stores 2,880 simulated sensor observations per
+48 h (60 registry sensors; unsimulated channels null/missing), rule-based detector alarms and
+their scoring against ground truth. Across 10 scenarios × 3 automatic modes: zero false alarms;
+leak detected 1 h after onset with the volume estimated within 0.4 %; grid outage at once;
+transformer overload, turbine and pump unavailability detected when observable; faults with no
+observable signature are reported as missed. 16 inspection images are in MinIO (bucket
+hydrogrid-inspection) with annotations and analyzer output. The Central AI assistant answers
+from the 12 evidence tools (forecast marked unavailable) with cited findings, hypothesis vs
+confirmed causes, cross-phase impacts and approval-gated actions; it never sees injected events
+or leak volumes. UI: phase Anomalies tabs (health, alarms, evidence chart, separate scoring),
+Inspection tabs (images, boxes, analyzer vs label), Central AI question/answer with history;
+the map shows leaks only from detector alarms. Decisions in
+[ADR 0008](adr/0008-m6-detection-inspection-and-deterministic-assistant.md).
+
+Verification (Docker): Python 87 passed (telemetry noise, null semantics, detections, a
+truth-erasure test for detectors and assistant, inspection determinism, assistant schema and
+citations); API integration 15 passed (migration 0002, monitoring storage and backfill, MinIO
+sync with checksum, assistant route validation); contracts 8; web 7; headless visual check 12
+screenshots, 0 issues (leak alarm on map, P4 anomalies/inspection, assistant answer reviewed).
+Live: assistant answer in 0.05 s. M7 (integration, acceptance, demo rehearsal) is next.
+
 ## M5 implementation update — 2026-12-21
 
 M5 complete (UI visual review pending). Comparisons have deterministic UUIDv5 IDs

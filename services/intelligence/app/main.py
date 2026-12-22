@@ -1,10 +1,18 @@
+import os
+import urllib.error
+from uuid import UUID
 from fastapi import FastAPI, HTTPException
+from pydantic import Field
 from .config import read_config
-from .contracts import RunRequest
+from .contracts import AiAssessment, Contract, RunRequest
+from .ai.assistant import assess
+from .ai.evidence import HttpEvidence
 from .registry import registry, identity_digest, VERSION
 from .simulation import run_simulation, SimulationValidationError
 from .simulation.mapping import metric_records
 from .simulation.settings import scenarios
+from .monitoring import monitoring
+from .inspection import catalog
 
 app = FastAPI(title="HydroGrid Intelligence")
 
@@ -23,6 +31,31 @@ def get_registry():
             'accepted': manifest['accepted'], 'assets': assets, 'connections': connections, 'sensors': sensors}
 
 
+@app.get("/inspection/catalog")
+def inspection_catalog():
+    """Procedural synthetic inspection images (base64 PNG) with annotations and rule-based analysis."""
+    return catalog()
+
+
+class AssessRequest(Contract):
+    question: str = Field(min_length=1, max_length=2000)
+    simulation_run_id: UUID
+    step_index: int | None = Field(default=None, ge=0, le=71)
+
+
+@app.post("/assistant/assess")
+def assistant_assess(request: AssessRequest):
+    """Deterministic (no-LLM) assessment over persisted evidence read from the API. Never actuates."""
+    evidence = HttpEvidence(os.environ.get('API_URL', 'http://api:3001'))
+    try:
+        result = assess(request.question, str(request.simulation_run_id), request.step_index, evidence)
+    except urllib.error.HTTPError as error:
+        raise HTTPException(status_code=404 if error.code == 404 else 502, detail=f'Evidence unavailable: {error.code}')
+    except urllib.error.URLError as error:
+        raise HTTPException(status_code=503, detail=f'Evidence source unreachable: {error.reason}')
+    return AiAssessment.model_validate(result).model_dump(mode='json')
+
+
 @app.get("/simulation/scenarios")
 def list_scenarios():
     """Configured scenario definitions (synthetic; events are simulated, never actuated)."""
@@ -30,9 +63,10 @@ def list_scenarios():
 
 
 @app.post("/simulation/runs")
-def simulate(request: RunRequest, include_metrics: bool = False):
+def simulate(request: RunRequest, include_metrics: bool = False, include_monitoring: bool = False):
     """Run the deterministic engine and return a validated result. Nothing is persisted here: the API
-    service owns persistence (M3). A run failing physical validation is an error, never a result."""
+    service owns persistence (M3). A run failing physical validation is an error, never a result.
+    include_monitoring adds simulated observations, detector anomalies and their evaluation (M6)."""
     try:
         result = run_simulation(request)
     except SimulationValidationError as error:
@@ -41,4 +75,6 @@ def simulate(request: RunRequest, include_metrics: bool = False):
         raise HTTPException(status_code=422, detail=str(error))
     if include_metrics:
         result['metric_records'] = metric_records(result)
+    if include_monitoring:
+        result.update(monitoring(result))
     return result

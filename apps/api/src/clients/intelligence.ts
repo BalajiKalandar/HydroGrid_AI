@@ -13,6 +13,8 @@ export interface IntelligenceClient {
   scenarios(): Promise<v1.ScenarioDefinition[]>;
   registry(): Promise<v1.RegistryPayload>;
   run(request: v1.RunRequest): Promise<v1.SimulationResult>;
+  inspectionCatalog(): Promise<v1.InspectionCatalog>;
+  assess(request: z.infer<typeof v1.assessRequest>): Promise<v1.AiAssessment>;
 }
 
 /** Upstream payload failed the shared contract (status -1): a service defect, never the caller's fault. */
@@ -46,7 +48,16 @@ export function intelligenceClient(baseUrl: string, timeoutMs: number, fetchImpl
     },
     async run(request) {
       // Results are validated against the shared contract before anything is persisted.
-      return validated(v1.simulationResult, await call("/simulation/runs?include_metrics=true", {
+      return validated(v1.simulationResult, await call("/simulation/runs?include_metrics=true&include_monitoring=true", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+      }));
+    },
+    async inspectionCatalog() {
+      return validated(v1.inspectionCatalog, await call("/inspection/catalog"));
+    },
+    async assess(request) {
+      // Deterministic assistant; it reads evidence back from this API and never actuates anything.
+      return validated(v1.aiAssessment, await call("/assistant/assess", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
       }));
     },

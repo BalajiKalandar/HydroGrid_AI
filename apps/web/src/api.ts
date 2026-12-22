@@ -68,6 +68,39 @@ export function useResetDemo() {
   });
 }
 
+export interface ObservationRow { asset_code: string; step_index: number; timestamp_utc: string; metric_code: string; observed_value: number | null; unit: string; quality_flag: string }
+export interface InspectionImage extends Record<string, unknown> {
+  image_id: string; asset_code: string; phase_id: number; image_type: string; timestamp_utc: string; width_px: number; content_url: string;
+  annotation: { defect_class: string; severity_class: string | null; component_name: string; box: number[] | null; review_status: string };
+  analysis: { predicted_class: string; method: string; features: Record<string, number>; limitations: string };
+}
+
+export const useAnomalies = (id?: string) => useQuery({ queryKey: ['anomalies', id], enabled: !!id, staleTime: Infinity,
+  queryFn: () => api<v1.Anomaly[]>(`/api/runs/${id}/anomalies`) });
+export const useObservations = (id: string | undefined, query: { asset_code?: string; metric_code?: string; step?: number }) =>
+  useQuery({ queryKey: ['observations', id, query], enabled: !!id, staleTime: Infinity,
+    queryFn: () => api<ObservationRow[]>(`/api/runs/${id}/observations?${new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)]))}`) });
+export const useInspection = (phase?: number) => useQuery({ queryKey: ['inspection', phase], staleTime: Infinity,
+  queryFn: () => api<InspectionImage[]>(`/api/inspection/images${phase ? `?phase=${phase}` : ''}`) });
+export const imageUrl = (contentUrl: string) => `${BASE}${contentUrl}`;
+export const useAssessments = (id?: string) => useQuery({ queryKey: ['assessments', id], enabled: !!id,
+  queryFn: () => api<v1.AiAssessment[]>(`/api/runs/${id}/assessments`) });
+
+export function useSyncInspection() {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: () => api<{ images: number; inserted: number }>('/api/inspection/sync', { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['inspection'] }) });
+}
+
+export function useAssess() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: { question: string; simulation_run_id: string; step_index?: number }) =>
+      api<v1.AiAssessment>('/api/assistant', { method: 'POST', body: JSON.stringify(request) }),
+    onSuccess: (_data, request) => client.invalidateQueries({ queryKey: ['assessments', request.simulation_run_id] }),
+  });
+}
+
 export function useCreateComparison() {
   const client = useQueryClient();
   return useMutation({

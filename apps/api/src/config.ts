@@ -8,6 +8,12 @@ const env = z.object({
   MQTT_URL: z.string().url().default("mqtt://localhost:1883"),
   INTELLIGENCE_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
   MQTT_TIMEOUT_MS: z.coerce.number().int().positive().default(3_000),
+  // Inspection imagery object store (MinIO). Local development uses the MinIO root account.
+  MINIO_ENDPOINT: z.string().default("localhost"),
+  MINIO_PORT: z.coerce.number().int().positive().default(9000),
+  MINIO_ROOT_USER: z.string().optional(),
+  MINIO_ROOT_PASSWORD: z.string().optional(),
+  INSPECTION_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{2,62}$/).default("hydrogrid-inspection"),
   // Destructive demo reset (deletes persisted simulation runs) is opt-in; local Compose enables it.
   ALLOW_DEMO_RESET: z.enum(["true", "false"]).default("false").transform(v => v === "true"),
 });

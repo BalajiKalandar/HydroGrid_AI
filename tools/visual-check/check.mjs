@@ -66,6 +66,35 @@ try {
   const panel = await page.getByText('HG001-P3-TRF001').count();
   if (!panel) issues.push({ screen, kind: 'selection', text: 'asset selected on single-line diagram not shown on Overview' });
   await shoot('overview-selected-asset');
+
+  // M6: leak run — detector alarm on the map, phase Anomalies/Inspection tabs and the Central AI assistant.
+  screen = 'm6-leak';
+  const leakValue = await runSelect.evaluate(el => [...el.options].find(o => o.text.includes('SCN-009 · Water priority'))?.value);
+  if (!leakValue) issues.push({ screen, kind: 'setup', text: 'SCN-009 water priority run not found (prepare the demo first)' });
+  else {
+    await runSelect.selectOption(leakValue);
+    await settle();
+    await slider.focus();
+    for (let i = 1; i < 21; i++) await slider.press('ArrowRight');
+    await page.getByRole('button', { name: 'Overview', exact: true }).click();
+    await settle(5000);
+    // Map labels are drawn on the Cesium canvas (not DOM text); the screenshot is reviewed instead.
+    await shoot('m6-overview-leak-alarm');
+    await page.getByRole('button', { name: 'P4 Water', exact: true }).click();
+    await page.getByRole('tab', { name: 'Anomalies' }).click();
+    await settle(3000);
+    if (!(await page.getByText('Leak (district inflow above design demand)').count())) issues.push({ screen, kind: 'm6', text: 'leak alarm missing in Anomalies tab' });
+    await shoot('m6-p4-anomalies');
+    await page.getByRole('tab', { name: 'Inspection' }).click();
+    await settle(4000);
+    if ((await page.locator('img[alt*="inspection of"]').count()) !== 4) issues.push({ screen, kind: 'm6', text: 'expected 4 inspection images for P4' });
+    await shoot('m6-p4-inspection');
+    await page.getByRole('button', { name: 'Central AI', exact: true }).click();
+    await page.getByRole('button', { name: 'Are we losing water anywhere?' }).click();
+    await page.getByText(/Leak alarm on HG001-P4-MZN001/).first().waitFor({ timeout: 30_000 }).catch(() => issues.push({ screen, kind: 'm6', text: 'assistant did not report the leak' }));
+    await settle(1500);
+    await shoot('m6-central-ai-leak');
+  }
 } catch (error) {
   issues.push({ screen, kind: 'exception', text: String(error).slice(0, 600) });
   await shoot('failure').catch(() => {});

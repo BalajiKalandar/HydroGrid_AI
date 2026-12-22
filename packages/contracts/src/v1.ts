@@ -87,6 +87,9 @@ export const simulationResult = z.object({
   initial_state:z.record(finite),final_state:z.record(finite),steps:z.array(simulationStep).min(1).max(72),
   summary:simulationSummary,validation:z.object({passed:z.literal(true)}).passthrough(),limitations:z.array(z.string()).min(1),
   metric_records:z.array(metricRecord).optional(),
+  observations:z.array(z.lazy(() => observation)).optional(),
+  anomalies:z.array(z.lazy(() => anomaly)).optional(),
+  detection_evaluation:z.record(z.unknown()).optional(),
 }).strict()
   .refine(v=>v.steps.length===v.duration_hours,"Step count must equal duration_hours")
   .refine(v=>v.steps.every((s,i)=>s.step_index===i),"Steps must be contiguous from 0");
@@ -111,3 +114,65 @@ export const comparisonRequest = z.object({
   manual_pump_fraction:z.number().min(0).max(1).optional(),
 }).strict().refine(v=>!v.modes.includes("manual") || v.manual_pump_fraction!==undefined,"Manual mode requires pump fraction");
 export type ComparisonRequest = z.infer<typeof comparisonRequest>;
+
+// ---- M6: simulated observations, detector anomalies, inspection imagery and AI assessments
+const assetCode = z.string().regex(/^HG001-P[1-4]-[A-Z]{3}\d{3}$/);
+export const observation = z.object({
+  observation_id:z.string().uuid(),sensor_id:z.string().uuid(),asset_id:z.string().uuid(),asset_code:assetCode,
+  simulation_run_id:z.string().uuid(),scenario_id:z.string().regex(/^SCN-\d{3}$/),step_index:z.number().int().nonnegative(),
+  timestamp_utc:utc,metric_code:z.string().min(1),observed_value:finite.nullable(),unit,quality_flag:quality,
+  received_at_utc:utc,sequence_number:z.number().int().nonnegative(),dataset_version:z.string().min(1),
+  provenance:z.literal("simulated_observation"),schema_version:schemaVersion,
+}).strict().refine(o=>(o.observed_value===null)===(o.quality_flag==="missing"),"Null value only with missing quality");
+export type Observation = z.infer<typeof observation>;
+export const anomalyCategory = z.enum(["leak","unit_unavailable_suspected","transformer_overload","transformer_loading_warning","supply_interruption"]);
+export const anomaly = z.object({
+  anomaly_id:z.string().uuid(),simulation_run_id:z.string().uuid(),scenario_id:z.string().regex(/^SCN-\d{3}$/),
+  detector_version:z.string().min(1),category:anomalyCategory,anomaly_type:z.enum(["point","contextual","collective"]),
+  phase_id:z.number().int().min(1).max(4),asset_code:assetCode,asset_id:z.string().uuid(),severity:z.enum(["minor","moderate","major","critical"]),
+  start_step:z.number().int().nonnegative(),end_step:z.number().int().nonnegative(),detected_step:z.number().int().nonnegative(),
+  onset_utc:utc,detected_utc:utc,end_utc:utc,method:z.string().min(1),evidence:z.record(z.unknown()),
+  estimated_magnitude:z.record(z.unknown()).nullable(),confidence:z.enum(["low","medium","high"]),provenance:z.literal("calculated"),schema_version:schemaVersion,
+}).strict().refine(a=>a.start_step<=a.end_step && a.start_step<=a.detected_step,"Anomaly steps out of order");
+export type Anomaly = z.infer<typeof anomaly>;
+
+export const inspectionItem = z.object({
+  image:z.object({
+    image_id:z.string().uuid(),inspection_id:z.string().uuid(),asset_id:z.string().uuid(),asset_code:assetCode,case_id:z.literal("HG-001"),
+    scenario_id:z.string().nullable(),simulation_run_id:z.string().uuid().nullable(),timestamp_utc:utc,image_type:z.enum(["RGB","thermal","aerial"]),
+    width_px:z.number().int().positive(),height_px:z.number().int().positive(),media_type:z.literal("image/png"),
+    camera_parameters:z.record(z.unknown()),generation_method:z.string().min(1),source_image_id:z.string().uuid().nullable(),
+    event_id:z.string().uuid().nullable(),provenance:origin,checksum_sha256:sha256,schema_version:schemaVersion,
+  }).strict(),
+  annotation:z.object({
+    annotation_id:z.string().uuid(),image_id:z.string().uuid(),defect_class:z.string().min(1),component_name:z.string().min(1),
+    severity_class:z.enum(["minor","moderate","major","critical"]).nullable(),box:z.array(z.number().int()).length(4).nullable(),
+    mask_ref:z.string().nullable(),visibility:z.string(),source:z.string(),review_status:z.string(),
+  }).strict(),
+  analysis:z.object({
+    analysis_id:z.string().uuid(),image_id:z.string().uuid(),method:z.string().min(1),predicted_class:z.string().min(1),
+    features:z.record(finite),provenance:z.literal("calculated"),limitations:z.string().min(1),
+  }).strict(),
+  png_base64:z.string().min(1),
+}).strict();
+export const inspectionCatalog = z.object({ images:z.array(inspectionItem).min(1), evaluation:z.record(z.unknown()) }).strict();
+export type InspectionCatalog = z.infer<typeof inspectionCatalog>;
+
+export const toolName = z.enum(["get_system_state","get_asset_state","get_sensor_history","get_active_anomalies","analyze_inspection","get_forecast",
+  "trace_dependencies","compare_dispatch_modes","evaluate_setpoints","get_constraint_violations","get_water_energy_balance","get_operational_kpis"]);
+export const assessRequest = z.object({ question:z.string().trim().min(1).max(2000), simulation_run_id:z.string().uuid(),
+  step_index:z.number().int().min(0).max(71).optional() }).strict();
+export const aiAssessment = z.object({
+  assessment_id:z.string().uuid(),simulation_run_id:z.string().uuid(),question:z.string().min(1),step_index:z.number().int().nonnegative(),
+  intents:z.array(z.string()).min(1),affected_asset_ids:z.array(z.string().uuid()),summary:z.string().min(1),
+  findings:z.array(z.object({finding_id:z.string().uuid(),statement:z.string().min(1),status:z.enum(["confirmed","hypothesis"]),
+    evidence_refs:z.array(z.string().uuid()).min(1)}).strict()),
+  evidence_refs:z.array(z.object({evidence_id:z.string().uuid(),tool:toolName,args:z.record(z.unknown()),retrieved_at_utc:utc,summary:z.string()}).strict()).min(1),
+  probable_causes:z.array(z.record(z.unknown())),cross_phase_impacts:z.array(z.record(z.unknown())),
+  recommended_actions:z.array(z.object({action:z.string().min(1),rationale:z.string(),requires_human_approval:z.literal(true),
+    executable:z.boolean(),validation:z.record(z.unknown()).nullable()}).strict().refine(a=>!a.executable || a.validation!==null,"Executable actions must be validated")),
+  constraint_status:z.record(z.unknown()),confidence_level:z.enum(["low","medium","high"]),limitations:z.array(z.string()).min(1),
+  generated_by:z.string().min(1),llm_used:z.boolean(),provenance:z.enum(["calculated","ai_derived"]),schema_version:schemaVersion,created_at_utc:utc,
+}).strict().refine(a=>{ const known=new Set(a.evidence_refs.map(e=>e.evidence_id)); return a.findings.every(f=>f.evidence_refs.every(r=>known.has(r))); },
+  "Every finding must cite evidence retrieved in this assessment");
+export type AiAssessment = z.infer<typeof aiAssessment>;
