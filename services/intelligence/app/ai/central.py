@@ -339,7 +339,8 @@ GENERIC = {'hg', '001', 'hg001', 'hydrogrid', 'system', 'water', 'energy', 'powe
            'hours', 'run', 'simulation', 'scenario', 'design', 'operation', 'operations', 'use', 'used', 'much', 'many',
            # Meta words about asking, not about the subject.
            'say', 'says', 'tell', 'show', 'give', 'describe', 'explain', 'mean', 'means', 'document', 'documents', 'doc', 'docs',
-           'spec', 'specs', 'specification', 'specifications', 'section', 'according', 'state', 'states', 'stated'}
+           'spec', 'specs', 'specification', 'specifications', 'section', 'according', 'state', 'states', 'stated',
+           'did', 'has', 'had', 'have', 'will', 'would', 'could', 'its', 'our', 'their', 'all', 'get', 'got', 'than', 'then', 'also'}
 
 
 def distinctive_terms(question):
