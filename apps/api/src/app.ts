@@ -9,7 +9,7 @@ import { IntegrityError, imageObjectKey, inspectionEvaluation, listAssessments, 
 import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
 import { unpublishedRuns } from "./services/outbox.js";
-import { getUpload, listUploads, MAX_UPLOAD_BYTES, storeUpload, UploadRejected } from "./services/uploads.js";
+import { getUpload, indexUpload, listUploads, MAX_UPLOAD_BYTES, searchUploads, storeUpload, UploadRejected } from "./services/uploads.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
 import { projectForecastHistory } from "./services/forecast.js";
 import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js";
@@ -83,7 +83,19 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (!deps.uploads) throw new Unavailable("Object storage is not configured");
     const filename = z.string().min(1).max(200).parse(req.query.filename);
     const user = (res.locals.principal as Principal).username;
-    res.status(201).json(await storeUpload(pool, deps.uploads, filename, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), user));
+    const data = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    const stored = await storeUpload(pool, deps.uploads, filename, data, user);
+    const index = await indexUpload(pool, intelligence.uploadChunks?.bind(intelligence), stored, data).catch(error => {
+      deps.log.warn({ err: error, upload: stored.upload_id }, "upload stored but not indexed");
+      return { indexed_chunks: 0, reason: "indexing failed" };
+    });
+    res.status(201).json({ ...stored, ...index });
+  }));
+  app.get("/api/uploads/search", route(async (req, res) => {
+    const q = z.string().trim().min(2).max(500).parse(req.query.q);
+    const { model, vector } = await intelligence.embedQuery(q);
+    res.json({ provenance: "uploaded_unverified", note: "User-uploaded, unverified content; not approved engineering knowledge.",
+      results: await searchUploads(pool, q, vector, model) });
   }));
   app.get("/api/uploads", route(async (_req, res) => res.json({ enabled: auth.required && !!deps.uploads, max_bytes: MAX_UPLOAD_BYTES, uploads: await listUploads(pool) })));
   app.get("/api/uploads/:uploadId/content", route(async (req, res) => {

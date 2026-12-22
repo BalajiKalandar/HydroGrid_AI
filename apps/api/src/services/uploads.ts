@@ -63,9 +63,37 @@ export async function storeUpload(pool: pg.Pool, store: ObjectStore, filename: s
   return rows[0];
 }
 
+type Chunker = (kind: string, filename: string, data: Buffer) => Promise<{ model: string | null; truncated: boolean; chunks: { ordinal: number; text: string; embedding: number[] }[] }>;
+
+/** Index an uploaded text file for the separate upload search; failures leave the upload stored but unindexed. */
+export async function indexUpload(pool: pg.Pool, chunker: Chunker | undefined, upload: { upload_id: string; kind: string; filename: string }, data: Buffer) {
+  if (!chunker || !["csv", "json", "geojson"].includes(upload.kind)) return { indexed_chunks: 0, reason: "not a text upload" };
+  const out = await chunker(upload.kind, upload.filename, data);
+  for (const c of out.chunks)
+    await pool.query("INSERT INTO upload_chunks (upload_id, ordinal, body, embedding, embedding_model) VALUES ($1,$2,$3,$4::vector,$5)",
+      [upload.upload_id, c.ordinal, c.text, `[${c.embedding.join(",")}]`, out.model]);
+  return { indexed_chunks: out.chunks.length, truncated: out.truncated };
+}
+
+/** Hybrid search over uploaded chunks only (vector + keyword, reciprocal-rank fused). Results are unverified. */
+export async function searchUploads(pool: pg.Pool, q: string, embedding: number[], model: string, k = 8) {
+  const { rows } = await pool.query(
+    `WITH v AS (SELECT upload_id, ordinal, row_number() OVER (ORDER BY embedding <=> $1::vector) AS r FROM upload_chunks
+                WHERE embedding_model = $3 ORDER BY embedding <=> $1::vector LIMIT 40),
+          k AS (SELECT upload_id, ordinal, row_number() OVER (ORDER BY ts_rank_cd(tsv, plainto_tsquery('english', $2)) DESC) AS r
+                FROM upload_chunks WHERE tsv @@ plainto_tsquery('english', $2) LIMIT 40),
+          f AS (SELECT coalesce(v.upload_id, k.upload_id) AS upload_id, coalesce(v.ordinal, k.ordinal) AS ordinal,
+                  coalesce(1.0 / (60 + v.r), 0) + coalesce(1.0 / (60 + k.r), 0) AS score FROM v FULL JOIN k USING (upload_id, ordinal))
+     SELECT f.upload_id, u.filename, u.kind, f.ordinal, c.body, f.score::float8 AS score, 'uploaded_unverified' AS provenance
+       FROM f JOIN upload_chunks c USING (upload_id, ordinal) JOIN uploads u USING (upload_id)
+      ORDER BY f.score DESC LIMIT $4`, [`[${embedding.join(",")}]`, q, model, k]);
+  return rows;
+}
+
 export async function listUploads(pool: pg.Pool) {
-  const { rows } = await pool.query(`SELECT upload_id, filename, kind, content_type, size_bytes, sha256, summary, provenance, uploaded_by, created_at
-    FROM uploads ORDER BY created_at DESC LIMIT 200`);
+  const { rows } = await pool.query(`SELECT upload_id, filename, kind, content_type, size_bytes, sha256, summary, provenance, uploaded_by, created_at,
+    (SELECT count(*)::int FROM upload_chunks c WHERE c.upload_id = u.upload_id) AS indexed_chunks
+    FROM uploads u ORDER BY created_at DESC LIMIT 200`);
   return rows;
 }
 

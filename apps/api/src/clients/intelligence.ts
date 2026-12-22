@@ -32,6 +32,7 @@ export interface IntelligenceClient {
   forecast(request: v1.ForecastInput): Promise<v1.ForecastResult>;
   knowledgeCorpus(known: Record<string, string>): Promise<v1.KnowledgeCorpus>;
   embedQuery(text: string): Promise<{ model: string; vector: number[] }>;
+  uploadChunks?(kind: string, filename: string, data: Buffer): Promise<{ model: string | null; truncated: boolean; chunks: { ordinal: number; text: string; embedding: number[] }[] }>;
   ask(request: z.infer<typeof v1.assistantAskInternal>): Promise<v1.CentralAnswer>;
 }
 
@@ -93,6 +94,10 @@ export function intelligenceClient(baseUrl: string, timeoutMs: number, fetchImpl
       return validated(v1.knowledgeCorpus, await call("/knowledge/corpus", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ known }),
       }));
+    },
+    async uploadChunks(kind, filename, data) {
+      return await call("/uploads/chunks", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, filename, content_b64: data.toString("base64") }) }) as
+        { model: string | null; truncated: boolean; chunks: { ordinal: number; text: string; embedding: number[] }[] };
     },
     async embedQuery(text) {
       const body = validated(v1.queryEmbedding, await call("/knowledge/embed", {

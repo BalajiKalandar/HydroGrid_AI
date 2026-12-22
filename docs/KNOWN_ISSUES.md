@@ -11,8 +11,8 @@ pgvector.
 - **Authentication.** Optional (`AUTH_REQUIRED`), local accounts, stateless 12 h tokens without revocation, no
   password change or lockout yet, tokens in browser sessionStorage. Not reviewed for internet exposure; keep the API on
   loopback. MQTT, MinIO and the database are not covered by it.
-- **Uploads.** Stored and listed only: no parsing into the knowledge index, no use as model input, no virus scanning,
-  no delete endpoint.
+- **Uploads.** CSV/JSON/GeoJSON are searchable in a separate, unverified upload search (not the assistant's corpus);
+  PDF/image text is not extracted; no use as model input, no virus scanning, no delete endpoint.
 - **MQTT outbox.** Unpublished run events (`event_published_at` NULL) are retried every 30 s
   (`EVENT_RETRY_INTERVAL_MS`, 0 disables), oldest first, with exponential backoff to 10 min while the broker is down.
   Delivery is at-least-once (consumers dedupe on `simulation_run_id`); one API process is assumed, as for the turn

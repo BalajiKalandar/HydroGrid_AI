@@ -1,10 +1,32 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Upload } from 'lucide-react';
-import { errorText, imageUrl, listUploads, uploadFile } from '../api.ts';
+import { Download, Search, Upload } from 'lucide-react';
+import { errorText, imageUrl, listUploads, searchUploads, uploadFile } from '../api.ts';
 import { useSession } from './Auth.tsx';
 import { istLabel } from '../lib/format.ts';
 import { Badge, Button, Card, Empty, TABLE } from './ui.tsx';
+
+/** Search inside uploaded CSV/JSON/GeoJSON files; results are shown as unverified quotes, never as approved knowledge. */
+function UploadSearch() {
+  const [q, setQ] = useState('');
+  const [term, setTerm] = useState('');
+  const hits = useQuery({ queryKey: ['upload-search', term], queryFn: () => searchUploads(term), enabled: term.length >= 2 });
+  return (
+    <div className="mt-4 border-t border-line pt-3">
+      <form className="mb-2 flex gap-2" onSubmit={e => { e.preventDefault(); setTerm(q.trim()); }}>
+        <input className="flex-1 px-2 py-1.5 text-[13px]" placeholder="Search uploaded files…" value={q} onChange={e => setQ(e.target.value)} aria-label="Search uploaded files" />
+        <Button disabled={q.trim().length < 2}><Search size={14} /> Search</Button>
+      </form>
+      {hits.data && <p className="mb-2 text-xs text-warn">{hits.data.note}</p>}
+      {hits.data && !hits.data.results.length && <Empty>No matching uploaded content.</Empty>}
+      <ul className="space-y-2">{hits.data?.results.map(h => (
+        <li key={`${h.upload_id}-${h.ordinal}`} className="rounded bg-panel p-2">
+          <div className="mb-1 text-xs text-ink-3">{h.filename} · part {h.ordinal + 1} · <Badge tone="amber">unverified</Badge></div>
+          <pre className="max-h-32 overflow-auto whitespace-pre-wrap text-xs text-ink-2">{h.body.slice(0, 1200)}</pre>
+        </li>))}</ul>
+    </div>
+  );
+}
 
 const size = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} kB`);
 
@@ -34,18 +56,20 @@ export function Uploads() {
       {error && <p className="mb-2 text-xs text-red-300" role="alert">{error}</p>}
       {!list.data?.uploads.length ? <Empty>No files uploaded.</Empty> : (
         <table className={TABLE} aria-label="Uploaded files">
-          <thead><tr><th>File</th><th>Type</th><th>Size</th><th>Content</th><th>By</th><th>When</th><th /></tr></thead>
+          <thead><tr><th>File</th><th>Type</th><th>Size</th><th>Content</th><th>Searchable</th><th>By</th><th>When</th><th /></tr></thead>
           <tbody className="text-ink">{list.data.uploads.map(u => (
             <tr key={u.upload_id}>
               <td className="max-w-[16rem] truncate" title={`sha256 ${u.sha256}`}>{u.filename}</td>
               <td className="uppercase text-ink-2">{u.kind}</td>
               <td className="tabular-nums">{size(u.size_bytes)}</td>
               <td className="text-xs text-ink-3">{Object.entries(u.summary).filter(([, v]) => v !== undefined && !Array.isArray(v)).map(([k, v]) => `${k.replace(/_/g, ' ')} ${v}`).join(' · ') || '—'}</td>
+              <td className="tabular-nums text-ink-2">{u.indexed_chunks ? `${u.indexed_chunks} chunks` : '—'}</td>
               <td className="text-ink-2">{u.uploaded_by}</td>
               <td className="text-xs text-ink-3">{istLabel(u.created_at)}</td>
               <td><a className="inline-flex items-center gap-1 text-xs text-accent hover:underline" href={imageUrl(`/api/uploads/${u.upload_id}/content`)}><Download size={12} /> download</a></td>
             </tr>))}</tbody>
         </table>)}
+      {!!list.data?.uploads.some(u => u.indexed_chunks) && <UploadSearch />}
     </Card>
   );
 }

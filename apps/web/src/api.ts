@@ -98,7 +98,9 @@ export const imageUrl = (contentUrl: string) => {
   return `${BASE}${contentUrl}${token ? `${contentUrl.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}` : ''}`;
 };
 export type UploadItem = { upload_id: string; filename: string; kind: string; content_type: string; size_bytes: number; sha256: string;
-  summary: Record<string, unknown>; provenance: 'uploaded_unverified'; uploaded_by: string; created_at: string };
+  summary: Record<string, unknown>; provenance: 'uploaded_unverified'; uploaded_by: string; created_at: string; indexed_chunks?: number };
+export type UploadHit = { upload_id: string; filename: string; kind: string; ordinal: number; body: string; score: number };
+export const searchUploads = (q: string) => api<{ note: string; results: UploadHit[] }>(`/api/uploads/search?q=${encodeURIComponent(q)}`);
 export const listUploads = () => api<{ enabled: boolean; max_bytes: number; uploads: UploadItem[] }>('/api/uploads');
 export const uploadFile = (file: File) => api<UploadItem>(`/api/uploads?filename=${encodeURIComponent(file.name)}`,
   { method: 'POST', body: file, headers: { 'content-type': 'application/octet-stream' } });

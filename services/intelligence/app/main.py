@@ -2,7 +2,7 @@ import os
 import urllib.error
 from uuid import UUID
 from fastapi import FastAPI, HTTPException
-from pydantic import Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .config import read_config
 from .contracts import AiAssessment, Contract, RunRequest
 from .ai.orchestrator import assess
@@ -19,6 +19,7 @@ from .inspection import catalog
 from .forecast_contracts import ForecastInput, ForecastResult
 from .forecasting import forecast
 from .rag.service import corpus_delta, embed_queries
+from .rag.uploads import upload_chunks
 
 app = FastAPI(title="HydroGrid Intelligence")
 
@@ -141,6 +142,22 @@ class EmbedRequest(Contract):
 def knowledge_corpus(request: CorpusRequest):
     """B4: allowlisted, secret-screened documents whose index key changed, with chunk embeddings."""
     return corpus_delta(request.known)
+
+
+class UploadChunksRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    kind: Literal['csv', 'json', 'geojson', 'pdf', 'png', 'jpeg']
+    filename: str = Field(min_length=1, max_length=200)
+    content_b64: str = Field(max_length=28_000_000)
+
+
+@app.post("/uploads/chunks")
+def uploads_chunks(request: UploadChunksRequest):
+    """Chunks and embeddings for an uploaded text file; unverified content, kept apart from the approved corpus."""
+    try:
+        return upload_chunks(request.kind, request.filename, request.content_b64)
+    except (UnicodeDecodeError, ValueError) as e:
+        raise HTTPException(status_code=422, detail=f'Upload content could not be indexed: {type(e).__name__}')
 
 
 @app.post("/knowledge/embed")

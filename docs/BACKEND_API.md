@@ -402,4 +402,8 @@ Keep the frontend's independent stack until integration; no implicit repointing 
   PDF/PNG/JPEG must carry their signature. Stored in the private `hydrogrid-uploads` bucket; metadata (sha256, size,
   summary, uploader) in `uploads`, provenance `uploaded_unverified`. `GET /api/uploads` → `{enabled, max_bytes, uploads}`;
   `GET /api/uploads/:id/content` downloads as attachment with `nosniff` and a `default-src 'none'` CSP.
-  Uploaded files are not parsed into the knowledge index or used by the engine yet.
+- **Upload search** (migration 0007): CSV/JSON/GeoJSON uploads are chunked and embedded at upload time by intelligence
+  `POST /uploads/chunks` (same local embedding model; CSV rows as `column: value` lines; max 200 chunks) into
+  `upload_chunks`, kept apart from the approved corpus. `GET /api/uploads/search?q=` returns hybrid (vector + keyword)
+  matches labelled `uploaded_unverified`. The assistant never reads uploaded content. PDF and image text are not
+  extracted (would need a new dependency); uploads stay downloadable. Uploads are not used by the engine.
