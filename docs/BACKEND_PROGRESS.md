@@ -321,8 +321,8 @@ changed.
 
 ### Not done / open
 
-- The pumping-energy gap needs a decision (raise the water-infrastructure load, derive pumping from the
-  hydraulic lift, or revise siting or terrain). Until then the energy ledger keeps the 30 m surrogate.
+- The pumping-energy gap needs a decision: see [DR-001](decisions/DR-001-distribution-pumping-energy.md)
+  (options, evidence and the questions to answer). Until then the energy ledger keeps the 30 m surrogate.
 - Tank levels, transients, water quality and wastewater hydraulics are not simulated; the return pipeline
   (lower to upper) keeps its quadratic loss model.
 - No re-dispatch, forecasts and comparisons do not request the check, and there is no frontend display.

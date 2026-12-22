@@ -23,7 +23,8 @@ Opt-in hydraulic verification is implemented (see BACKEND_PROGRESS.md). Open: pi
 pressure zones and residual pressures are provisional, not designed; breaches are reported but not corrected.
 Capacity issue for decision: on the registry terrain, distribution pumping needs 51-178 m of lift and about 5x the
 energy of the 30 m surrogate the electricity balance uses (about 1.2 MW vs a 0.5 MW water-infrastructure
-category). During a grid outage the ledger still delivers pumped water while that load is shed. Tank dynamics,
+category); decision pending in docs/decisions/DR-001-distribution-pumping-energy.md. During a grid outage
+the ledger still delivers pumped water while that load is shed. Tank dynamics,
 transients, quality and wastewater hydraulics are not simulated. Fault-detection delay varies with the noise draw
 (SCN-006 over 2 h in 17.5% of 200 draws); the M6 test now checks 20 pinned draws.
 
