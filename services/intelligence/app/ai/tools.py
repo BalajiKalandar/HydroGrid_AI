@@ -65,8 +65,17 @@ class Tools:
         defects = [d for d in data if d['predicted_class'] != 'healthy']
         return self._item('analyze_inspection', {'asset_code': asset_code}, data, f'{len(data)} image(s) analysed, {len(defects)} with a suspected defect')
 
-    def get_forecast(self):
-        return self._item('get_forecast', {}, {'available': False}, '24 h forecasting is not implemented yet; no forecast evidence available')
+    def get_forecast(self, step=None):
+        step = self.run()['duration_hours'] - 1 if step is None else step
+        if step < 23:
+            return self._item('get_forecast', {'step': step}, {'available': False},
+                '24 completed hours are required for the baseline forecast; insufficient history at this cutoff')
+        result = self.evidence.forecast(self.run_id, step)
+        # Compact evidence excludes full engineering traces and synthetic assumed event schedules.
+        data = {k: result[k] for k in ('forecast_id', 'issued_at_utc', 'horizon_hours', 'model_version',
+            'data_basis', 'points', 'recommendation', 'validation', 'solvers', 'limitations')}
+        return self._item('get_forecast', {'step': step}, {'available': True, **data},
+            f"24 h synthetic baseline issued {result['issued_at_utc']}; candidate mode {result['recommendation']['dispatch_mode']} requires human review")
 
     def trace_dependencies(self, asset_code, depth=3):
         graph = self.evidence.graph()

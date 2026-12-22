@@ -19,6 +19,7 @@ INTENTS = {
     'balance': ('balance', 'conservation', 'residual', 'energy', 'kpi', 'performance'),
     'storage': ('reservoir', 'storage', 'flood', 'drought', 'spill', 'level', 'water stored'),
     'inspection': ('inspection', 'image', 'crack', 'hotspot', 'corrosion', 'defect', 'soiling', 'seepage', 'thermal'),
+    'forecast': ('forecast', 'predict', 'tomorrow', 'next 24', 'lookahead'),
 }
 IMPACTS = {
     'leak': 'Extra raw-water withdrawal from the lower reservoir (P1) and extra distribution pumping load on the 11 kV network (P3).',
@@ -146,6 +147,14 @@ def assess(question, run_id, step, evidence, created_at=None):
             finding(f"{d['image_type']} image of {d['asset_code']} ({ist(d['timestamp_utc'])}): suspected {d['predicted_class']} (rule-based analyzer).", [insp], status='hypothesis')
         actions.append({'action': 'Have a qualified inspector review flagged images before any maintenance decision',
                         'rationale': 'Analyzer is rule-based on synthetic imagery', 'requires_human_approval': True, 'executable': False, 'validation': None})
+
+    if 'forecast' in intents:
+        predicted = tools.get_forecast(step)
+        finding(predicted['summary'], [predicted], status='hypothesis')
+        if predicted['data']['available']:
+            actions.append({'action': f"Review {predicted['data']['recommendation']['dispatch_mode']} under the 24-hour forecast assumptions",
+                'rationale': 'Best ranked validated fixed mode under predicted inputs; not a guarantee of actual future feasibility',
+                'requires_human_approval': True, 'executable': False, 'validation': None})
 
     if 'overview' in intents:
         kpis = tools.get_operational_kpis()

@@ -13,6 +13,8 @@ from .simulation.mapping import metric_records
 from .simulation.settings import scenarios
 from .monitoring import monitoring
 from .inspection import catalog
+from .forecast_contracts import ForecastInput, ForecastResult
+from .forecasting import forecast
 
 app = FastAPI(title="HydroGrid Intelligence")
 
@@ -60,6 +62,17 @@ def assistant_assess(request: AssessRequest):
 def list_scenarios():
     """Configured scenario definitions (synthetic; events are simulated, never actuated)."""
     return [s.model_dump() for s in scenarios().values()]
+
+
+@app.post("/forecasts", response_model=ForecastResult)
+def forecasts(request: ForecastInput):
+    """Causal synthetic forecast from an explicit historical snapshot; never persists or actuates."""
+    try:
+        return forecast(request)
+    except SimulationValidationError as error:
+        raise HTTPException(status_code=500, detail={'status': 'invalid_forecast', 'message': str(error)})
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error))
 
 
 @app.post("/simulation/runs")

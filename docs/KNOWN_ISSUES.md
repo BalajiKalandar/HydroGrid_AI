@@ -10,6 +10,13 @@ branch; live Anthropic inference was verified on 2026-12-22 with two requests (n
 not independent factuality. Assistant history is retrospective, not as-of forecasting. See
 [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md) for tests, limits and integration requirements.
 
+## Backend B2 track — 2026-12-22
+
+Causal 24 h forecasts and fixed-mode advisory ranking are implemented (see BACKEND_PROGRESS.md).
+Open: persistence-based synthetic assumptions, no skill evaluation or prediction intervals, no optimal
+hourly schedule, no frontend view, large response (full engineering trace). Evaporation may take upper
+storage slightly below minimum when releases have stopped (consistent with engine validation).
+
 ## Implementation update (M0)
 
 Legacy JSON has moved to data/synthetic/legacy; generators write
@@ -39,7 +46,7 @@ parameters, efficiency maps); no pandapower/WNTR solvers; no authentication or p
 ## Implementation update (M6)
 
 - No LLM: the assistant is deterministic keyword routing over evidence tools; the provider is
-  undecided (user choice). No 24 h forecasting tool yet (reported as unavailable).
+  undecided (user choice). No 24 h forecasting tool yet (reported as unavailable). [B2: implemented 2026-12-22.]
 - Detectors are rule-based and tuned to the synthetic design (e.g. flat municipal demand makes
   the leak residual very clean); no sensor faults (bias, drift, dropout) are injected yet.
 - 37 % of channels have no simulated source (null/missing); the representative registry has
@@ -99,7 +106,8 @@ parameters, efficiency maps); no pandapower/WNTR solvers; no authentication or p
 - Water network is a mass balance; no pressures, service tanks or EPANET leak
   hydraulics (WNTR not installed). Wastewater is same-step, reuse disabled. Leakage
   scales with served fraction; municipal delivery is split evenly across four zones.
-- Dispatch is rule-based; the 24 h lookahead and candidate scoring are deferred.
+- Dispatch is rule-based; the 24 h lookahead and candidate scoring are deferred. [B2 adds an advisory
+  24 h fixed-mode ranking; run dispatch itself is still rule-based.]
   Pump policy (FPV allocation capped by import headroom) is provisional (ADR 0006).
 - Head is start-of-step explicit; analytic reservoir curves are used (M1 terrain
   curves agree within tolerance). Initial transit is zero at run start.

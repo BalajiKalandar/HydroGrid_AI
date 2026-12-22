@@ -1,5 +1,11 @@
 ﻿# Development status
 
+## Backend B2 track — 2026-12-22
+
+Causal 24 h synthetic forecasts (`POST /api/runs/:runId/forecast`) with fixed-mode advisory dispatch
+ranking, assistant forecast evidence and future-erasure tests. Advisory only; nothing persisted or
+actuated. Details in [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md).
+
 ## Backend B1 track — 2026-12-22
 
 Optional LangChain/LangGraph assistant on `feature/backend-intelligence` preserves deterministic

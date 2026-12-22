@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { caseConfig } from '../src/config.js';
-import { metricRecord,runRequest,comparisonRequest,simulationStep,physicalEvent,observation,aiAssessment } from '../src/v1.js';
+import { metricRecord,runRequest,comparisonRequest,simulationStep,physicalEvent,observation,aiAssessment,forecastRequest,forecastInput } from '../src/v1.js';
 import { adaptLegacyWatershed } from '../src/legacy.js';
 const read=(url:URL)=>JSON.parse(readFileSync(url,'utf8'));
 const config=read(new URL('../../../data/synthetic/case.json',import.meta.url));
@@ -74,4 +74,27 @@ test('AI assessments must cite retrieved evidence and validate executable action
  assert.equal(aiAssessment.safeParse({...a,recommended_actions:[{action:'x',rationale:'',requires_human_approval:true,executable:true,validation:null}]}).success,false);
  assert.equal(aiAssessment.safeParse({...a,recommended_actions:[{action:'x',rationale:'',requires_human_approval:false,executable:false,validation:null}]}).success,false);
  assert.equal(aiAssessment.safeParse({...a,evidence_refs:[{...a.evidence_refs[0],tool:'actuate_pump'}]}).success,false);
+});
+test('forecast requests need 24 h of history and bounded manual input',()=>{
+ assert.equal(forecastRequest.safeParse({as_of_step:22}).success,false);
+ assert.equal(forecastRequest.safeParse({as_of_step:72}).success,false);
+ assert.equal(forecastRequest.safeParse({as_of_step:30,manual_pump_fraction:1.2}).success,false);
+ assert.equal(forecastRequest.safeParse({as_of_step:30,future_steps:[]}).success,false,'strict: no extra fields');
+ assert.ok(forecastRequest.safeParse({as_of_step:23}).success);
+});
+test('forecast input history must be 24 contiguous hourly rows ending at the cutoff',()=>{
+ const hour=(i:number)=>new Date(Date.UTC(2025,0,15,i)).toISOString().replace('.000Z','Z');
+ const row=(i:number)=>({step_index:i,timestamp_utc:hour(i),interval_end_utc:hour(i+1),upper_storage_start_m3:6e7,upper_storage_end_m3:6e7,
+  lower_storage_end_m3:5e6,transit_to_upper_end_m3:0,transit_to_lower_end_m3:0,upper_recycled_end_m3:0,natural_inflow_m3:100,rainfall_mm:0,
+  poa_w_m2:0,air_temperature_c:20,upper_evaporation_m3:1,load_demand_w:{residential:1,commercial:1,industrial:1,agricultural:1,station_auxiliary:1,water_infrastructure:1},
+  water_demand_m3:{environment:1,municipal:1,industrial:1,agricultural:1},hydro_unit_status:['standby','standby'],pump_unit_status:['standby','standby'],
+  distribution_transformers_available:2,grid_outage:false});
+ const input={schema_version:'1.0.0',simulation_run_id:'11111111-1111-4111-8111-111111111111',scenario_id:'SCN-001',as_of_step:23,
+  dispatch_mode:'hybrid',history:Array.from({length:24},(_,i)=>row(i))};
+ assert.ok(forecastInput.safeParse(input).success);
+ assert.equal(forecastInput.safeParse({...input,as_of_step:24}).success,false,'history must end at cutoff');
+ assert.equal(forecastInput.safeParse({...input,history:input.history.slice(1)}).success,false,'24 rows');
+ assert.equal(forecastInput.safeParse({...input,history:[...input.history.slice(0,23),{...row(23),timestamp_utc:hour(24),interval_end_utc:hour(25)}]}).success,false,'contiguous');
+ assert.equal(forecastInput.safeParse({...input,dispatch_mode:'manual'}).success,false,'manual needs fraction');
+ assert.equal(forecastInput.safeParse({...input,history:[...input.history.slice(0,23),{...row(23),active_events:[]}]}).success,false,'no extra history fields');
 });

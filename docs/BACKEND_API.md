@@ -38,7 +38,20 @@ assessment returned." Disabled-provider responses retain original behavior. Evid
 errors retain existing handling. No frontend provider or credential controls are needed.
 
 The selected step is a view into a completed run; the assistant may cite run-wide history.
-This is not an as-of forecast. LLM summaries are unverified interpretations even with valid citations.
+The assistant's `get_forecast` evidence is the causal forecast at the selected step; other evidence is run-wide. LLM summaries are unverified interpretations even with valid citations.
+
+## B2 forecast — new endpoint, additive
+
+`POST /api/runs/:runId/forecast` with body `{ "as_of_step": 23..71, "objective"?: "balanced" |
+"water_security" | "grid_exchange", "dispatch_mode"?: mode, "manual_pump_fraction"?: 0..1 }`.
+Response: `v1.ForecastResult` — `points` (24 hourly values for charts), `candidates` (per fixed mode:
+feasibility, end storage, net export, pump energy, shortfalls, spill, residuals), `recommendation`
+(`requires_human_approval: true`, `executable: false`), `limitations`, and `steps` (full engineering
+trace, ~120 kB). Errors: 400 invalid body (including `as_of_step < 23`), 404 unknown run, 422
+`insufficient_history` when the cutoff is beyond the run. Nothing is persisted or published.
+
+Show it as a synthetic baseline issued at `issued_at_utc`, never as realized data; always display the
+limitations and that the recommendation needs human approval. Do not offer an "apply" action.
 
 Backend test API: `http://127.0.0.1:33001`; intelligence: `http://127.0.0.1:38000`.
 Keep the frontend's independent stack until integration; no implicit repointing is required.

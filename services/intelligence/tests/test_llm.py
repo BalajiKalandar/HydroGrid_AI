@@ -59,6 +59,12 @@ def test_real_graph_preserves_engineering_and_cites_tools():
     assert len(model.messages) == 4
 
 
+def test_forecast_tool_defaults_to_selected_step_not_run_end():
+    out = call(Model([{'name': 'get_forecast', 'args': {}}]))
+    forecast_refs = [e for e in out['evidence_refs'] if e['tool'] == 'get_forecast']
+    assert out['llm_used'] and forecast_refs and all(e['args'] == {'step': 20} for e in forecast_refs)
+
+
 @pytest.mark.parametrize('model', [Model(fail=True), Model(invalid_citation=True),
     Model([{'name': 'actuate_pump', 'args': {}}]),
     Model([{'name': 'get_system_state', 'args': {'step': 72}}]),

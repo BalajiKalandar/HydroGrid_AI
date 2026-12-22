@@ -101,8 +101,65 @@ Frontend handoff: [BACKEND_API.md](BACKEND_API.md). References:
 [LangChain OpenAI](https://docs.langchain.com/oss/python/integrations/chat/openai),
 [LangGraph StateGraph](https://reference.langchain.com/python/langgraph/graph/state/StateGraph).
 
+## B2 — causal 24-hour forecasts and advisory dispatch ranking (2026-12-22)
+
+Started by Codex (implementation), finished here (tests, fixes, docs). No new service, dependency,
+migration or persistence; forecasts are computed on request and never stored, published or actuated.
+
+- Intelligence `POST /forecasts` (`app/forecasting.py`, `app/forecast_contracts.py`): input is exactly
+  24 contiguous hourly history rows ending at `as_of_step` (23–71) through an allowlisted projection;
+  no events, summaries, fault plans or future steps. Rollout reuses the constrained hourly engine
+  (`step`), so every candidate is validated for both reservoirs, transit, supply ledger and electricity.
+- Assumptions (all in `limitations`): weather repeats the preceding day; inflow persists the last 6 h
+  mean; demand uses design shapes scaled to historical daily means; wind provisionally 2 m/s; outages
+  known at the cutoff (pump/turbine faults, grid outage, distribution transformers) persist for 24 h;
+  no future faults, recoveries, rainfall changes or leaks are predicted. No accuracy claim, no intervals.
+- Candidates: water_priority, grid_priority, hybrid (+ manual when requested). Recommendation is the
+  lowest lexicographic key: essential water shortfall, essential electricity unserved, total water
+  shortfall, total unserved, spill, objective penalty (`balanced` | `water_security` | `grid_exchange`).
+  Fixed modes only, not an optimal hourly schedule. `requires_human_approval: true`, `executable: false`.
+- API `POST /api/runs/:runId/forecast` reads only steps `as_of_step-23..as_of_step` in SQL and projects
+  them before calling intelligence. Cutoff beyond the run returns 422 `insufficient_history`.
+- Assistant `get_forecast` returns compact evidence (no engineering trace) as a cited `hypothesis`;
+  fewer than 24 h of history reports unavailable.
+
+### Fixes made while testing
+
+- LLM tool default: Claude called `get_forecast` without a step and the tool silently used the run's last
+  step, so a live answer about step 30 described the step-47 forecast. The orchestrator now defaults the
+  step to the selected step (test added). System prompt now distinguishes the causal forecast from
+  retrospective run evidence (it previously said "not an as-of forecast", which the model repeated).
+- API: a cutoff beyond the run previously surfaced as a generic 400 schema error; now a clear 422.
+
+### Tests
+
+- `tests/test_forecast.py` (20): future erasure — a pump trip injected at hour 30 changes the realized run
+  but leaves histories to hour 23, and therefore the forecast, byte-identical, and the unknown fault does
+  not appear; AST guard that the module never references realized forcing or the scenario catalog;
+  allowlist projection; rejection of short, gapped, shifted or manual-without-fraction history; timeline,
+  storage continuity, bounds, no simultaneous import/export, import limit, residuals; advisory ranking;
+  determinism; manual candidate; persisted pump/transformer faults; grid outage (no exchange); full and
+  minimum upper storage; out-of-range storage rejected; route 200/422; assistant tool.
+- Minimum storage note: at minimum upper storage, turbines and spill stop but evaporation can still lower
+  storage slightly below `min_storage_m3`. This matches the engine's existing validation rule (controlled
+  releases preserve minimum storage; natural losses may not) and is tested as such, not loosened.
+- API integration (+1): forecast equals one built from steps 0–23 although 24–47 are persisted; no run,
+  step or MQTT event is created; 422 beyond run, 400 before 24 h or manual without fraction, 404 unknown.
+- Contracts (+2): request bounds/strictness and 24-row contiguous history ending at the cutoff.
+- Final isolated Docker run: Python **123 passed**, API integration **16 passed**, contracts **10 passed**,
+  workspace build passed. Live: forecast endpoint 58 ms (≈120 kB, includes the 24-step engineering trace);
+  one live assistant question at step 30 cited the step-30 forecast, labelled it a causal synthetic
+  baseline, and kept forecast values separate from observations. No key text in logs or responses.
+
+### Not done / open
+
+- No forecast skill evaluation against later simulated steps (would only measure agreement with the same
+  synthetic engine, not real accuracy); no prediction intervals; persistence assumptions are crude.
+- No frontend UI for forecasts yet (handoff in BACKEND_API.md). Responses include full engineering steps;
+  a compact mode may be wanted for the web client.
+
 ## Next milestones
 
 - B1: complete; live Anthropic inference verified 2026-12-22 (`claude-sonnet-5-5`).
-- B2: causal 24-hour forecasts and constraint-aware dispatch recommendations, with future-erasure tests.
+- B2: complete 2026-12-22 (fixed-mode advisory ranking; no optimal hourly schedule).
 - B3: opt-in AC and hydraulic solvers, independent numerical/convergence checks, explicit fallbacks.
