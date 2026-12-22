@@ -504,6 +504,10 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const id = uuid.parse(req.params.projectId);
     const body = z.object({ version_id: z.string().uuid(), kind: z.enum(["run", "comparison"]).default("run"), request: z.record(z.unknown()) }).strict().parse(req.body);
     const request = body.kind === "run" ? v1.runRequest.parse(body.request) : v1.comparisonRequest.parse(body.request);
+    // Reject unknown scenarios up front instead of queueing a job that can only fail.
+    const known = (await versionScenarios(deps, body.version_id)) as { scenario_id: string }[];
+    if (!known.some(s => s.scenario_id === request.scenario_id))
+      throw new ProjectError(422, `Scenario ${request.scenario_id} is not defined in this version (${known.map(s => s.scenario_id).join(", ")})`);
     const jobId = await createJob(pool, id, body.version_id, body.kind, request, user(res));
     res.status(202).json(await getJob(pool, jobId));
   }));

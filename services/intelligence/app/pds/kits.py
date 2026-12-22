@@ -387,8 +387,9 @@ def invalid_fixtures():
     raw = {
         'L1_traversal.zip': _zip_raw({'../evil.csv': b'a,b\n1,2\n'}),
         'L1_macro.xlsx': _zip_raw({'[Content_Types].xml': b'<x/>', 'xl/vbaProject.bin': b'\x00' * 10}),
-        'L1_formula.csv': b'asset_id,asset_name\n=cmd|calc,x\n',
-        'L1_not_utf8.csv': 'asset_id\nR\xe9servoir\n'.encode('latin-1'),
+        # Content checks need a real dataset name, otherwise the name check rejects them first.
+        'L1_formula.zip': _zip_raw({f'{KIT_ROOT}/00_common/assets.csv': b'asset_id,asset_name\n=cmd|calc,x\n'}),
+        'L1_not_utf8.zip': _zip_raw({f'{KIT_ROOT}/00_common/assets.csv': 'asset_id\nR\xe9servoir\n'.encode('latin-1')}),
         'L1_bomb.zip': _zip_raw({'00_common/assets.csv': b'0' * (5 * 1024 * 1024)}),
         'L1_executable.exe': b'MZ\x90\x00',
     }

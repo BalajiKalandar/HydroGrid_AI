@@ -21,6 +21,10 @@ import { uuidv5 } from "../src/lib/ids.js";
 import { DEMO_COMPARISONS, RESET_PHRASE } from "../src/services/demo.js";
 import { minioStore } from "../src/storage.js";
 import { createHash } from "node:crypto";
+import { readdirSync } from "node:fs";
+
+// Every migration file in apps/api/migrations, in order (the count grows with each milestone).
+const MIGRATIONS = readdirSync(new URL("../migrations/", import.meta.url)).filter(f => /^\d{4}_[a-z0-9_]+\.sql$/.test(f)).map(f => Number(f.slice(0, 4))).sort((a, b) => a - b);
 
 const config = loadConfig();
 const TEST_DB = "hydrogrid_m3_test";
@@ -78,7 +82,7 @@ after(async () => {
 });
 
 test("migrations apply once, keep the legacy table, and refuse drift", async () => {
-  assert.deepEqual((await migrate(pool)).applied, [1, 2, 3, 4, 5]);
+  assert.deepEqual((await migrate(pool)).applied, MIGRATIONS);
   assert.deepEqual((await migrate(pool)).applied, []);
   // 0003: pgvector is installed alongside PostGIS and usable (distance operator and HNSW index).
   const ext = (await pool.query("SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'vector') ORDER BY 1")).rows.map(r => r.extname);
@@ -252,7 +256,7 @@ test("demo reset is opt-in, phrase-guarded, deletes only simulation data and res
     assert.ok(reset.body.deleted.simulation_runs > 0 && reset.body.event_published);
     for (const table of ["simulation_runs", "simulation_steps", "metric_records", "comparisons", "comparison_runs"]) assert.equal(await count(table), 0, table);
     assert.equal(await count("registry_assets"), 84, "registry untouched");
-    assert.equal(await count("schema_migrations"), 5, "schema untouched");
+    assert.equal(await count("schema_migrations"), MIGRATIONS.length, "schema untouched");
     await new Promise(resolve => setTimeout(resolve, 300));
     await Promise.all(pending);
     assert.equal(resetEvents.at(-1)?.runsAtReceipt, 0, "reset event published after the delete committed");

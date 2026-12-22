@@ -68,3 +68,13 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
   - **PS-H6**: a browser walk-through of the five Project Studio screens and project switching on the operational
     screens;
   - **PS-H7**: the HG-002 duplicate flow in the UI (duplicate, approve, freeze, run, compare with HG-001).
+
+  **Batch 2026-12-23** (live stack, throwaway ZT-0xx projects, deleted afterwards): 38/38 API acceptance checks and
+  `tests/test_pds.py` (23 tests) pass; API integration 22/22, contracts and web UI logic pass.
+  - Done: PS-H1 through the API (L1 files rejected for their content; L2–L6 kits in `test_pds.py`); PS-H2 100 MB limit
+    (413) and bomb ratio; PS-H4 all 10 HG-003 scenarios at 72 h in hybrid mode (residuals ≤ 1.4e-8 m³, ≤ 1.1e-9 W);
+    PS-H5 runs, comparisons, assistant run/project scope, knowledge search, version graph; PS-H7 via the API (HG-002
+    duplicate reproduces HG-001 SCN-001 24 h, max relative difference 1.1e-14).
+  - Still open: PS-H3 cancel of a *running* job (the 72 h test job finished before the cancel arrived; queued cancel,
+    rerun and parallel jobs pass), API restart mid-job, other dispatch modes for every scenario, the 500-entry and
+    400 MB-uncompressed limits, upload search isolation (needs authentication on), PS-H6 browser walk-through.
