@@ -149,7 +149,7 @@ Surfaces Codex's merged B1–B3a features using only existing API responses (no 
   note) or *rules · LLM fallback* (from `llm_used`, `generated_by`, provenance and the fallback limitation);
   `get_forecast` is no longer shown as planned; forecast example question; history shows rules/LLM per answer.
 
-Tests (2026-12-22, on `main` @ 4fe6f61 plus this branch): `tsc`, production build and web Docker image build pass; web
+Tests (2026-12-22, re-run after merging `main` @ c10c5af incl. B3b WNTR; API 18/18, intelligence 155 passed, acceptance 13/13): `tsc`, production build and web Docker image build pass; web
 unit tests 12/12 (new: AC limits/elements match the engine record and de-energised hours are gaps; forecast ranking
 reproduces the engine choice with ties and rejected modes; assistant authorship); stock visual check 12/0;
 `check-frontend.mjs` with `FE_EXTRA=/fe/check-twins.mjs,/fe/check-intelligence.mjs` 15 screenshots / 0 issues
