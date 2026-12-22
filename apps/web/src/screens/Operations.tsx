@@ -14,6 +14,7 @@ import { KPI_ROWS } from '../lib/kpiRows.ts';
 import { RunVersus } from '../components/RunVersus.tsx';
 import { Uploads } from '../components/Uploads.tsx';
 import { AuditLog } from '../components/AuditLog.tsx';
+import { Users } from '../components/Users.tsx';
 import { EventBuilder } from '../components/RunBar.tsx';
 import { eventProblems, type CustomEvent } from '../lib/customEvents.ts';
 import type { Kpis, Mode } from '../lib/types.ts';
@@ -35,6 +36,7 @@ export function Operations() {
       {!comparison.data ? <Empty>Run or select a comparison to see export versus recirculation side by side.</Empty> : <ComparisonView data={comparison.data} />}
       <Uploads />
       <AuditLog />
+      <Users />
     </div>
   );
 }

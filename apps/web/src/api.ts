@@ -121,6 +121,10 @@ export const auditEvents = (limit = 50) => api<AuditEvent[]>(`/api/audit?limit=$
 export type UploadSeries = { provenance: 'uploaded_unverified'; filename: string; label_column: string; labels: string[];
   columns: Record<string, (number | null)[]>; skipped: string[]; truncated: boolean };
 export const uploadSeries = (id: string) => api<UploadSeries>(`/api/uploads/${id}/series`);
+export type ApiUser = { username: string; role: 'viewer' | 'operator'; created_at: string; last_login_at: string | null };
+export const listApiUsers = () => api<ApiUser[]>('/api/auth/users');
+export const createApiUser = (u: { username: string; password: string; role: 'viewer' | 'operator' }) =>
+  api<{ username: string; role: string }>('/api/auth/users', { method: 'POST', body: JSON.stringify(u) });
 export const authConfig = () => api<{ required: boolean }>('/api/auth/config');
 export const signIn = async (username: string, password: string): Promise<Session> =>
   api<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });
