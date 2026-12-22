@@ -20,6 +20,16 @@ fallback, citations and approval-gated engineering actions. Anthropic selected, 
 approved/implemented; live Anthropic inference verified 2026-12-22. See [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md) for tests
 and [BACKEND_API.md](BACKEND_API.md) for the backward-compatible frontend handoff.
 
+## pgvector enabled — 2026-12-22
+
+By user instruction pgvector is no longer deferred ([ADR 0009](adr/0009-enable-pgvector-extension.md)). The `db`
+service builds `infrastructure/docker/db.Dockerfile`: the same pinned PostGIS 3.7 Alpine image with pgvector 0.8.0
+compiled from a checksum-verified source archive. API migration 0003 creates the extension, so existing volumes
+upgrade in place. Verified on separate stacks (not the main development stack): existing volume schema 2 → 3 with
+data kept; API integration tests 15/15 (vector distance and HNSW index); clean start with empty volumes, acceptance
+**13/13** at schema v3. Only the extension is enabled; vector-backed RAG (embeddings, tables, retrieval) is still
+not implemented. Older sections below describe pgvector as deferred; they are historical.
+
 ## M7 implementation update — 2026-12-22
 
 M7 complete. All MVP milestones M0–M7 are implemented. Acceptance against spec 06 is automated

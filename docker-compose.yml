@@ -69,8 +69,11 @@ services:
       timeout: 5s
       retries: 10
   db:
-    # PostgreSQL 16 / PostGIS 3.7, already cached locally. pgvector is deferred.
-    image: postgis/postgis:16-3.7-alpine@sha256:e10a8947f11cfdb824336f026ff27eaedeae825de25d51b50cd16cef5b705a95
+    # Pinned PostgreSQL 16 / PostGIS 3.7 Alpine image plus pgvector 0.8.0 built from pinned source (ADR 0009).
+    build:
+      context: infrastructure/docker
+      dockerfile: db.Dockerfile
+    image: hydrogrid/db:16-3.7-pgvector0.8.0
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-hydrogrid}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
