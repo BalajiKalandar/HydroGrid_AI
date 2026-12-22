@@ -167,9 +167,14 @@ class ForecastResult(Contract):
 def project_history(steps):
     """Allowlist only. Used by offline evaluation/tests; API uses the identical TS projection."""
     result = []
-    direct = set(ForecastHistory.model_fields) - {'load_demand_w', 'water_demand_m3', 'grid_outage'}
+    tank_keys = {'tank_municipal_end_m3', 'tank_industrial_end_m3'}
+    direct = set(ForecastHistory.model_fields) - {'load_demand_w', 'water_demand_m3', 'grid_outage'} - tank_keys
     for row in steps:
+        tanks = row.get('service_storage') or {}
         result.append({**{k: row[k] for k in direct},
+            # DR-002 tank levels at the end of the hour (omitted for runs before DR-002), as in the TS projection.
+            **({'tank_municipal_end_m3': tanks['municipal']['end_m3'], 'tank_industrial_end_m3': tanks['industrial']['end_m3']}
+               if 'municipal' in tanks and 'industrial' in tanks else {}),
             'load_demand_w': {k: row['load_demand_w'][k] for k in LOADS},
             'water_demand_m3': {k: row['supply'][k]['target_delivery_m3'] for k in WATER},
             'grid_outage': 'grid_outage_safe_shutdown_no_islanding' in row['reasons']})

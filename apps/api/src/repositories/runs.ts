@@ -170,7 +170,7 @@ export async function getState(pool: pg.Pool, runId: string, step?: number) {
     grid: { import_w: s.import_w, export_w: s.export_w, losses_w: s.losses_w, unserved_w: s.load_unserved_w,
       main_transformer_loading_fraction: s.main_transformer_loading_fraction,
       distribution_transformer_loading_fraction: s.distribution_transformer_loading_fraction },
-    water: { supply: s.supply, wastewater: s.wastewater },
+    water: { supply: s.supply, wastewater: s.wastewater, service_tanks: s.service_storage ?? null }, // DR-002 (null before it)
     active_events: s.active_events, reasons: s.reasons, flags: s.flags,
     units: { storage: "m3", level: "m (HG001-VD-01 synthetic datum)", power: "W", flow: "m3/s" },
   };

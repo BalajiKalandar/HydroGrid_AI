@@ -310,7 +310,12 @@ class Tools:
                     'unserved_mwh': {k: sum(s['load_unserved_w'][k] for s in group) * h / 1e6 for k in cats},
                     'water_shortfall_m3': {k: sum(s['supply'][k]['shortfall_m3'] for s in group if k in s['supply']) for k in services},
                     'hours_delivery_limited_by_pumping_power': sum('water_delivery_limited_by_pumping_power' in s['reasons'] for s in group),
-                    'hydro_mwh': sum(s['hydro_power_w'] for s in group) * h / 1e6, 'return_pump_mwh': sum(s['pump_power_w'] for s in group) * h / 1e6}
+                    'hydro_mwh': sum(s['hydro_power_w'] for s in group) * h / 1e6, 'return_pump_mwh': sum(s['pump_power_w'] for s in group) * h / 1e6,
+                    # DR-002: treated water served from the service tanks, and the lowest level reached (None before DR-002).
+                    'tank_release_m3': ({k: sum(s['service_storage'][k]['release_m3'] for s in group) for k in group[0]['service_storage']}
+                                        if all(s.get('service_storage') for s in group) else None),
+                    'tank_lowest_m3': ({k: min(s['service_storage'][k]['end_m3'] for s in group) for k in group[0]['service_storage']}
+                                       if all(s.get('service_storage') for s in group) else None)}
         data = {'range': {'from_step': a, 'to_step': b}, 'grid_outage': impact(outage), 'load_shedding_without_outage': impact(shed),
                 'basis': 'Outage hours carry the engine reason grid_outage_safe_shutdown_no_islanding (no islanding: generation and '
                          'return pumps stop safely). Shortfalls are engine results, not estimates.'}

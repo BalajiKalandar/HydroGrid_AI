@@ -49,7 +49,7 @@ INTENTS = {
     'knowledge': ('spec', 'approved', 'decision', 'adr', 'dr-001', 'requirement', 'constraint', 'policy', 'design', 'explain',
                   'how does', 'architecture', 'limit', 'rule', 'assumption', 'scenario', 'document', 'why does', 'why is',
                   'what does', 'defined', 'definition', 'allowed', 'must', 'approval', 'superseded'),
-    'simulation': ('state', 'at hour', 'level', 'storage', 'reservoir', 'running', 'generation', 'import', 'export', 'status'),
+    'simulation': ('state', 'at hour', 'level', 'storage', 'reservoir', 'running', 'generation', 'import', 'export', 'status', 'tank'),
     'asset': ('asset', 'equipment', 'transformer', 'turbine', 'pump unit', 'depends on', 'dependenc', 'upstream', 'downstream'),
     'anomaly': ('anomal', 'alarm', 'leak', 'fault', 'trip', 'detect', 'abnormal', 'overload'),
     'forecast': ('forecast', 'predict', 'next 24', 'tomorrow', 'lookahead', 'expected next'),
@@ -250,6 +250,11 @@ def statements_for(item, as_of):
             f"hydro {_mw(d['hydro']['power_w']):.2f} MW, solar {_mw(d['solar']['ac_w']):.2f} MW, return pumps {_mw(d['pumps']['power_w']):.2f} MW; "
             f"grid import {_mw(g['import_w']):.2f} MW, export {_mw(g['export_w']):.2f} MW, unserved {_mw(sum(g['unserved_w'].values())):.2f} MW; "
             f"distribution transformer loading {g['distribution_transformer_loading_fraction']:.0%}.")
+        tanks = (d.get('water') or {}).get('service_tanks')
+        if tanks:
+            add('simulated_observation', f"Hour {d['step_index'] + 1} service tanks (DR-002, provisional): " + '; '.join(
+                f"{k} {t['end_m3']:,.0f} of {t['capacity_m3']:,.0f} m³" + (f", released {t['release_m3']:,.0f} m³" if t['release_m3'] > 0 else '')
+                + (f", refilled {t['refill_m3']:,.0f} m³" if t['refill_m3'] > 0 else '') for k, t in tanks.items()) + '.')
     elif tool == 'get_asset_state':
         add('simulated_observation', item['summary'] + f" (hour {item['args']['step'] + 1}).")
     elif tool == 'trace_dependencies':
@@ -313,6 +318,10 @@ def statements_for(item, as_of):
                                      f"water shortfall " + (', '.join(f'{k} {v:,.0f} m³' for k, v in short.items()) or 'none')
                                      + f"; {o['hours_delivery_limited_by_pumping_power']} hour(s) with delivery limited by unpowered pumping; "
                                      f"hydro {o['hydro_mwh']:.1f} MWh and return pumping {o['return_pump_mwh']:.1f} MWh (no islanding).")
+            if o.get('tank_release_m3'):
+                add('calculated_result', 'Service tanks (DR-002, provisional) supplied ' + ', '.join(
+                    f"{k} {v:,.0f} m³ (lowest level {o['tank_lowest_m3'][k]:,.0f} m³)" for k, v in o['tank_release_m3'].items())
+                    + ' by gravity during the outage.')
         else:
             add('calculated_result', 'No grid-outage hour in the range.')
         if s:
