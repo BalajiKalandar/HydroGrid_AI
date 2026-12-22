@@ -56,6 +56,14 @@ export async function createUser(pool: pg.Pool, username: string, password: stri
   await pool.query("INSERT INTO api_users (username, password_hash, role) VALUES ($1, $2, $3)", [username, await hashPassword(password), role]);
 }
 
+export async function setRole(pool: pg.Pool, username: string, role: Role): Promise<boolean> {
+  return ((await pool.query("UPDATE api_users SET role = $2 WHERE username = $1", [username, role])).rowCount ?? 0) > 0;
+}
+
+export async function deleteUser(pool: pg.Pool, username: string): Promise<boolean> {
+  return ((await pool.query("DELETE FROM api_users WHERE username = $1", [username])).rowCount ?? 0) > 0;
+}
+
 export async function listUsers(pool: pg.Pool) {
   const { rows } = await pool.query("SELECT username, role, created_at, last_login_at FROM api_users ORDER BY username");
   return rows;

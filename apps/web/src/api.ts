@@ -125,6 +125,9 @@ export type ApiUser = { username: string; role: 'viewer' | 'operator'; created_a
 export const listApiUsers = () => api<ApiUser[]>('/api/auth/users');
 export const createApiUser = (u: { username: string; password: string; role: 'viewer' | 'operator' }) =>
   api<{ username: string; role: string }>('/api/auth/users', { method: 'POST', body: JSON.stringify(u) });
+export const setApiUserRole = (username: string, role: 'viewer' | 'operator') =>
+  api<{ username: string; role: string }>(`/api/auth/users/${username}`, { method: 'PATCH', body: JSON.stringify({ role }) });
+export const deleteApiUser = (username: string) => api<null>(`/api/auth/users/${username}`, { method: 'DELETE' });
 export const authConfig = () => api<{ required: boolean }>('/api/auth/config');
 export const signIn = async (username: string, password: string): Promise<Session> =>
   api<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });

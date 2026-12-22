@@ -399,6 +399,8 @@ Keep the frontend's independent stack until integration; no implicit repointing 
 - `POST /api/auth/login {username,password}` → `{username, role, token, expires_at_utc}` (HMAC-SHA256 token, 12 h, stateless:
   no revocation before expiry). `GET /api/auth/me`, `GET /api/auth/config` → `{required}`.
   Operators: `GET /api/auth/users`, `POST /api/auth/users {username, password (12+), role}`.
+  `PATCH /api/auth/users/:username {role}` and `DELETE /api/auth/users/:username` (operators; never their own account;
+  tokens already issued stay valid until expiry).
 - **Uploads** (refused with 403 unless auth is on): `POST /api/uploads?filename=<name>` with the raw file as body
   (`application/octet-stream`), max 20 MB. Types by extension *and* content: CSV/JSON/GeoJSON must be UTF-8 and parse;
   PDF/PNG/JPEG must carry their signature. Stored in the private `hydrogrid-uploads` bucket; metadata (sha256, size,

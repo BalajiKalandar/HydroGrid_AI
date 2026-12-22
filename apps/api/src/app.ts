@@ -16,7 +16,7 @@ import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js"
 import { getChunk, listDocuments, searchKnowledge, UNTRUSTED_NOTE } from "./repositories/knowledge.js";
 import { conversationContext, getConversation, saveTurn } from "./repositories/assistant.js";
 import { randomUUID } from "node:crypto";
-import { changePassword, createUser, issueToken, listUsers, login, ROLES, verifyToken, type Principal, type Role } from "./services/auth.js";
+import { changePassword, createUser, deleteUser, setRole, issueToken, listUsers, login, ROLES, verifyToken, type Principal, type Role } from "./services/auth.js";
 
 export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[]; auth?: { required: boolean; secret?: string } };
 class NotFound extends Error {}
@@ -141,6 +141,24 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (auth.required && principal(req)?.role !== "operator") throw new Forbidden("Operator role required");
     const limit = z.coerce.number().int().min(1).max(500).default(100).parse(req.query.limit);
     res.json((await pool.query("SELECT audit_id, occurred_at, username, role, method, path, status, duration_ms FROM audit_events ORDER BY audit_id DESC LIMIT $1", [limit])).rows);
+  }));
+  // Operators manage other accounts; never their own (no self-lockout). Tokens already issued stay valid until expiry.
+  const otherUser = (req: Request) => {
+    const p = principal(req);
+    if (p?.role !== "operator") throw new Forbidden("Operator role required");
+    const name = z.string().regex(/^[a-z0-9_.-]{3,32}$/).parse(req.params.username);
+    if (name === p.username) throw new Forbidden("You cannot change or delete your own account");
+    return name;
+  };
+  app.patch("/api/auth/users/:username", route(async (req, res) => {
+    const name = otherUser(req);
+    const { role } = z.object({ role: z.enum(["viewer", "operator"]) }).strict().parse(req.body);
+    if (!(await setRole(pool, name, role))) throw new NotFound("User not found");
+    res.json({ username: name, role });
+  }));
+  app.delete("/api/auth/users/:username", route(async (req, res) => {
+    if (!(await deleteUser(pool, otherUser(req)))) throw new NotFound("User not found");
+    res.status(204).end();
   }));
   app.get("/api/auth/users", route(async (req, res) => {
     if (principal(req)?.role !== "operator") throw new Forbidden("Operator role required");
