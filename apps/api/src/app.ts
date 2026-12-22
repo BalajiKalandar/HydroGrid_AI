@@ -8,6 +8,7 @@ import { getAnomalies, getMetrics, getObservations, getRun, getRunComparisons, g
 import { IntegrityError, imageObjectKey, inspectionEvaluation, listAssessments, listInspection, persistAssessment, registryGraph, syncInspection } from "./repositories/inspection.js";
 import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
+import { unpublishedRuns } from "./services/outbox.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
 import { projectForecastHistory } from "./services/forecast.js";
 import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js";
@@ -52,8 +53,10 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
       intelligence.health(),
     ]);
     const assistant = await (intelligence.llmStatus?.() ?? Promise.resolve(null)).catch(() => null);
+    const unpublished_runs = db ? await unpublishedRuns(pool).catch(() => null) : null;
     const ready = db && migrations !== null && registry > 0 && engine;
-    res.status(ready ? 200 : 503).json({ ready, database: db, schema_version: migrations, registry_assets: registry, intelligence: engine, assistant });
+    // unpublished_runs: persisted runs whose MQTT event is still pending outbox retry (informational, not a readiness gate).
+    res.status(ready ? 200 : 503).json({ ready, database: db, schema_version: migrations, registry_assets: registry, intelligence: engine, assistant, unpublished_runs });
   }));
   // R1/R2: synthetic display geography, deterministic per engine build, so cached for the process lifetime.
   const geoCache = new Map<string, unknown>();

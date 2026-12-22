@@ -8,6 +8,10 @@ pgvector.
 - **Hourly schedule.** Forecasts carry an advisory hourly mode schedule: each hour tries every automatic mode and
   finishes the day on the best fixed mode (one-step policy rollout). It never ranks worse than that fixed mode, but it
   is not a global optimum, manual fractions are not searched, and it adds about 0.5 s per forecast.
+- **MQTT outbox.** Unpublished run events (`event_published_at` NULL) are retried every 30 s
+  (`EVENT_RETRY_INTERVAL_MS`, 0 disables), oldest first, with exponential backoff to 10 min while the broker is down.
+  Delivery is at-least-once (consumers dedupe on `simulation_run_id`); one API process is assumed, as for the turn
+  queue. Demo-reset events are not retried. Still no telemetry streaming over MQTT.
 - **What-if events.** Custom events reuse the five modelled event types only (trips, grid or transformer outage,
   MZN001 leak); no sensor faults, demand changes or new targets. Forecasts from a what-if run hold only outages known at
   the cutoff, as for scenario events.
@@ -169,7 +173,7 @@ parameters, efficiency maps); no pandapower/WNTR solvers [B3a adds an opt-in pan
 
 - No authentication or authorization on the API; it is bound to loopback for local
   development only. Uploads remain disabled.
-- MQTT publication has no outbox or background retry; unpublished runs need
+- (Resolved 2026-12-22: outbox retry loop, see the top section.) MQTT publication has no outbox or background retry; unpublished runs need
   `POST /api/runs/:id/publish`. MQTT carries run-completed events, not telemetry
   replay yet.
 - Operational tables are not partitioned; per-step records are JSONB alongside

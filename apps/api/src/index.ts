@@ -8,6 +8,7 @@ import { migrate } from "./db/migrate.js";
 import { mqttPublisher } from "./events.js";
 import { minioStore } from "./storage.js";
 import { ensureRegistry } from "./services/simulation.js";
+import { startOutbox } from "./services/outbox.js";
 
 loadEnv({ path: "../../.env" });
 const config = loadConfig();
@@ -33,8 +34,10 @@ try {
 }
 
 const server = createApp(deps, { allowDemoReset: config.ALLOW_DEMO_RESET, corsOrigins: config.CORS_ORIGINS }).listen(config.API_PORT, config.API_HOST, () => log.info(`API on ${config.API_PORT}`));
+const outbox = startOutbox(deps, { intervalMs: config.EVENT_RETRY_INTERVAL_MS });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => server.close(async () => {
+    await outbox.stop();
     await deps.events.close().catch(() => undefined);
     await pool.end();
     process.exit(0);

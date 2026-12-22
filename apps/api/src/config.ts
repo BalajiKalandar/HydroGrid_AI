@@ -18,6 +18,8 @@ const env = z.object({
   CORS_ORIGINS: z.string().default("http://localhost:5173,http://127.0.0.1:5173").transform(v => v.split(",").map(s => s.trim()).filter(Boolean)),
   // Destructive demo reset (deletes persisted simulation runs) is opt-in; local Compose enables it.
   ALLOW_DEMO_RESET: z.enum(["true", "false"]).default("false").transform(v => v === "true"),
+  // Outbox retry of unpublished run events (ms between passes; 0 disables). Backs off up to 10 min while MQTT is down.
+  EVENT_RETRY_INTERVAL_MS: z.coerce.number().int().min(0).default(30_000),
 });
 
 export type ApiConfig = z.infer<typeof env>;

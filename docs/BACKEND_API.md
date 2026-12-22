@@ -377,3 +377,11 @@ Keep the frontend's independent stack until integration; no implicit repointing 
 - New reasons: `water_supplied_from_service_tanks`, `service_tank_reserve_reached`.
 - Forecast history items may carry `tank_municipal_end_m3` / `tank_industrial_end_m3`.
 - Engine version change: every run ID changes; re-run Prepare demo.
+
+## MQTT outbox and readiness (2026-12-22)
+
+- Runs are persisted before their `simulation_run_persisted` event is published. If MQTT is down the run keeps
+  `event_published_at = NULL`; an in-process outbox loop republishes such runs every `EVENT_RETRY_INTERVAL_MS`
+  (default 30 000; 0 disables), oldest first, at most 20 per pass, backing off exponentially to 10 min while
+  publication fails. `POST /api/runs/:id/publish` still works for a manual retry. Delivery is at-least-once.
+- `GET /api/ready` adds `unpublished_runs` (count pending retry; informational, does not affect `ready`).
