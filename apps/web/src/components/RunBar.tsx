@@ -111,7 +111,7 @@ function NewRunForm({ onDone }: { onDone: () => void }) {
 }
 
 /** What-if events added on top of the scenario's own; the engine re-validates every one. */
-function EventBuilder({ events, setEvents, hours }: { events: CustomEvent[]; setEvents: (e: CustomEvent[]) => void; hours: number }) {
+export function EventBuilder({ events, setEvents, hours }: { events: CustomEvent[]; setEvents: (e: CustomEvent[]) => void; hours: number }) {
   const set = (i: number, e: CustomEvent) => setEvents(events.map((x, j) => (j === i ? e : x)));
   const num = 'w-full px-1.5 py-1 text-[13px] tabular-nums';
   return (

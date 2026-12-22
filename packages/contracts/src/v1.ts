@@ -146,6 +146,8 @@ export const comparisonRequest = z.object({
   schema_version:schemaVersion,scenario_id:scenarioId,start_utc:utc,duration_hours:z.number().int().min(1).max(72),
   modes:z.array(mode).min(2).max(4).refine(m=>new Set(m).size===m.length,"Modes must be unique"),
   manual_pump_fraction:z.number().min(0).max(1).optional(),
+  /** What-if events applied identically to every mode's run (same rules as RunRequest.extra_events). */
+  extra_events:z.array(z.lazy(()=>physicalEvent)).max(6).optional(),
 }).strict().refine(v=>!v.modes.includes("manual") || v.manual_pump_fraction!==undefined,"Manual mode requires pump fraction");
 export type ComparisonRequest = z.infer<typeof comparisonRequest>;
 

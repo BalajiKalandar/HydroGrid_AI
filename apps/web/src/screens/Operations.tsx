@@ -14,6 +14,8 @@ import { KPI_ROWS } from '../lib/kpiRows.ts';
 import { RunVersus } from '../components/RunVersus.tsx';
 import { Uploads } from '../components/Uploads.tsx';
 import { AuditLog } from '../components/AuditLog.tsx';
+import { EventBuilder } from '../components/RunBar.tsx';
+import { eventProblems, type CustomEvent } from '../lib/customEvents.ts';
 import type { Kpis, Mode } from '../lib/types.ts';
 
 const MODES: Mode[] = ['water_priority', 'grid_priority', 'hybrid', 'manual'];
@@ -88,11 +90,14 @@ function NewComparison() {
   const [modes, setModes] = useState<Mode[]>(['water_priority', 'grid_priority']);
   const [hours, setHours] = useState(48);
   const [fraction, setFraction] = useState(0.5);
+  const [events, setEvents] = useState<CustomEvent[]>([]);
   const scenario = scenarios.data?.find(s => s.scenario_id === scenarioId);
+  const problems = eventProblems(events, hours, (scenario?.physical_events ?? []) as CustomEvent[]);
   const submit = async () => {
-    if (!scenario) return;
+    if (!scenario || problems.length) return;
     const result = await create.mutateAsync({ schema_version: '1.0.0', scenario_id: scenario.scenario_id, start_utc: scenario.default_start_utc,
-      duration_hours: hours, modes, ...(modes.includes('manual') ? { manual_pump_fraction: fraction } : {}) });
+      duration_hours: hours, modes, ...(modes.includes('manual') ? { manual_pump_fraction: fraction } : {}),
+      ...(events.length ? { extra_events: events } : {}) });
     setComparison(result.comparison_id);
   };
   return (
@@ -120,10 +125,12 @@ function NewComparison() {
             <input type="range" min={0} max={1} step={0.05} value={fraction} onChange={e => setFraction(Number(e.target.value))} className="block" />
           </label>
         )}
-        <button className="rounded-md bg-accent-strong px-3 py-1.5 font-medium text-white hover:bg-sky-400 disabled:opacity-40" disabled={modes.length < 2 || !scenario || create.isPending} onClick={submit}>
+        <button className="rounded-md bg-accent-strong px-3 py-1.5 font-medium text-white hover:bg-sky-400 disabled:opacity-40" disabled={modes.length < 2 || !scenario || create.isPending || problems.length > 0} onClick={submit}>
           {create.isPending ? 'Simulating…' : 'Run comparison'}
         </button>
       </div>
+      <div className="mt-3 max-w-xl"><EventBuilder events={events} setEvents={setEvents} hours={hours} /></div>
+      {problems.map(p => <p key={p} className="text-xs text-red-300">{p}</p>)}
       {scenario && <p className="mt-2 text-xs text-ink-3">{scenario.expected_behaviour} Start {istLabel(scenario.default_start_utc)}. Baseline = first checked mode ({modes[0] ? MODE_LABEL[modes[0]] : '—'}).</p>}
       {create.isError && <p className="mt-2 text-sm text-red-300">{errorText(create.error)}</p>}
     </Card>
@@ -156,7 +163,7 @@ function ComparisonView({ data }: { data: NonNullable<ReturnType<typeof useCompa
     <>
       <div className="flex items-center gap-2">
         {data.identical_inputs ? <Badge tone="green">Identical inputs verified</Badge> : <Badge tone="red">Inputs differ — not comparable</Badge>}
-        <span className="text-xs text-ink-3">{data.request.scenario_id} · {data.request.duration_hours} h from {istLabel(data.request.start_utc)} · baseline {MODE_LABEL[baseline.dispatch_mode]}</span>
+        <span className="text-xs text-ink-3">{data.request.scenario_id}{data.request.extra_events?.length ? ` + ${data.request.extra_events.length} what-if event${data.request.extra_events.length > 1 ? 's' : ''}` : ''} · {data.request.duration_hours} h from {istLabel(data.request.start_utc)} · baseline {MODE_LABEL[baseline.dispatch_mode]}</span>
       </div>
       <div className="grid gap-4 xl:grid-cols-[1fr_380px]">
         <Card icon={GitCompareArrows} title="Key results" subtitle="Δ versus baseline in brackets">

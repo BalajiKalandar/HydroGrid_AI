@@ -77,6 +77,8 @@ Same rules as scenario events (target prefix per type, TRF002/TRF003 only, `pipe
 same type on the same asset (custom or scenario). The run's `scenario_name` gets "+ n custom events", the stored
 `request` keeps `extra_events` (absent when unused), and `GET /api/runs` items carry `custom_events` (count).
 Detectors and their scoring see the custom events as ground truth exactly like scenario events.
+`POST /api/comparisons` accepts the same optional `extra_events`, applied identically to every mode's run (part of the
+comparison identity).
 Each step gains `hydraulic` (`transmission` per destination: `flow_m3_s`, `gravity_pressure_m`,
 `required_lift_m`, `pumping_power_w`, `velocity_m_s`; `service` per zone: `pressure_m`, `requested_m3_s`,
 `delivered_m3_s`, `leak_m3_s`; `pumping_power_w` vs `engine_pumping_power_w`; `violations[]`,

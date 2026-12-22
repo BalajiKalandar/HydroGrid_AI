@@ -34,6 +34,7 @@ export async function runComparison(deps: Deps, request: v1.ComparisonRequest) {
     outcomes.push(await runAndPersist(deps, {
       schema_version: "1.0.0", scenario_id: request.scenario_id, dispatch_mode: mode, duration_hours: request.duration_hours,
       start_utc: request.start_utc, ...(mode === "manual" ? { manual_pump_fraction: request.manual_pump_fraction } : {}),
+      ...(request.extra_events?.length ? { extra_events: request.extra_events } : {}),
     }));
   }
   const identical = identicalInputs(outcomes.map(o => o.result));

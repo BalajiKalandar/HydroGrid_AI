@@ -44,3 +44,4 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
 - 2026-12-22 PDF text extraction for upload search (new dependency pypdf 6.1.1, BSD-3): not run; needs an intelligence rebuild and a PDF upload check.
 - 2026-12-22 alarm acknowledgement (migration 0008): type-checks only.
 - 2026-12-22 audit log (migration 0009): type-checks only.
+- 2026-12-22 what-if events in mode comparisons: type-checks only.
