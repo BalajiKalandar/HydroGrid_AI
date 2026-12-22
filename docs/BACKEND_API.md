@@ -409,3 +409,10 @@ Keep the frontend's independent stack until integration; no implicit repointing 
   `upload_chunks`, kept apart from the approved corpus. `GET /api/uploads/search?q=` returns hybrid (vector + keyword)
   matches labelled `uploaded_unverified`. The assistant never reads uploaded content. PDF text comes from the text layer (pypdf 6.1.1, up to 300 pages, no OCR; encrypted PDFs are not indexed); image text is not
   extracted. Uploads stay downloadable. Uploads are not used by the engine.
+
+## Alarm acknowledgement (2026-12-22, migration 0008)
+
+- `POST /api/anomalies/:anomalyId/acknowledge {note?}` (operator when auth is on) records who acknowledged a detector
+  alarm and when, with an optional note (max 1000 chars). Idempotent: the first acknowledgement is kept.
+  `GET /api/runs/:runId/acknowledgements` lists them. A human record only: detector output, simulation and equipment
+  are unchanged (no actuation). With auth off the user is recorded as "local (auth off)".

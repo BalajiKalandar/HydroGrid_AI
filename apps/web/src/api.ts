@@ -107,6 +107,15 @@ export const uploadFile = (file: File) => api<UploadItem>(`/api/uploads?filename
 export const deleteUpload = (id: string) => api<null>(`/api/uploads/${id}`, { method: 'DELETE' });
 export const changePassword = (current_password: string, new_password: string) =>
   api<null>('/api/auth/password', { method: 'POST', body: JSON.stringify({ current_password, new_password }) });
+export type Acknowledgement = { anomaly_id: string; acknowledged_by: string; note: string; acknowledged_at: string };
+export const useAcknowledgements = (runId?: string) => useQuery({ queryKey: ['acks', runId], enabled: !!runId,
+  queryFn: () => api<Acknowledgement[]>(`/api/runs/${runId}/acknowledgements`) });
+export function useAcknowledge(runId?: string) {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: ({ id, note }: { id: string; note: string }) =>
+    api<Acknowledgement>(`/api/anomalies/${id}/acknowledge`, { method: 'POST', body: JSON.stringify({ note }) }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['acks', runId] }) });
+}
 export const authConfig = () => api<{ required: boolean }>('/api/auth/config');
 export const signIn = async (username: string, password: string): Promise<Session> =>
   api<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });

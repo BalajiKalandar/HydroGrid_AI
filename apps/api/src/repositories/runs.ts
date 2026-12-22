@@ -96,6 +96,23 @@ export async function getAnomalies(pool: pg.Pool, runId: string) {
   return rows.map(r => r.record);
 }
 
+export async function getAcknowledgements(pool: pg.Pool, runId: string) {
+  const { rows } = await pool.query(
+    `SELECT k.anomaly_id, k.acknowledged_by, k.note, k.acknowledged_at FROM alarm_acknowledgements k
+       JOIN anomalies a USING (anomaly_id) WHERE a.simulation_run_id = $1 ORDER BY k.acknowledged_at`, [runId]);
+  return rows;
+}
+
+/** Returns the stored acknowledgement, or null if the alarm does not exist. An existing acknowledgement is kept. */
+export async function acknowledgeAlarm(pool: pg.Pool, anomalyId: string, user: string, note: string) {
+  const { rows } = await pool.query(
+    `INSERT INTO alarm_acknowledgements (anomaly_id, acknowledged_by, note)
+       SELECT anomaly_id, $2, $3 FROM anomalies WHERE anomaly_id = $1
+     ON CONFLICT (anomaly_id) DO UPDATE SET anomaly_id = EXCLUDED.anomaly_id
+     RETURNING anomaly_id, acknowledged_by, note, acknowledged_at`, [anomalyId, user, note]);
+  return rows[0] ?? null;
+}
+
 export async function getObservations(pool: pg.Pool, runId: string, filter: { asset_code?: string; metric_code?: string; step?: number }) {
   const { rows } = await pool.query(
     `SELECT o.observation_id, o.sensor_id, o.asset_id, a.asset_code, o.simulation_run_id, o.step_index, o.timestamp_utc, o.metric_code,

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useAnomalies, useAssets, useObservations, useRun, useSteps } from '../api.ts';
+import { errorText, useAcknowledge, useAcknowledgements, useAnomalies, useAssets, useObservations, useRun, useSteps } from '../api.ts';
+import { useSession } from './Auth.tsx';
 import { useApp } from '../store.ts';
 import { activeAt, CATEGORY_LABEL, healthAt } from '../lib/health.ts';
 import { istLabel, istShort, pct } from '../lib/format.ts';
@@ -16,6 +17,10 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
   const { runId, step, askAi, setAsset } = useApp();
   const assets = useAssets();
   const anomalies = useAnomalies(runId);
+  const acks = useAcknowledgements(runId);
+  const acknowledge = useAcknowledge(runId);
+  const session = useSession();
+  const canAck = !session || session.role === 'operator';  // auth off: everyone; auth on: operators
   const readings = useObservations(runId, { step });
   const [selected, setSelected] = useState<string>();
   const phaseAlarms = (anomalies.data ?? []).filter(a => a.phase_id === phase);
@@ -63,7 +68,7 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
       <Card title={`Detector alarms in this run (${phaseAlarms.length})`}>
         {phaseAlarms.length ? (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-ink-3"><tr><th className="py-1">Alarm</th><th>Asset</th><th>Severity</th><th>Onset</th><th>Raised</th><th>Last seen</th><th>Estimate</th><th /></tr></thead>
+            <thead className="text-left text-xs text-ink-3"><tr><th className="py-1">Alarm</th><th>Asset</th><th>Severity</th><th>Onset</th><th>Raised</th><th>Last seen</th><th>Estimate</th><th>Acknowledged</th><th /></tr></thead>
             <tbody>{phaseAlarms.map(a => (
               <tr key={a.anomaly_id} onClick={() => setSelected(a.anomaly_id)}
                 className={`cursor-pointer border-t border-line ${chosen?.anomaly_id === a.anomaly_id ? 'bg-sky-500/10' : 'hover:bg-panel-3'}`}>
@@ -71,6 +76,15 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
                 <td><Badge tone={SEVERITY_TONE[a.severity]}>{a.severity}</Badge></td>
                 <td className="text-xs">{istLabel(a.onset_utc)}</td><td className="text-xs">{istLabel(a.detected_utc)}</td><td className="text-xs">{istLabel(a.end_utc)}</td>
                 <td className="text-xs">{a.estimated_magnitude ? `${(Number(a.estimated_magnitude.value) * 3600).toFixed(0)} m³/h` : '—'}</td>
+                <td className="text-xs" onClick={e => e.stopPropagation()}>{(() => {
+                  const k = acks.data?.find(x => x.anomaly_id === a.anomaly_id);
+                  if (k) return <span className="text-ok" title={`${k.note ? `Note: ${k.note} · ` : ''}${istLabel(k.acknowledged_at)}`}>✓ {k.acknowledged_by}</span>;
+                  return canAck ? <button className="text-accent hover:underline" title="Record that an operator has seen this alarm (no actuation)" onClick={() => {
+                    const note = window.prompt(`Acknowledge ${CATEGORY_LABEL[a.category]} on ${a.asset_code}. Optional note:`, '');
+                    if (note === null) return;
+                    acknowledge.mutate({ id: a.anomaly_id, note }, { onError: err => window.alert(errorText(err)) });
+                  }}>Acknowledge</button> : <span className="text-ink-3">—</span>;
+                })()}</td>
                 <td><button className="text-xs text-accent hover:underline" title="Open Central AI with this alarm as context" onClick={e => {
                   e.stopPropagation();
                   setAsset(assets.data?.features.find(f => f.properties.asset_code === a.asset_code)?.id);

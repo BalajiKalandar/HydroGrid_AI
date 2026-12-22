@@ -4,7 +4,7 @@ import { z, ZodError } from "zod";
 import { v1 } from "@hydrogrid/contracts";
 import { UpstreamError } from "./clients/intelligence.js";
 import { ConflictError, assetDetail, assetsGeoJson, syncRegistry } from "./repositories/registry.js";
-import { getAnomalies, getMetrics, getObservations, getRun, getRunComparisons, getState, getSteps, listRuns } from "./repositories/runs.js";
+import { acknowledgeAlarm, getAcknowledgements, getAnomalies, getMetrics, getObservations, getRun, getRunComparisons, getState, getSteps, listRuns } from "./repositories/runs.js";
 import { IntegrityError, imageObjectKey, inspectionEvaluation, listAssessments, listInspection, persistAssessment, registryGraph, syncInspection } from "./repositories/inspection.js";
 import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
@@ -229,6 +229,13 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     res.json(found(await getComparison(pool, uuid.parse(req.params.comparisonId)), "Comparison"))));
 
   // M6 monitoring evidence: simulated observations and detector anomalies (detectors never see truth)
+  // Operator acknowledgement of detector alarms: a human record only, never actuation or a detector change.
+  app.get("/api/runs/:runId/acknowledgements", route(async (req, res) => res.json(await getAcknowledgements(pool, uuid.parse(req.params.runId)))));
+  app.post("/api/anomalies/:anomalyId/acknowledge", route(async (req, res) => {
+    const { note } = z.object({ note: z.string().trim().max(1000).default("") }).strict().parse(req.body ?? {});
+    const user = (res.locals.principal as Principal | undefined)?.username ?? "local (auth off)";
+    res.json(found(await acknowledgeAlarm(pool, uuid.parse(req.params.anomalyId), user, note), "Alarm"));
+  }));
   app.get("/api/runs/:runId/anomalies", route(async (req, res) => {
     const id = uuid.parse(req.params.runId);
     found(await getRun(pool, id), "Run");
