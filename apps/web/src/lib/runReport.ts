@@ -24,17 +24,25 @@ export interface ReportRun {
   summary?: { steps_with_unserved_load?: number; steps_with_water_shortfall?: number; flags?: string[] };
   /** DR-002: lowest service-tank level per service over the run and total released (absent before DR-002). */
   tanks?: { service: string; lowest_m3: number; capacity_m3: number; released_m3: number }[];
+  /** What-if events the run added to its scenario (absent or empty for ordinary runs). */
+  request?: { extra_events?: { event_type: string; target_asset_code: string; start_offset_h: number; duration_h: number; parameters: Record<string, number> }[] };
   detection_evaluation?: { precision: number | null; recall: number | null; false_positive_detections: number; missed_events: number } | null;
 }
-export interface ReportAlarm { category: string; asset_code: string; severity: string; detected_utc: string; onset_utc?: string }
+export interface ReportAlarm { anomaly_id?: string; category: string; asset_code: string; severity: string; detected_utc: string; onset_utc?: string }
+export interface ReportAck { anomaly_id: string; acknowledged_by: string; note: string; acknowledged_at: string }
 
-export function reportHtml(run: ReportRun, alarms: ReportAlarm[], generatedUtc: string): string {
+export function reportHtml(run: ReportRun, alarms: ReportAlarm[], generatedUtc: string, acks: ReportAck[] = []): string {
   const kpis = Object.entries(run.kpis).map(([k, v]) => `<tr><td>${esc(label(k))}</td><td class="n">${formatKpi(k, v)}</td></tr>`).join('');
   const residuals = Object.entries(run.validation?.max_abs_residual ?? {})
     .map(([k, v]) => `<tr><td>${esc(k)}</td><td class="n">${esc(Number(v).toExponential(1))}</td></tr>`).join('');
   const alarmRows = alarms.length
-    ? alarms.map(a => `<tr><td>${esc(a.category)}</td><td>${esc(a.asset_code)}</td><td>${esc(a.severity)}</td><td>${esc(a.detected_utc)}</td></tr>`).join('')
-    : '<tr><td colspan="4">No detector alarms.</td></tr>';
+    ? alarms.map(a => {
+      const k = acks.find(x => x.anomaly_id === a.anomaly_id);
+      const ack = k ? `${esc(k.acknowledged_by)} · ${esc(k.acknowledged_at.slice(0, 19))}${k.note ? ` · ${esc(k.note)}` : ''}` : '<b>not acknowledged</b>';
+      return `<tr><td>${esc(a.category)}</td><td>${esc(a.asset_code)}</td><td>${esc(a.severity)}</td><td>${esc(a.detected_utc)}</td><td>${ack}</td></tr>`;
+    }).join('')
+    : '<tr><td colspan="5">No detector alarms.</td></tr>';
+  const whatIf = run.request?.extra_events ?? [];
   const d = run.detection_evaluation;
   const pctOrNa = (v: number | null | undefined) => (v == null ? 'n/a' : `${num(v * 100, 0)} %`);
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>HydroGrid run report ${esc(run.scenario_id)}</title>
@@ -51,7 +59,8 @@ table{border-collapse:collapse;width:100%}td,th{padding:2px 6px;border-bottom:1p
 ${run.tanks?.length ? `<h2>Service tanks (DR-002, provisional)</h2><p>${run.tanks.map(t => `${esc(t.service)}: lowest ${num(t.lowest_m3, 0)} of ${num(t.capacity_m3, 0)} m³, released ${num(t.released_m3, 0)} m³`).join(' · ')}</p>` : ''}
 <h2>Detection (synthetic ground truth)</h2><p>${d ? `precision ${pctOrNa(d.precision)} · recall ${pctOrNa(d.recall)} · false alarms ${esc(d.false_positive_detections)} · missed ${esc(d.missed_events)}` : 'No injected events to evaluate.'}</p>
 </div></div>
-<h2>Detector alarms</h2><table><tr><th>Alarm</th><th>Asset</th><th>Severity</th><th>Raised (UTC)</th></tr>${alarmRows}</table>
+${whatIf.length ? `<h2>What-if events added to the scenario</h2><ul>${whatIf.map(e => `<li>${esc(e.event_type.replace(/_/g, ' '))} on ${esc(e.target_asset_code)}, hours ${esc(e.start_offset_h + 1)}–${esc(e.start_offset_h + e.duration_h)}${e.parameters.leak_m3_s ? `, ${esc(e.parameters.leak_m3_s)} m³/s` : ''}</li>`).join('')}</ul>` : ''}
+<h2>Detector alarms</h2><table><tr><th>Alarm</th><th>Asset</th><th>Severity</th><th>Raised (UTC)</th><th>Acknowledged (UTC)</th></tr>${alarmRows}</table>
 <h2>Limitations</h2><ul>${run.limitations.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
 <p class="muted">Run ${esc(run.simulation_run_id)} · engine ${esc(run.engine_version)} · generated ${esc(generatedUtc)} UTC</p>
 </body></html>`;

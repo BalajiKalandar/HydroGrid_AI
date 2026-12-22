@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { useAnomalies, useRun, useSteps } from '../api.ts';
+import { useAcknowledgements, useAnomalies, useRun, useSteps } from '../api.ts';
 import { useApp } from '../store.ts';
 import { stepSeries } from '../lib/series.ts';
 import { MODE_LABEL } from '../lib/format.ts';
@@ -30,12 +30,13 @@ export function NeedsRun({ children }: { children: ReactNode }) {
 export function RunBadges() {
   const { run, steps } = useRunData();
   const anomalies = useAnomalies(run?.simulation_run_id);
+  const acks = useAcknowledgements(run?.simulation_run_id);
   if (!run) return null;
   const name = `hydrogrid_${run.scenario_id}_${run.dispatch_mode}_${run.simulation_run_id.slice(0, 8)}`;
   const link = 'inline-flex items-center gap-1 rounded-md border border-line-strong px-2 py-0.5 text-xs text-ink-2 hover:border-accent hover:text-ink';
   return (
     <>
-      <button className={link} title="Printable one-page run report (opens a new tab; print to PDF)" onClick={() => openReport(reportHtml({ ...run, tanks: tankSummary(steps) }, anomalies.data ?? [], new Date().toISOString().slice(0, 19)))}><FileText size={12} /> Report</button>
+      <button className={link} title="Printable one-page run report (opens a new tab; print to PDF)" onClick={() => openReport(reportHtml({ ...run, tanks: tankSummary(steps) }, anomalies.data ?? [], new Date().toISOString().slice(0, 19), acks.data ?? []))}><FileText size={12} /> Report</button>
       {steps && <button className={link} title="Hourly engine records (CSV, synthetic, SI units)" onClick={() => download(`${name}_hourly.csv`, stepsCsv(run, steps as unknown as Record<string, unknown>[]))}><Download size={12} /> Hourly CSV</button>}
       <button className={link} title="Run KPIs (CSV)" onClick={() => download(`${name}_kpis.csv`, kpisCsv(run))}><Download size={12} /> KPIs CSV</button>
       <Badge tone="blue">{run.scenario_id} · {run.scenario_name}</Badge>
