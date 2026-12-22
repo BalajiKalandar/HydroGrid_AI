@@ -118,6 +118,9 @@ export function useAcknowledge(runId?: string) {
 }
 export type AuditEvent = { audit_id: number; occurred_at: string; username: string | null; role: string | null; method: string; path: string; status: number; duration_ms: number };
 export const auditEvents = (limit = 50) => api<AuditEvent[]>(`/api/audit?limit=${limit}`);
+export type UploadSeries = { provenance: 'uploaded_unverified'; filename: string; label_column: string; labels: string[];
+  columns: Record<string, (number | null)[]>; skipped: string[]; truncated: boolean };
+export const uploadSeries = (id: string) => api<UploadSeries>(`/api/uploads/${id}/series`);
 export const authConfig = () => api<{ required: boolean }>('/api/auth/config');
 export const signIn = async (username: string, password: string): Promise<Session> =>
   api<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });

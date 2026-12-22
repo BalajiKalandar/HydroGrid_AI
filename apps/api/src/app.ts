@@ -9,7 +9,7 @@ import { IntegrityError, imageObjectKey, inspectionEvaluation, listAssessments, 
 import { getComparison, listComparisons } from "./repositories/comparisons.js";
 import { publishRun, runAndPersist, runComparison, type Deps } from "./services/simulation.js";
 import { unpublishedRuns } from "./services/outbox.js";
-import { deleteUpload, getUpload, indexUpload, listUploads, MAX_UPLOAD_BYTES, searchUploads, storeUpload, UploadRejected } from "./services/uploads.js";
+import { csvSeries, deleteUpload, getUpload, indexUpload, listUploads, MAX_UPLOAD_BYTES, searchUploads, storeUpload, UploadRejected } from "./services/uploads.js";
 import { DEMO_COMPARISONS, DEMO_RUNS, RESET_PHRASE, resetDemo, seedDemo } from "./services/demo.js";
 import { projectForecastHistory } from "./services/forecast.js";
 import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js";
@@ -109,6 +109,12 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (!deps.uploads) throw new Unavailable("Object storage is not configured");
     if (!(await deleteUpload(pool, deps.uploads, uuid.parse(req.params.uploadId)))) throw new NotFound("Upload not found");
     res.status(204).end();
+  }));
+  app.get("/api/uploads/:uploadId/series", route(async (req, res) => {
+    const u = found(await getUpload(pool, uuid.parse(req.params.uploadId)), "Upload");
+    if (u.content_type !== "text/csv") throw new Forbidden("Only CSV uploads can be plotted");
+    if (!deps.uploads) throw new Unavailable("Object storage is not configured");
+    res.json({ provenance: "uploaded_unverified", filename: u.filename, ...csvSeries((await deps.uploads.get(u.object_key)).toString("utf8")) });
   }));
   app.get("/api/uploads/search", route(async (req, res) => {
     const q = z.string().trim().min(2).max(500).parse(req.query.q);

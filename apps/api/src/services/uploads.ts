@@ -105,6 +105,39 @@ export async function deleteUpload(pool: pg.Pool, store: ObjectStore, id: string
   return true;
 }
 
+/** Split one CSV line, honouring double-quoted fields with "" escapes. */
+export function csvFields(line: string): string[] {
+  const out: string[] = []; let cur = "", quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') quoted = false; else cur += ch;
+    } else if (ch === '"') quoted = true; else if (ch === ",") { out.push(cur.trim()); cur = ""; } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+/**
+ * Numeric columns of an uploaded CSV for plotting (max 5000 rows). The first column is the row label (often a time).
+ * A column is numeric if at least 80 % of its non-empty cells parse as finite numbers; others are listed as skipped.
+ */
+export function csvSeries(text: string, maxRows = 5000) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter(l => l.trim());
+  const header = csvFields(lines[0] ?? "");
+  const rows = lines.slice(1, maxRows + 1).map(csvFields);
+  const labels = rows.map(r => r[0] ?? "");
+  const columns: Record<string, (number | null)[]> = {}, skipped: string[] = [];
+  header.slice(1).forEach((name, j) => {
+    const cells = rows.map(r => r[j + 1] ?? "");
+    const nonEmpty = cells.filter(c => c !== "");
+    const values = cells.map(c => (c === "" || !Number.isFinite(Number(c)) ? null : Number(c)));
+    if (nonEmpty.length && values.filter(v => v !== null).length >= 0.8 * nonEmpty.length) columns[name || `column ${j + 2}`] = values;
+    else skipped.push(name || `column ${j + 2}`);
+  });
+  return { label_column: header[0] ?? "", labels, columns, skipped, truncated: lines.length - 1 > maxRows };
+}
+
 export async function getUpload(pool: pg.Pool, id: string) {
   const { rows } = await pool.query("SELECT filename, content_type, object_key FROM uploads WHERE upload_id = $1", [id]);
   return rows[0] ?? null;

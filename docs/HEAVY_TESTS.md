@@ -46,3 +46,4 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
 - 2026-12-22 audit log (migration 0009): type-checks only.
 - 2026-12-22 what-if events in mode comparisons: type-checks only.
 - 2026-12-22 run report shows what-if events and alarm acknowledgements: web type-check only (runReport node:test not re-run).
+- 2026-12-22 CSV upload plot (`/api/uploads/:id/series`): type-checks only.
