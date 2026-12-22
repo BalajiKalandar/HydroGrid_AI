@@ -129,6 +129,7 @@ export const setApiUserRole = (username: string, role: 'viewer' | 'operator') =>
   api<{ username: string; role: string }>(`/api/auth/users/${username}`, { method: 'PATCH', body: JSON.stringify({ role }) });
 export const deleteApiUser = (username: string) => api<null>(`/api/auth/users/${username}`, { method: 'DELETE' });
 export const deleteRun = (id: string) => api<null>(`/api/runs/${id}`, { method: 'DELETE' });
+export const deleteComparison = (id: string) => api<null>(`/api/comparisons/${id}`, { method: 'DELETE' });
 export const authConfig = () => api<{ required: boolean }>('/api/auth/config');
 export const signIn = async (username: string, password: string): Promise<Session> =>
   api<Session>('/api/auth/login', { method: 'POST', body: JSON.stringify({ username, password }) });

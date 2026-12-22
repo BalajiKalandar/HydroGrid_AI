@@ -274,6 +274,12 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(200).default(50) }).parse(req.query);
     res.json(await listComparisons(pool, limit));
   }));
+  // Deletes the comparison record only (comparison_runs cascade); its runs stay and can then be deleted one by one.
+  app.delete("/api/comparisons/:comparisonId", route(async (req, res) => {
+    const { rowCount } = await pool.query("DELETE FROM comparisons WHERE comparison_id = $1", [uuid.parse(req.params.comparisonId)]);
+    if (!rowCount) throw new NotFound("Comparison not found");
+    res.status(204).end();
+  }));
   app.get("/api/comparisons/:comparisonId", route(async (req, res) =>
     res.json(found(await getComparison(pool, uuid.parse(req.params.comparisonId)), "Comparison"))));
 

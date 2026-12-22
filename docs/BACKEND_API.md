@@ -434,3 +434,4 @@ Keep the frontend's independent stack until integration; no implicit repointing 
 
 - `DELETE /api/runs/:runId` (operator when auth is on) deletes one run with its steps, metrics, observations, alarms,
   acknowledgements and assessments (cascade). 409 while a saved comparison references the run. 204 on success.
+- `DELETE /api/comparisons/:comparisonId` (operator when auth is on) deletes the comparison record; its runs are kept.

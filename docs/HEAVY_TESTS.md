@@ -48,4 +48,4 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
 - 2026-12-22 run report shows what-if events and alarm acknowledgements: web type-check only (runReport node:test not re-run).
 - 2026-12-22 CSV upload plot (`/api/uploads/:id/series`): type-checks only.
 - 2026-12-22 unacknowledged-alarm badge; user management (list, create, role change, delete): type-checks only.
-- 2026-12-22 single-run delete: type-checks only.
+- 2026-12-22 single-run and comparison delete: type-checks only.

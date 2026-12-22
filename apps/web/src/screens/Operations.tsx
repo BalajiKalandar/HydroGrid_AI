@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { errorText, stepsQuery, useComparison, useComparisons, useCreateComparison, useDemo, useResetDemo, useScenarios, useSeedDemo } from '../api.ts';
+import { deleteComparison, errorText, stepsQuery, useComparison, useComparisons, useCreateComparison, useDemo, useResetDemo, useScenarios, useSeedDemo } from '../api.ts';
 import { useApp } from '../store.ts';
 import { TimeChart } from '../components/Chart.tsx';
 import { ForecastPanel } from '../components/ForecastPanel.tsx';
@@ -15,6 +15,7 @@ import { RunVersus } from '../components/RunVersus.tsx';
 import { Uploads } from '../components/Uploads.tsx';
 import { AuditLog } from '../components/AuditLog.tsx';
 import { Users } from '../components/Users.tsx';
+import { useSession } from '../components/Auth.tsx';
 import { EventBuilder } from '../components/RunBar.tsx';
 import { eventProblems, type CustomEvent } from '../lib/customEvents.ts';
 import type { Kpis, Mode } from '../lib/types.ts';
@@ -141,8 +142,15 @@ function NewComparison() {
 
 function History({ selected, onSelect }: { selected?: string; onSelect: (id?: string) => void }) {
   const list = useComparisons();
+  const session = useSession();
   if (!list.data?.length) return null;
+  const remove = async () => {
+    if (!selected || !window.confirm('Delete this saved comparison? Its runs are kept and can be deleted separately.')) return;
+    try { await deleteComparison(selected); onSelect(undefined); await list.refetch(); } catch (err) { window.alert(errorText(err)); }
+  };
   return (
+    <div className="flex items-center gap-2">
+    {selected && (!session || session.role === 'operator') && <button className="order-last text-xs text-ink-3 hover:text-red-300" onClick={remove}>Delete comparison</button>}
     <label className="flex items-center gap-2 text-sm text-ink-2">Saved comparisons
       <select className="rounded-md border border-line-strong px-2 py-1 text-sm" value={selected ?? ''} onChange={e => onSelect(e.target.value || undefined)}>
         <option value="">Select…</option>
@@ -153,6 +161,7 @@ function History({ selected, onSelect }: { selected?: string; onSelect: (id?: st
         ))}
       </select>
     </label>
+    </div>
   );
 }
 
