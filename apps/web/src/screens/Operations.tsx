@@ -15,6 +15,7 @@ import { RunVersus } from '../components/RunVersus.tsx';
 import { Uploads } from '../components/Uploads.tsx';
 import { AuditLog } from '../components/AuditLog.tsx';
 import { Users } from '../components/Users.tsx';
+import { SystemStatus } from '../components/SystemStatus.tsx';
 import { useSession } from '../components/Auth.tsx';
 import { EventBuilder } from '../components/RunBar.tsx';
 import { eventProblems, type CustomEvent } from '../lib/customEvents.ts';
@@ -36,6 +37,7 @@ export function Operations() {
       <History selected={comparisonId} onSelect={setComparison} />
       {!comparison.data ? <Empty>Run or select a comparison to see export versus recirculation side by side.</Empty> : <ComparisonView data={comparison.data} />}
       <Uploads />
+      <SystemStatus />
       <AuditLog />
       <Users />
     </div>
