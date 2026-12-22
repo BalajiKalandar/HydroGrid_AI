@@ -1,4 +1,5 @@
 import { ArrowLeftRight, CloudRain, Database } from 'lucide-react';
+import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
 import { TimeChart } from '../components/Chart.tsx';
 import { Card, Stat } from '../components/ui.tsx';
@@ -24,6 +25,7 @@ function Monitoring() {
         <Stat label="Rainfall" value={`${current.rainfall_mm.toFixed(2)} mm`} hint="catchment, this hour" />
         <Stat label="Spill upper / lower" value={m3(current.upper_spill_m3)} hint={`lower overflow ${m3(current.lower_spill_m3)}`} tone={spill > 0 ? 'warn' : 'good'} />
       </div>
+      <TwinCard kinds={['hydro']} step={current} subtitle="Dam, intake, penstock and spillway with both reservoir levels" />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card icon={Database} title="Reservoir storage" subtitle="End of hour; upper thresholds 90 MCM controlled release, 20 MCM conservation">
           <TimeChart labels={series.labels} step={step} yName="Upper MCM" y2Name="Lower MCM"

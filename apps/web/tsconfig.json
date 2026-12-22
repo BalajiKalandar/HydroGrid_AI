@@ -11,7 +11,12 @@
       "ES2022",
       "DOM"
     ],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "paths": {
+      "three": [
+        "../../node_modules/.pnpm/@types+three@0.187.0/node_modules/@types/three"
+      ]
+    }
   },
   "include": [
     "src"

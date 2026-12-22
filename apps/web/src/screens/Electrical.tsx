@@ -1,4 +1,5 @@
 import { Activity, Cable, PlugZap } from 'lucide-react';
+import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
 import { TimeChart } from '../components/Chart.tsx';
 import { SingleLine } from '../components/SingleLine.tsx';
@@ -29,6 +30,7 @@ function Monitoring() {
       <Card icon={Cable} title="Single-line diagram at selected hour" subtitle="Click an element to select the asset on every screen; flow animation shows direction of active power">
         <SingleLine step={current} />
       </Card>
+      <TwinCard kinds={['substation']} step={current} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card icon={PlugZap} title="Point of common coupling" subtitle="Import, export and unserved load">
           <TimeChart labels={series.labels} step={step} yName="MW" thresholds={[{ value: 15, label: 'import limit', color: STATUS.warn }]} series={[

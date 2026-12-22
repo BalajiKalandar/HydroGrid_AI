@@ -1,4 +1,5 @@
 import { Droplet, Gauge, Table } from 'lucide-react';
+import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
 import { TimeChart } from '../components/Chart.tsx';
 import { Card, Stat, TABLE } from '../components/ui.tsx';
@@ -32,6 +33,7 @@ function Monitoring() {
         <Stat label="Leakage (simulated truth)" value={m3(current.supply.municipal.leakage_m3)} hint="unmetered; not visible to detectors" tone={current.supply.municipal.leakage_m3 > 0 ? 'bad' : 'default'} />
         <Stat label="Distribution pumping" value={mw(current.distribution_pumping_w)} />
       </div>
+      <TwinCard kinds={['pumping']} step={current} />
       <Card icon={Table} title="Supply by priority" subtitle="Selected hour and whole run">
         <table className={TABLE}>
           <thead><tr><th>Category</th><th>Target (h)</th><th>Delivered (h)</th><th>Shortfall (h)</th><th>Run delivered</th><th>Run shortfall</th><th>Run fulfilment</th></tr></thead>

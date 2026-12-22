@@ -1,4 +1,5 @@
 import { Gauge, Sun, Zap } from 'lucide-react';
+import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
 import { TimeChart } from '../components/Chart.tsx';
 import { Card, Stat, Status, type StatusKind } from '../components/ui.tsx';
@@ -42,6 +43,7 @@ function Monitoring() {
           </div>
         </div>
       </Card>
+      <TwinCard kinds={['hydro', 'solar']} step={current} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card icon={Zap} title="Generation by unit" subtitle="Stacked MW; solar clipping dashed">
           <TimeChart labels={series.labels} step={step} yName="MW" series={[

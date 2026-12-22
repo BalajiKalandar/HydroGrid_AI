@@ -1,9 +1,13 @@
+import { useState } from 'react';
+import { Boxes, X } from 'lucide-react';
 import { useAsset, useAssets } from '../api.ts';
+import { TWIN_TITLE, twinKindFor } from '../lib/twins.ts';
+import { Twin } from './twins/Twin.tsx';
 import { useApp } from '../store.ts';
 import { PHASE_NAME } from '../lib/gisStyle.ts';
 import { m3, mcm, mw, pct } from '../lib/format.ts';
 import type { Step } from '../lib/types.ts';
-import { Badge, Card, Empty, KeyValues } from './ui.tsx';
+import { Badge, Button, Card, Empty, KeyValues } from './ui.tsx';
 
 /** Live values the engine maps to an asset (solver mapping); other assets show registry data only. */
 export function liveValues(code: string, s: Step): [string, string][] {
@@ -29,9 +33,11 @@ export function AssetPanel({ step }: { step?: Step }) {
   const assets = useAssets();
   const detail = useAsset(assetId);
   const feature = assets.data?.features.find(f => f.id === assetId);
+  const [twinOpen, setTwinOpen] = useState(false);
   if (!assetId || !feature) return <Card title="Asset"><Empty>Select an asset on the map.</Empty></Card>;
   const p = feature.properties;
   const live = step ? liveValues(p.asset_code, step) : [];
+  const kind = twinKindFor(p.asset_code);
   return (
     <Card title={<span>{p.asset_code}</span>} actions={<button className="text-xs text-ink-3 hover:underline" onClick={() => setAsset(undefined)}>Clear</button>}>
       <p className="mb-2 text-sm font-medium">{p.name}</p>
@@ -44,7 +50,19 @@ export function AssetPanel({ step }: { step?: Step }) {
         ['Connections', String(detail.data?.connections.length ?? '…')],
         ['Sensors', detail.data ? (detail.data.sensors.map(s => s.metric_code).join(', ') || 'none') : '…'],
       ]} />
-      <p className="mt-3 text-xs text-ink-3">Equipment 3D views (Three.js) are planned; positions are provisional waypoints, not surveyed.</p>
+      {kind && step && <Button className="mt-3 w-full" variant="outline" onClick={() => setTwinOpen(true)}><Boxes size={14} /> Open 3D twin · {TWIN_TITLE[kind]}</Button>}
+      <p className="mt-3 text-xs text-ink-3">Positions are provisional waypoints, not surveyed.</p>
+      {twinOpen && kind && step && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6" role="dialog" aria-modal="true" aria-label={`${TWIN_TITLE[kind]} digital twin`} onClick={() => setTwinOpen(false)}>
+          <div className="w-full max-w-[1400px] rounded-lg border border-line-strong bg-panel p-4 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Boxes size={15} className="text-accent" />{TWIN_TITLE[kind]} · digital twin</h3>
+              <button className="text-ink-3 hover:text-ink" onClick={() => setTwinOpen(false)} aria-label="Close 3D twin"><X size={18} /></button>
+            </div>
+            <Twin kind={kind} step={step} height={620} />
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

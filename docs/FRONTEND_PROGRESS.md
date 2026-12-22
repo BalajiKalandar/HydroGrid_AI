@@ -10,7 +10,7 @@ migrations, synthetic configuration, shared contracts, `package.json` dependenci
 |---|---|---|
 | F1 Professional UI/UX | done | Dark control-room design system, new shell/navigation, KPI tiles, status indicators, chart system, playback timeline |
 | F2 Advanced GIS | done | Dark Cesium map, registry network layer with engine-driven animated flows, 2D / 3D relief, layers, hover tooltips, fly-to, legend, playback overlay |
-| F3 Engineering twins | next | Three.js / R3F views: turbine, floating solar, transformer/substation, pumping station |
+| F3 Engineering twins | done | Three.js / R3F twins for dam + hydropower, floating solar, pooling substation and return pumping, driven by engine steps, telemetry and alarms |
 
 ## F1 — Professional UI/UX (2026-12-22)
 
@@ -88,6 +88,43 @@ Screenshots: [2D water priority (pumping)](frontend/screenshots/f2-map-2d-water-
 Known limits: links are straight schematic connections (no surveyed routes except the two pipelines); dense eastern
 equipment cluster still crowds labels at full-extent zoom; continuous rendering at 30 fps while the map is visible.
 
+## F3 — Engineering digital twins (2026-12-22)
+
+Completed:
+
+- **Four equipment twins** (`src/components/twins/`, React Three Fiber + drei `OrbitControls`): dam and hydropower
+  station (both reservoirs, intake, penstock, two Francis units), floating solar plant (10 FPV blocks, inverters and
+  collector), pooling substation and grid connection (11 kV / 33 kV buses, main TRF, T2/T3, feeders, PCC), return
+  pumping station (two pumps, suction from the lower reservoir, return pipeline). Geometry is representative and
+  labelled "not to scale".
+- **State only from the engine** (`src/lib/twins.ts`): every value comes from the selected step
+  (`hydro_unit_power_w/flow/status`, `solar_block_ac_w`, `poa_w_m2`, `main_/distribution_transformer_loading_fraction`,
+  `import_w`/`export_w`, `pump_unit_power_w/flow/status`, storage and levels, `active_events` trips/outages). Rotation and
+  particle speed show load or flow as a fraction of the registry rating, explicitly a visual cue and not shaft speed.
+  Status colours, faulted/tripped beacons and grid-outage de-energised buses follow the engine state.
+- **Connected to asset IDs**: clicking a component selects the asset on every screen (shared store); the side panel
+  shows engine state for the hour, telemetry from `/observations` (unsimulated channels shown as "not simulated", not
+  zero), detector alarms for the asset group, health, latest inspection image and active engine decisions, with an
+  "advisory view only; nothing here actuates equipment" note.
+- **Placement**: P1 (dam), P2 (dam / floating solar toggle), P3 (substation, under the single-line diagram), P4 (pumping);
+  "Open 3D twin" in the asset panel opens the matching twin in a dialog from any screen.
+- Twins are code-split (`React.lazy`, ~920 kB chunk loaded only when a twin is shown) and guarded by a WebGL error
+  boundary. Scene labels are canvas-texture sprites (no extra React roots), which removed the unmount/`removeChild`
+  errors the first version produced with DOM labels.
+
+Tests (2026-12-22): `tsc` and production build pass; web unit tests 9/9 (new: twins map assets to views and take
+state from the engine step); stock visual check 12 screenshots / 0 issues; `check-frontend.mjs` with
+`FE_EXTRA=/fe/check-twins.mjs` (P1–P4 twins, solar toggle, twin dialog from the single-line diagram, console and page
+errors captured): 11 screenshots / 0 issues.
+
+Screenshots: [P1 dam](frontend/screenshots/f3-twin-p1-hydro.png) · [P2 dam](frontend/screenshots/f3-twin-p2-hydro.png) ·
+[P2 floating solar](frontend/screenshots/f3-twin-p2-solar.png) · [P3 substation](frontend/screenshots/f3-twin-p3-substation.png) ·
+[P4 pumping](frontend/screenshots/f3-twin-p4-pumping.png) · [twin dialog (return pump)](frontend/screenshots/f3-twin-modal-pump.png)
+
+Known limits: where a rating is missing from registry design parameters the twin uses a documented display fallback
+for the visual fraction only (see R3); no per-component thermal or vibration model (channels the engine does not
+simulate stay "not simulated"); twins render continuously while visible.
+
 ## How to run the frontend against an isolated stack
 
 Never touches the main development stack (`hydrogrid_ai`, ports 3001/5173) or the backend agent's stack.
@@ -103,6 +140,8 @@ cd apps/web; $env:VITE_API_URL="http://localhost:23001"; npx vite --port 25174 -
 docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --rm --build -e WEB_PORT=25174 -e API_PORT=23001 browser
 # frontend-specific checks (map views, playback; equipment twins from F3), same image
 docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --rm -v "${PWD}/tools/frontend-stack:/fe:ro" -e WEB_PORT=25174 -e API_PORT=23001 browser node /fe/check-frontend.mjs
+# add the equipment-twin pass
+#   ... -e FE_EXTRA=/fe/check-twins.mjs ... node /fe/check-frontend.mjs
 ```
 
 `.env` is local and git-ignored (copied from `.env.example` with local-only passwords).
@@ -119,6 +158,10 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
 
 - No dependency or lockfile changes: `three`, `@react-three/fiber` and `@react-three/drei` are already declared in
   `apps/web/package.json`.
+- **R4 (integration, needs approval for a shared-file change)**: declare `"@types/three": "0.187.0"` as an `apps/web`
+  devDependency (the package is already in `pnpm-lock.yaml` transitively). Until then `apps/web/tsconfig.json` has a
+  temporary `compilerOptions.paths` entry mapping `three` to the hoisted `@types/three` folder; remove it once the
+  devDependency is declared.
 - `tools/frontend-stack/compose.override.yaml` is new and only used by the frontend agent; it adds the dev-server origin
   (`:25174`) to `CORS_ORIGINS` through compose environment, not through API code.
 - The visual-check and acceptance selectors were preserved (button names via `aria-label`, `select[aria-label="Simulation run"]`,
