@@ -1,6 +1,7 @@
 # DR-001 — Distribution pumping energy is about 5× under-counted
 
-Status: **OPEN — awaiting a decision from the project owner.** Nothing has been changed yet.
+Status: **DECIDED — Option B + E1, approved by the project owner on 2026-12-22** (decision recorded in
+section 8). Implementation is tracked separately in section 9.
 Raised: 2026-12-22, from the B3b hydraulic verification (branch `feature/backend-hydraulics`).
 Related: [BACKEND_PROGRESS.md](../BACKEND_PROGRESS.md) (section B3b), [KNOWN_ISSUES.md](../KNOWN_ISSUES.md),
 [spec 04 — simulation engine](../specifications/04-simulation-engine.md), [AGENTS.md](../../AGENTS.md).
@@ -147,3 +148,81 @@ independent verification. The cost is that demo and acceptance numbers change an
 Reply with the choices (for example "B + E1, keep 75%, irrigation separate"). Implementation will
 follow on a new branch, with tests, conservation checks and updated docs, and this file will move to
 status DECIDED with the decision recorded.
+
+---
+
+## 8. Decision (recorded 2026-12-22)
+
+The project owner approved **Option B + E1** with these terms:
+
+| Item | Decision |
+|---|---|
+| Pumping energy | Calculated from flow, the dynamic source level, destination elevation, friction losses, required residual pressure and efficiency, instead of a fixed 30 m |
+| New baseline | About +0.94 MW for the tested normal scenario is accepted |
+| Irrigation pumping | A separate electrical load category |
+| Pumping efficiency | 75% kept, still provisional |
+| Geography, terrain, asset registry | Not changed |
+| Grid outage (E1) | Pumping-dependent supply stops when power is unavailable |
+| Run IDs and results | May be regenerated; demo and acceptance numbers must be re-measured and validated |
+| WNTR | Kept as the independent hydraulic verification |
+
+Conditions set with the approval:
+
+- The engine uses a lightweight deterministic calculation; WNTR only verifies it.
+- Water delivery and electrical power stay consistent within each timestep.
+- Pumping, treatment and auxiliary loads are never double-counted. Return pumping stays separate.
+- When power is lacking, pumped deliveries are reduced or stopped by the safety and essential-service
+  priorities. Gravity or tank supply counts only where it physically exists and is explicitly accounted
+  for. Unlimited tank storage is never assumed.
+- Unmet water and unserved electricity are recorded explicitly.
+- All four dispatch modes and the safety constraints are kept.
+- Generation, transformer, pump and grid import/export capacities are not raised to absorb the new
+  demand. Any further capacity change is escalated for approval.
+
+## 9. Implementation status (tracked separately from the decision)
+
+**Implemented and validated on branch `fix/dr-001-pumping-energy`. Not merged:** integration
+verification and the owner's approval are still pending. Details are in
+[BACKEND_PROGRESS.md](../BACKEND_PROGRESS.md) (section DR-001) and
+[ADR 0010](../adr/0010-dynamic-lift-pumping-energy.md).
+
+What was built:
+
+- **Closed-form pumping calculation.** `app/phases/water/pumping.py` computes each transmission main's
+  lift as `max(0, z_dest + residual + h_f(Q) − H_source)`.
+  - `h_f(Q)` is the Hazen-Williams friction loss, in the same form as EPANET/WNTR.
+  - `H_source` is the lower-reservoir stage at the start of the step, or the fixed clearwell level.
+  - Power = ρgQ·lift / 0.75.
+- **Two new loads**, `water_distribution_pumping` and `irrigation_pumping`. `water_infrastructure` is now
+  treatment and auxiliaries only: 263 kW average / 631 kW peak, the non-pumping part of the former
+  500 kW / 1.2 MW.
+- **Shed order:** return_pump, agricultural, **irrigation_pumping**, commercial, industrial, residential,
+  **water_distribution_pumping**, water_infrastructure, station_auxiliary.
+- **E1 coupling.**
+  - Pumping demand comes from the flows that water availability allows.
+  - The electricity balance serves or sheds it.
+  - The delivered water is then reduced to what the served pumping power can lift, municipal before
+    industrial, with irrigation on its own load.
+  - Service tanks earn no storage credit, because tank levels are not simulated. A main whose lift is
+    zero would be gravity-fed; none is at the case's water levels.
+- **New validation check.** Pumped deliveries must use exactly the served pumping power: residual
+  ≤ 0.01 W.
+
+Before vs after, 48 h, all modes. Previous = engine at `c10c5af` with the 30 m surrogate.
+
+| Scenario (mode) | Pumping (mean) | Net export | Water shortfall |
+|---|---|---|---|
+| SCN-001 normal (hybrid) | 237 → 1,178 kW | −259.4 → −302.0 MWh | 0 → 0 |
+| SCN-001 normal (grid priority) | 237 → 1,153 kW | +231.3 → +195.4 MWh | 0 → 0 |
+| SCN-003 drought (all modes) | 61 → 283 kW | −223.9 → −234.7 MWh | unchanged (65,753 m³ irrigation) |
+| SCN-004 high solar (water priority) | 237 → 1,182 kW | −325.2 → −371.5 MWh | 0 → 0 |
+| SCN-004 high solar (grid priority) | 237 → 1,153 kW | +252.8 → +217.0 MWh | 0 → 0 |
+| SCN-010 grid outage (hybrid) | 237 → 1,080 kW | −229.7 → −268.4 MWh | **0 → 7,437 m³** (municipal 1,125; industrial 833; agricultural 5,479) |
+
+- **SCN-010.** Before the fix, the outage hours delivered pumped water with no power. Unserved
+  electricity was 29.2 MWh then and is 33.0 MWh now; the rise is the pumping load that could not be
+  served.
+- **SCN-008.** The transformer limit still sheds 0.84 MWh, all of it commercial and agricultural load,
+  which come ahead of pumping in the shed order.
+- **Capacities and water.** No capacity was changed. No scenario has new water shortfalls except during
+  the outage.

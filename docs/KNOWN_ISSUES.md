@@ -3,6 +3,24 @@
 Updated 2026-12-21 after the user authorized an all-Docker stack and deferred
 pgvector.
 
+## DR-001 pumping energy — 2026-12-22 (branch `fix/dr-001-pumping-energy`, not merged)
+
+Pumping energy is now computed from the dynamic lift, and pumped deliveries are limited by the pumping
+power actually served (E1); see [DR-001](decisions/DR-001-distribution-pumping-energy.md) and
+[ADR 0010](adr/0010-dynamic-lift-pumping-energy.md).
+
+Open:
+- The transmission mains are radial and their sizes and residual pressures are provisional.
+- One provisional efficiency (75%); no pump curves or variable-speed drives.
+- Treatment load is a profile, not driven by flow.
+- Service tanks get no storage credit, so an outage stops pumped supply at once. Real tanks would bridge
+  a few hours.
+- `case.json` `provisional.distribution_head_m` (30 m) is kept for contract compatibility but is unused.
+- The frontend single-line and network-flow views sum only `water_infrastructure` for the plant 11 kV
+  auxiliaries until they add the two new pumping keys (see BACKEND_API.md).
+
+No capacity was changed, and none is proposed.
+
 ## Backend B1 track — 2026-12-22
 
 Optional LLM orchestration and approved shared integration are implemented on the backend feature
@@ -21,10 +39,9 @@ storage slightly below minimum when releases have stopped (consistent with engin
 
 Opt-in hydraulic verification is implemented (see BACKEND_PROGRESS.md). Open: pipe sizes, roughness, tank levels,
 pressure zones and residual pressures are provisional, not designed; breaches are reported but not corrected.
-Capacity issue for decision: on the registry terrain, distribution pumping needs 51-178 m of lift and about 5x the
-energy of the 30 m surrogate the electricity balance uses (about 1.2 MW vs a 0.5 MW water-infrastructure
-category); decision pending in docs/decisions/DR-001-distribution-pumping-energy.md. During a grid outage
-the ledger still delivers pumped water while that load is shed. Tank dynamics,
+The capacity issue raised here (pumping about 5x the 30 m surrogate, and pumped water delivered during
+a grid outage) was decided as DR-001 Option B + E1 and is implemented on `fix/dr-001-pumping-energy`
+(section above). Tank dynamics,
 transients, quality and wastewater hydraulics are not simulated. Fault-detection delay varies with the noise draw
 (SCN-006 over 2 h in 17.5% of 200 draws); the M6 test now checks 20 pinned draws.
 

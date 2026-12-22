@@ -420,7 +420,9 @@ test("opt-in hydraulic network persists verification results without changing th
   const h = run.body.summary.hydraulic;
   assert.equal(h.steps_solved, 14);
   assert.ok(h.max_continuity_residual_m3_s <= 1e-6);
-  assert.ok(h.hydraulic_pumping_wh > h.simplified_pumping_wh);
+  // DR-001: the engine's dynamic-lift pumping is authoritative; WNTR verifies it independently.
+  assert.ok(Math.abs(h.hydraulic_pumping_wh - h.engine_pumping_wh) <= 1e-4 * h.engine_pumping_wh);
+  assert.equal(h.violation_counts.pumping_power_not_served, undefined);
   const steps = await http("GET", `/api/runs/${id}/steps`);
   steps.body.forEach((s: any, i: number) => {
     assert.equal(s.hydraulic.status, "solved");

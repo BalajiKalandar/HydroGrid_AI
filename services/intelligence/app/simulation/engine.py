@@ -19,17 +19,21 @@ from ..phases.grid import network as p3
 from ..phases.grid import acflow
 from ..phases.water import network as p4
 from ..phases.water import hydraulics
+from ..phases.water import pumping as p4pump
 from .inputs import window
 from .mapping import interval_end
 from .settings import dispatch_settings, scenarios, require_hour_utc
 from .validation import validate_step, SimulationValidationError
 
-ENGINE_VERSION = 'HG001-engine-m2-1.0.0'
+ENGINE_VERSION = 'HG001-engine-m2-1.1.0-dr001'
 RUN_NAMESPACE = UUID('7760d429-7d92-5ab8-b5b6-e4d56987625f')
 FORCING_REF = 'HG001-forcing-2025-normal'
 LIMITATIONS = [
     'Synthetic fictional case; no calibration to real measurements and no real-world accuracy claimed.',
     'Electrical network: simplified active-power balance with a 2% loss surrogate, not an AC load flow; voltages and reactive power not computed.',
+    'Distribution and irrigation pumping power from dynamic lift (DR-001): radial Hazen-Williams mains, provisional pipe sizes and residual '
+    'pressures, 75% provisional efficiency. Service-tank storage is not credited: pumped supply stops when its pumping power is unavailable. '
+    'Treatment and auxiliary load (water_infrastructure) follows a daily profile, not the treated flow.',
     'Water network: simplified mass balance, not a WNTR/EPANET pressure solution; service tanks and pressures not simulated.',
     'Rule-based dispatch; 24 h forecast lookahead and candidate optimisation deferred.',
     'Head evaluated at start of step (explicit); hourly storage change moves head by centimetres.',
@@ -41,9 +45,9 @@ HYDRAULIC_LIMITATIONS = [
     'Hydraulic network (opt-in) verifies the committed simplified supply with a steady-state WNTR solve per hour on a '
     'provisional representative network; diameters, roughness, tank levels, pressure zones and residual pressures are '
     'screening assumptions, not designed or approved values.',
-    'Hydraulic breaches and pumping-energy differences are reported per step, not corrected: the supply ledger and the '
-    'electrical distribution-pumping load remain the simplified balance. Tank level dynamics, transients, water quality '
-    'and wastewater hydraulics are not simulated.',
+    'Hydraulic breaches and differences from the engine pumping power are reported per step, not corrected: the supply '
+    'ledger and the engine pumping load are authoritative. Tank level dynamics, transients, water quality and wastewater '
+    'hydraulics are not simulated.',
 ]
 AC_LIMITATIONS = [
     'AC load flow (opt-in) verifies the committed simplified dispatch on a provisional representative network; '
@@ -72,18 +76,12 @@ def _context(req, scenario=None):
     dt = case['step_seconds']
     rho, g = case['water_density_kg_m3'], case['gravity_m_s2']
     w = case['water']
-    nominal_supply = p4.allocate_supply(float('inf'), p4.requirements(w, dt), False)
-    nominal_pumping = p4.distribution_pumping_w(nominal_supply, dt, case['provisional']['distribution_head_m'],
-                                                case['provisional']['distribution_efficiency'], rho, g)
-    infra = read_config('config/demand.json')['categories']['water_infrastructure']
-    other_fraction = 1 - nominal_pumping / infra['average_w']
-    if other_fraction < 0:
-        raise ValueError('Nominal distribution pumping exceeds the water-infrastructure demand category')
+    water_network = read_config('config/water_network.json')
+    pumping = p4pump.PumpingModel(water_network, case['provisional']['distribution_efficiency'], rho, g)
     ac = acflow.AcNetwork(read_config('config/electrical_network.json'), case['grid']) if req.ac_load_flow else None
-    hyd = hydraulics.HydraulicNetwork(read_config('config/water_network.json'), w, case['provisional'], rho, g) \
-        if req.hydraulic_network else None
+    hyd = hydraulics.HydraulicNetwork(water_network, w, case['provisional'], rho, g) if req.hydraulic_network else None
     return {'case': case, 'settings': settings, 'scenario': scenario, 'request': req, 'dt': dt, 'rho': rho, 'g': g,
-            'demand': read_config('config/demand.json')['categories'], 'infra_other_fraction': other_fraction, 'ac': ac, 'hyd': hyd}
+            'demand': read_config('config/demand.json')['categories'], 'pumping': pumping, 'ac': ac, 'hyd': hyd}
 
 
 def _availability(ctx, step):
@@ -103,19 +101,16 @@ def _availability(ctx, step):
     }
 
 
-def _loads(ctx, row, supply, hour_ist):
+def _loads(ctx, row, hour_ist):
+    """Profiled loads. water_infrastructure is treatment and auxiliaries only (DR-001); pumping is added from the lift."""
     case, settings, demand = ctx['case'], ctx['settings'], ctx['demand']
     overrides = ctx['scenario'].demand_overrides
     multiplier = overrides.electrical_load_multiplier if overrides.electrical_load_multiplier and int(hour_ist) in overrides.multiplier_hours_ist else 1.0
     loads = {}
-    for cat in ('residential', 'commercial', 'industrial', 'agricultural', 'station_auxiliary'):
+    for cat in ('residential', 'commercial', 'industrial', 'agricultural', 'station_auxiliary', 'water_infrastructure'):
         value = p3.profile_w(demand[cat], hour_ist, settings['demand_peak_hour_ist'][cat])
         loads[cat] = value * multiplier if cat in p3.CONSUMER_CATEGORIES else value
-    prov = case['provisional']
-    pumping = p4.distribution_pumping_w(supply, ctx['dt'], prov['distribution_head_m'], prov['distribution_efficiency'], ctx['rho'], ctx['g'])
-    other = p3.profile_w(demand['water_infrastructure'], hour_ist, settings['demand_peak_hour_ist']['water_infrastructure']) * ctx['infra_other_fraction']
-    loads['water_infrastructure'] = other + pumping
-    return loads, pumping, multiplier
+    return loads, multiplier
 
 
 def step(ctx, k, row, state):
@@ -148,15 +143,18 @@ def step(ctx, k, row, state):
     essential_only = lower_pre <= lw['normal_min_m3']
     if essential_only:
         reasons.append('lower_low_essential_supply_only')
-    supply = p4.allocate_supply(lower_pre - lw['min_storage_m3'], p4.requirements(w, dt, av['leak_m3_s']), essential_only)
-    withdrawal = sum(v['withdrawal_m3'] for v in supply.values())
-    if any(v['shortfall_m3'] > 1e-9 for v in supply.values()):
-        reasons.append('water_supply_shortfall_recorded')
+    reqs = p4.requirements(w, dt, av['leak_m3_s'])
+    supply_requested, water_fractions = p4.allocate_supply(lower_pre - lw['min_storage_m3'], reqs, essential_only)
+    requested_withdrawal = sum(v['withdrawal_m3'] for v in supply_requested.values())
     if av['leak_m3_s'] > 0:
         reasons.append('pipeline_leak_active')
+    # DR-001: distribution and irrigation pumping power from the dynamic lift (lower stage at step start).
+    lower_stage = p1.stage_m(lower_pre, lw)
+    pumping_requested = p4pump.PumpingModel.totals(ctx['pumping'].stages(p4pump.flows_m3_s(supply_requested, dt), lower_stage))
 
     # Phase 3: loads; Phase 2: generation and allocation.
-    loads, distribution_pumping, multiplier = _loads(ctx, row, supply, hour_ist)
+    loads, multiplier = _loads(ctx, row, hour_ist)
+    loads.update(pumping_requested)
     local_load = sum(loads.values())
     keep = 1 - prov['electrical_loss_fraction']
     blocks = 0 if av['grid_outage'] else int(case['solar']['block_count'])
@@ -189,15 +187,10 @@ def step(ctx, k, row, state):
     if lower_pre <= lw['normal_min_m3'] and pump_limit > 0:
         pump_limit = 0.0
         reasons.append('pumping_stopped_lower_low')
-    pump_volume_cap = min(max(0.0, lower_pre - lw['min_storage_m3'] - withdrawal), max(0.0, u['pumping_cutoff_m3'] - upper_end))
+    pump_volume_cap = min(max(0.0, lower_pre - lw['min_storage_m3'] - requested_withdrawal), max(0.0, u['pumping_cutoff_m3'] - upper_end))
     pump = p4.pump_dispatch(pump_limit, gross_head, av['pumps'], pump_volume_cap, dt, case['pump'], rho, g)
     reasons += pump['reasons']
     pump_m3 = pump['flow_m3_s'] * dt
-    lower_after = lower_pre - withdrawal - pump_m3
-    spill_l = max(0.0, lower_after - lw['full_storage_m3'])
-    lower_end = lower_after - spill_l
-    if spill_l > 0:
-        reasons.append('lower_overflow_to_downstream_sink')
 
     # Phase 3 balance with the committed setpoints.
     consumer_capacity = av['distribution_transformers'] * grid['distribution_transformer_va'] * grid['power_factor_target'] * grid['loading_limit_fraction']
@@ -220,12 +213,34 @@ def step(ctx, k, row, state):
         flags.append('hydro_energy_curtailed_water_released')
     if hydro['power_w'] > 0 and pump['power_w'] > 0:
         flags.append('simultaneous_hydro_and_pump')
+
+    # E1 (DR-001): pumped deliveries limited to the pumping power served in this step, in water priority order.
+    served_pumping = {cat: bal['served_w'][cat] for cat in p4pump.LOADS}
+    if all(served_pumping[c] >= pumping_requested[c] for c in p4pump.LOADS):
+        supply, fractions = supply_requested, water_fractions
+    else:
+        fractions, _ = ctx['pumping'].limit_to_power(reqs, water_fractions, served_pumping, dt, lower_stage, p4.service)
+        supply = {r['category']: supply_requested[r['category']] if fractions[r['category']] == water_fractions[r['category']]
+                  else p4.finish(r, p4.service(r, fractions[r['category']])) for r in reqs}
+        if any(fractions[c] < water_fractions[c] for c in fractions):
+            reasons.append('water_delivery_limited_by_pumping_power')
+    stages = ctx['pumping'].stages(p4pump.flows_m3_s(supply, dt), lower_stage)
+    pumping_used = p4pump.PumpingModel.totals(stages)
+    withdrawal = sum(v['withdrawal_m3'] for v in supply.values())
+    if any(v['shortfall_m3'] > 1e-9 for v in supply.values()):
+        reasons.append('water_supply_shortfall_recorded')
+    lower_after = lower_pre - withdrawal - pump_m3
+    spill_l = max(0.0, lower_after - lw['full_storage_m3'])
+    lower_end = lower_after - spill_l
+    if spill_l > 0:
+        reasons.append('lower_overflow_to_downstream_sink')
+
     ac = _ac_verify(ctx, k, av, bal, hydro, solar, import_limit, export_limit)
     if ac and ac['violations']:
         reasons.append('ac_constraint_violation_reported')
     if ac and ac['warnings']:
         reasons.append('ac_branch_loading_warning_at_or_above_80_percent')
-    hyd = _hydraulic_verify(ctx, k, av, supply, bal, p1.stage_m(lower_pre, lw))
+    hyd = _hydraulic_verify(ctx, k, av, supply, bal, lower_stage, pumping_used)
     if hyd and hyd['violations']:
         reasons.append('hydraulic_constraint_violation_reported')
     if hyd and hyd['warnings']:
@@ -268,7 +283,14 @@ def step(ctx, k, row, state):
         'transit_to_upper_end_m3': next_state['transit_to_upper_m3'], 'transit_to_lower_end_m3': next_state['transit_to_lower_m3'],
         'upper_recycled_end_m3': recycled_end, 'recycled_share': share,
         # Phase 4 water service
-        'supply': supply, 'wastewater': p4.wastewater(supply, w, dt), 'distribution_pumping_w': distribution_pumping,
+        'supply': supply, 'wastewater': p4.wastewater(supply, w, dt),
+        # DR-001: pumping power actually used to move the delivered water (W). distribution_pumping_w is the
+        # total of both categories (kept for compatibility); return pumping is pump_power_w.
+        'distribution_pumping_w': sum(pumping_used.values()),
+        'water_distribution_pumping_w': pumping_used['water_distribution_pumping'],
+        'irrigation_pumping_w': pumping_used['irrigation_pumping'],
+        'pumping_lower_stage_m': lower_stage,
+        'pumping_stages': stages,
         # Phase 2 generation
         'hydro_flow_m3_s': hydro['flow_m3_s'], 'hydro_net_head_m': hydro['net_head_m'], 'hydro_power_w': hydro['power_w'],
         'hydro_unit_status': ['running' if i in hydro['units_running'] else ('faulted' if i not in av['turbines'] else 'standby') for i in range(n_t)],
@@ -300,6 +322,8 @@ def step(ctx, k, row, state):
         'residual_system_m3': (stores_end - stores_start) - (external_in - external_out),
         'residual_supply_ledger_m3': withdrawal - ledger,
         'residual_electricity_w': bal['residual_w'],
+        # Served electrical pumping power minus power used by the delivered water (E1 coupling); ~0.
+        'residual_pumping_power_w': sum(served_pumping.values()) - sum(pumping_used.values()),
     }
     if ac:
         record['ac'] = ac
@@ -331,7 +355,7 @@ def _ac_verify(ctx, k, av, bal, hydro, solar, import_limit, export_limit):
     return ac
 
 
-def _hydraulic_verify(ctx, k, av, supply, bal, lower_stage_m):
+def _hydraulic_verify(ctx, k, av, supply, bal, lower_stage_m, pumping_used):
     """Solve the hydraulic network for the committed supply (opt-in). Never changes the supply; never falls back."""
     if ctx['hyd'] is None:
         return None
@@ -341,11 +365,10 @@ def _hydraulic_verify(ctx, k, av, supply, bal, lower_stage_m):
     total = sum(leak_events.values())
     actual = supply['municipal']['leakage_m3'] / dt  # leak scales with the served fraction in the ledger
     leaks = {node: actual * q / total for node, q in leak_events.items()} if total > 0 else {}
-    demand = bal['served_w']['water_infrastructure'] + bal['unserved_w']['water_infrastructure']
-    served_fraction = bal['served_w']['water_infrastructure'] / demand if demand > 0 else 1.0
     try:
         hyd = ctx['hyd'].solve(supply=supply, dt_s=dt, lower_stage_m=lower_stage_m, leaks_m3_s=leaks,
-                               water_infrastructure_served_fraction=served_fraction)
+                               engine_pumping_w=pumping_used,
+                               served_pumping_w={c: bal['served_w'][c] for c in p4pump.LOADS})
     except hydraulics.HydraulicsNotConverged as error:
         raise SimulationValidationError(str(error), {'reason': 'hydraulic_not_converged', 'step_index': k}) from error
     tol = ctx['hyd'].cfg.solver.continuity_tolerance_m3_s
@@ -373,9 +396,11 @@ def _hydraulic_summary(ctx, steps):
         'max_velocity_m_s': max(h['max_velocity_m_s'] for h in hs),
         'max_required_lift_m': max(t['required_lift_m'] for h in hs for t in h['transmission'].values()),
         'hydraulic_pumping_wh': sum(h['pumping_power_w'] for h in hs) * hours,
-        'simplified_pumping_wh': sum(h['simplified_pumping_power_w'] for h in hs) * hours,
-        'service_delivered_delta_m3': sum(h['delta_vs_simplified']['service_delivered_m3'] for h in hs),
-        'leakage_delta_m3': sum(h['delta_vs_simplified']['leakage_m3'] for h in hs),
+        'engine_pumping_wh': sum(h['engine_pumping_power_w'] for h in hs) * hours,
+        'max_abs_pumping_delta_vs_engine_w': max(abs(h['delta_vs_engine']['pumping_power_w']) for h in hs),
+        'simplified_pumping_wh': sum(h['engine_pumping_power_w'] for h in hs) * hours,  # deprecated alias (DR-001)
+        'service_delivered_delta_m3': sum(h['delta_vs_engine']['service_delivered_m3'] for h in hs),
+        'leakage_delta_m3': sum(h['delta_vs_engine']['leakage_m3'] for h in hs),
         'max_continuity_residual_m3_s': max(h['continuity_residual_m3_s'] for h in hs),
     }
 
@@ -423,6 +448,8 @@ def _summary(ctx, steps, initial, final):
             'hydro_recycled': wh('hydro_recycled_power_w'), 'solar_generation': wh('solar_ac_w') - wh('curtailed_solar_w'),
             'solar_curtailed': wh('curtailed_solar_w'), 'hydro_curtailed': wh('curtailed_hydro_w'),
             'return_pump_consumption': wh('pump_power_w'), 'distribution_pumping': wh('distribution_pumping_w'),
+            'water_distribution_pumping': wh('water_distribution_pumping_w'), 'irrigation_pumping': wh('irrigation_pumping_w'),
+            'water_infrastructure_served': sum(s['load_served_w']['water_infrastructure'] for s in steps) * dt / 3600,
             'import': wh('import_w'), 'export': wh('export_w'), 'net_export': wh('export_w') - wh('import_w'),
             'network_losses': wh('losses_w'), 'unserved_total': sum(unserved.values()), 'unserved_by_category': unserved,
             'recoverable_from_pumped_water_estimate': pumped * recoverable,
@@ -488,7 +515,8 @@ def run_simulation(request, scenario=None):
         'summary': _summary(ctx, steps, initial, state),
         'validation': {'passed': True, 'checks_per_step': 'see validation.CHECKS',
                        'max_abs_residual': {k: max(abs(s[k]) for s in steps) for k in
-                                            ['residual_upper_m3', 'residual_lower_m3', 'residual_system_m3', 'residual_supply_ledger_m3', 'residual_electricity_w']}},
+                                            ['residual_upper_m3', 'residual_lower_m3', 'residual_system_m3', 'residual_supply_ledger_m3', 'residual_electricity_w',
+                                             'residual_pumping_power_w']}},
         'limitations': LIMITATIONS + (AC_LIMITATIONS if ctx['ac'] else []) + (HYDRAULIC_LIMITATIONS if ctx['hyd'] else []),
     }
     return result

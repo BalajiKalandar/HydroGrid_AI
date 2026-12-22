@@ -71,12 +71,118 @@ reported breaches, not actions; never present them as corrected.
 `POST /api/runs` accepts `"hydraulic_network": true` (strict boolean; combinable with `ac_load_flow`).
 Each step gains `hydraulic` (`transmission` per destination: `flow_m3_s`, `gravity_pressure_m`,
 `required_lift_m`, `pumping_power_w`, `velocity_m_s`; `service` per zone: `pressure_m`, `requested_m3_s`,
-`delivered_m3_s`, `leak_m3_s`; `pumping_power_w` vs `simplified_pumping_power_w`; `violations[]`,
-`warnings[]`, `delta_vs_simplified`). The summary gains `hydraulic` (`v1.HydraulicSummary`).
+`delivered_m3_s`, `leak_m3_s`; `pumping_power_w` vs `engine_pumping_power_w`; `violations[]`,
+`warnings[]`, `delta_vs_engine`). The summary gains `hydraulic` (`v1.HydraulicSummary`). Since DR-001
+the preferred names are:
+- `engine_pumping_power_w` (was `simplified_pumping_power_w`);
+- `delta_vs_engine` (was `delta_vs_simplified`);
+- summary `engine_pumping_wh` (was `simplified_pumping_wh`), plus `max_abs_pumping_delta_vs_engine_w`.
+
+The old names are still emitted as deprecated aliases with identical values.
 A non-converged solve rejects the run; nothing is persisted.
 
 Show these as a check on a provisional network beside the simplified ledger. KPIs (delivery, shortfall,
 pumping energy) still come from the simplified balance; never present hydraulic values as replacing them.
+
+## DR-001 pumping energy — additive fields, two new load keys (branch `fix/dr-001-pumping-energy`)
+
+Distribution and irrigation pumping are now computed in the engine from the real lift, and they are
+separate electrical loads. Every run is affected: run IDs and numbers change. Re-measure anything
+hard-coded. No endpoint and no request field changed.
+
+**New keys in `load_demand_w`, `load_served_w` and `load_unserved_w`:**
+`water_distribution_pumping` and `irrigation_pumping`.
+- `water_infrastructure` keeps its name and now means treatment and auxiliaries only: about 263 kW
+  average, down from 500 kW.
+- All three are plant-side 11 kV loads on BUS001.
+- **Action for the frontend:** wherever the UI sums `water_infrastructure` for the plant 11 kV
+  auxiliaries, add the two new keys:
+  - `apps/web/src/components/SingleLine.tsx` line ~48;
+  - `apps/web/src/lib/networkFlows.ts` lines ~61 and ~74.
+  Otherwise about 1.2 MW of pumping disappears from those views. Generic loops over load keys pick them
+  up automatically. `apps/web/src/lib/fixtures/steps.json` predates DR-001.
+
+**New step fields** (typed as optional in `v1.simulationStep`, so runs stored before DR-001 still parse):
+
+```json
+{
+  "distribution_pumping_w": 1177312.6,
+  "water_distribution_pumping_w": 270382.6,
+  "irrigation_pumping_w": 906930.1,
+  "pumping_lower_stage_m": 538.7,
+  "residual_pumping_power_w": 0.0,
+  "pumping_stages": {
+    "WTP001_IN": {"category": "water_distribution_pumping", "service": "municipal", "flow_m3_s": 0.1,
+                  "friction_m": 5.4, "lift_m": 53.3, "power_w": 67389.8},
+    "ITP001_IN": {"category": "water_distribution_pumping", "service": "industrial", "flow_m3_s": 0.1,
+                  "friction_m": 6.4, "lift_m": 56.6, "power_w": 50131.3}
+  }
+}
+```
+
+(SCN-001 hybrid, hour 8.)
+- `distribution_pumping_w` existed before. It is kept, and now means the total of both pumping
+  categories actually used (W).
+- `pumping_stages` passes through untyped, with 12 mains: treatment inlets, service tanks and the five
+  agricultural zones.
+- Return pumping is still `pump_power_w`.
+
+**Run summary.** `summary.energy_wh` gains `water_distribution_pumping`, `irrigation_pumping` and
+`water_infrastructure_served`. `distribution_pumping` is their pumping total. `unserved_by_category`
+gains the two keys. `validation.max_abs_residual` gains `residual_pumping_power_w`.
+
+**Power shortage (E1).** When pumping load is shed (grid outage or insufficient supply):
+- pumped deliveries drop to what the served power can lift, municipal first, then industrial, with
+  irrigation on its own load;
+- the step's `reasons` includes `water_delivery_limited_by_pumping_power` and
+  `water_supply_shortfall_recorded`;
+- `supply.<category>.shortfall_m3` is non-zero;
+- the environmental release continues.
+
+Example, SCN-010 hour 12 (grid outage):
+
+```json
+{
+  "reasons": ["grid_outage_safe_shutdown_no_islanding", "unserved_electrical_load_recorded",
+              "water_delivery_limited_by_pumping_power", "water_supply_shortfall_recorded"],
+  "load_served_w": {"water_distribution_pumping": 0, "irrigation_pumping": 0},
+  "supply": {"municipal": {"delivered_m3": 0.0, "withdrawal_m3": 0.0, "target_delivery_m3": 281.2,
+                           "shortfall_m3": 281.2}}
+}
+```
+
+Show the reason as "water delivery limited by unavailable pumping power". Shortfalls are real outcomes
+of the simulation, not errors.
+
+**Hydraulic summary** (opt-in `hydraulic_network`):
+
+```json
+{"hydraulic_pumping_wh": 56533658.3, "engine_pumping_wh": 56533709.5, "simplified_pumping_wh": 56533709.5,
+ "max_abs_pumping_delta_vs_engine_w": 1.1}
+```
+
+- WNTR now verifies the engine's figure instead of exceeding it about 5×.
+- `pumping_power_not_served` should no longer occur.
+- **Action for the frontend F5 view** (`HydraulicVerification.tsx`, `lib/hydraulics.ts`):
+  - The deprecated `simplified_*` / `delta_vs_simplified` names keep it working unchanged.
+  - Its "30 m surrogate" wording and the ×ratio, now ≈ 1.00, are out of date.
+  - Switch to `engine_*` / `delta_vs_engine`, and describe the engine figure as "engine pumping
+    (dynamic lift)".
+  - The fixture `lib/fixtures/hydraulics.json` predates DR-001.
+  - The aliases will be removed only after the UI no longer reads them.
+  - `tools/frontend-stack/check-hydraulics.mjs` asserts two pre-DR-001 behaviours that no longer occur
+    by design: the "pumping energy gap" note (WNTR now equals the engine) and "pumping power not
+    served" at SCN-010 hour 13 (E1 now stops pumped delivery, and the view shows 0 L/s and 0 kW).
+    Please update those two assertions.
+  - Integration run on the merged tree (`hydrogrid-dr001-fresh`): 18 screenshots, no console or page
+    errors; those 2 assertions were the only issues.
+
+**Contracts** (`packages/contracts/src/v1.ts`):
+- `simulationStep` gains the optional fields listed above.
+- `hydraulicSummary` adds `engine_pumping_wh` and `max_abs_pumping_delta_vs_engine_w`, both optional so
+  hydraulic runs stored before DR-001 still parse.
+- `simplified_pumping_wh` stays, required, as a deprecated alias.
+- Fully backward compatible.
 
 Backend test API: `http://127.0.0.1:33001`; intelligence: `http://127.0.0.1:38000`.
 Keep the frontend's independent stack until integration; no implicit repointing is required.

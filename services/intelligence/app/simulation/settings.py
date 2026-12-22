@@ -5,6 +5,8 @@ from pydantic import Field, FiniteFloat, model_validator
 from ..config import read_config
 from ..contracts import Contract, require_utc
 
+LOAD_CATEGORIES = ('return_pump', 'residential', 'commercial', 'industrial', 'agricultural', 'station_auxiliary',
+                   'water_infrastructure', 'water_distribution_pumping', 'irrigation_pumping')
 EventType = Literal['turbine_trip', 'pump_trip', 'grid_outage', 'transformer_outage', 'pipeline_leak']
 def require_hour_utc(value):
     require_utc(value)
@@ -32,12 +34,19 @@ class DispatchSettings(Contract):
     mode_rules: dict[Literal['water_priority', 'grid_priority', 'hybrid', 'manual'], str] = Field(min_length=4)
     hybrid: Hybrid
     demand_peak_hour_ist: dict[str, FiniteFloat]
-    load_shed_order: list[str] = Field(min_length=7, max_length=7)
+    load_shed_order: list[str] = Field(min_length=9, max_length=9)
     fpv_cell_temperature_model: str
     agricultural_water_profile: Literal['uniform_hourly']
     head_evaluation: Literal['start_of_step_explicit']
     lookahead_hours: Literal[0]
     lookahead_note: str
+
+    @model_validator(mode='after')
+    def shed_every_load_exactly_once(self):
+        # Every electrical load category must be sheddable exactly once (DR-001 added the pumping categories).
+        if sorted(self.load_shed_order) != sorted(LOAD_CATEGORIES):
+            raise ValueError(f'load_shed_order must list each of {sorted(LOAD_CATEGORIES)} exactly once')
+        return self
 
 
 class PhysicalEvent(Contract):

@@ -71,15 +71,8 @@ def _prepare(req):
              municipal_delivered_m3_day=targets['municipal'] * 24,
              industrial_delivered_m3_day=targets['industrial'] * 24,
              agricultural_delivered_m3_year=targets['agricultural'] * 8760)
-    nominal = water.allocate_supply(float('inf'), water.requirements(w, 3600), False)
-    distribution = water.distribution_pumping_w(nominal, 3600, case['provisional']['distribution_head_m'],
-        case['provisional']['distribution_efficiency'], ctx['rho'], ctx['g'])
-    average = ctx['demand']['water_infrastructure']['average_w']
-    if average < distribution:
-        # Preserve necessary distribution power; a demand forecast must not erase its energy cost.
-        ctx['infra_other_fraction'] = 0.0
-    else:
-        ctx['infra_other_fraction'] = 1 - distribution / average if average else 0.0
+    # DR-001: water_infrastructure is treatment and auxiliaries only (profiled, scaled above); distribution and
+    # irrigation pumping follow from the forecast water service and the dynamic lift inside the engine step.
     initial = dict(upper_m3=last.upper_storage_end_m3, lower_m3=last.lower_storage_end_m3,
         upper_recycled_m3=last.upper_recycled_end_m3, transit_to_upper_m3=last.transit_to_upper_end_m3,
         transit_to_lower_m3=last.transit_to_lower_end_m3)
@@ -105,7 +98,8 @@ def _candidate(ctx, initial, rows, mode, fraction, objective):
         steps.append(record)
     total = lambda field: sum(s[field] for s in steps)
     essential_water = sum(s['supply'][k]['shortfall_m3'] for s in steps for k in ('environment', 'municipal'))
-    essential_power = sum(s['load_unserved_w'][k] for s in steps for k in ('residential', 'water_infrastructure', 'station_auxiliary'))
+    essential_power = sum(s['load_unserved_w'][k] for s in steps
+                          for k in ('residential', 'water_infrastructure', 'water_distribution_pumping', 'station_auxiliary'))
     all_water = sum(v['shortfall_m3'] for s in steps for v in s['supply'].values())
     all_power = sum(sum(s['load_unserved_w'].values()) for s in steps)
     spill = total('upper_spill_m3') + total('lower_spill_m3')

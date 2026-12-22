@@ -16,3 +16,16 @@ WNTR/EPANET pressure-dependent demand/leakage, representative municipal loop and
 5. Safe fallback if no candidate; explicitly record infeasibility, unmet demand, spill, curtailment and reasons. Commit one state transition, transit, balances and statuses; persist before events. AI never changes state directly.
 ## Validation
 Water residual <=max(.01 m³,1e-9*Vscale) including initial/final stores and transit; electrical residual use explicit configured numerical tolerance in canonical units, record solver residual and convergence. Validate each reservoir and system independently, energy ledger, no negative stores, rated power/flow/head, import/export, pressure/voltage/loading, full/empty boundaries, spill, shortages, no rain with stored runoff, night solar, pump/turbine faults, grid outage, leak, reproducible modes, same starting conditions for comparison. Do not accept failed solver as valid. Test nominal roundtrip ~63.8%, no energy creation. Exact numerical solver tolerances, efficiency maps, lower flood, transit times, pipe/line parameters and demand profiles remain pending; document provisional MVP assumptions and test them. 48–72h MVP before annual runs.
+
+## Amendment DR-001 (approved 2026-12-22)
+Pumping energy is computed from the dynamic lift, as above: "Pumping energy from flow/head/efficiency; distinguish irrigation, distribution, return pump and aux".
+- Each radial transmission main has lift = max(0, z_dest + required residual + Hazen-Williams h_f(Q) − H_source).
+- H_source is the lower-reservoir stage at the start of the step, or the fixed clearwell level.
+- P = ρgQ·lift/η, with η = 0.75 (provisional).
+- Loads: water_distribution_pumping (raw water to treatment, treated water to the service tanks) and irrigation_pumping are separate electrical loads. P_waterinfra is treatment and auxiliaries only. Return pumping stays separate.
+- Within each step, pumped deliveries are limited to the pumping power served (E1), in priority order P1 then P2 on distribution and P3 on irrigation.
+- The environmental release is unaffected. Gravity supply counts only where the lift is zero. Tank storage is not credited.
+- Unmet water and unserved electricity are recorded.
+- WNTR is the independent verification, not the engine.
+- No capacity is changed by this amendment.
+- See docs/decisions/DR-001-distribution-pumping-energy.md and docs/adr/0010-dynamic-lift-pumping-energy.md.

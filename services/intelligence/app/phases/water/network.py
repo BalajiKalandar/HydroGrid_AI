@@ -1,7 +1,8 @@
 """Phase 4: lower-reservoir supply, treatment/distribution losses, wastewater ledger and return pumps.
 
 SOLVER = simplified_mass_balance_fallback. This is not a WNTR/EPANET pressure solution; pressures
-and service tanks are not simulated. Every withdrawn m3 has an explicit destination.
+and service tanks are not simulated. Every withdrawn m3 has an explicit destination. Distribution and
+irrigation pumping power is computed in pumping.py from the dynamic lift (DR-001).
 """
 import math
 from ..energy.generation import solve_increasing
@@ -31,7 +32,7 @@ def requirements(w, dt_s, leak_m3_s=0.0):
     return out
 
 
-def _service(req, fraction):
+def service(req, fraction):
     """Volumes for serving `fraction` of the target, capped by treatment output capacity."""
     eff, rec = req['distribution_efficiency'], req['recovery']
     delivered = req['target_delivery_m3'] * fraction
@@ -46,29 +47,31 @@ def _service(req, fraction):
 
 
 def allocate_supply(available_m3, reqs, essential_only):
-    """Serve in priority order from water above minimum storage. Shortfalls are explicit, never clamped silently."""
+    """Serve in priority order from water above minimum storage. Shortfalls are explicit, never clamped silently.
+
+    Returns (supply by category, service fraction by category)."""
     remaining = max(0.0, available_m3)
-    result = {}
+    result, fractions = {}, {}
     for req in reqs:
-        full = _service(req, 1.0)
+        full = service(req, 1.0)
         if essential_only and req['priority'] >= 3:
             fraction = 0.0
         elif full['withdrawal_m3'] <= remaining:
             fraction = 1.0
         else:
             fraction = remaining / full['withdrawal_m3'] if full['withdrawal_m3'] > 0 else 0.0
-        served = _service(req, fraction)
+        served = service(req, fraction)
         remaining -= served['withdrawal_m3']
-        served['target_delivery_m3'] = req['target_delivery_m3']
-        served['shortfall_m3'] = req['target_delivery_m3'] - served['delivered_m3']
-        result[req['category']] = served
-    return result
+        result[req['category']] = finish(req, served)
+        fractions[req['category']] = fraction
+    return result, fractions
 
 
-def distribution_pumping_w(supply, dt_s, head_m, efficiency, rho, g):
-    """Treated-water distribution and irrigation conveyance pumping (environmental release is gravity)."""
-    conveyed = sum(v['conveyed_m3'] for k, v in supply.items() if k != 'environment')
-    return rho * g * conveyed / dt_s * head_m / efficiency
+def finish(req, served):
+    """Attach target and explicit shortfall to a service result."""
+    served['target_delivery_m3'] = req['target_delivery_m3']
+    served['shortfall_m3'] = req['target_delivery_m3'] - served['delivered_m3']
+    return served
 
 
 def wastewater(supply, w, dt_s):

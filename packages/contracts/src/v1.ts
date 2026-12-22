@@ -74,6 +74,9 @@ export const simulationStep = z.object({
   load_demand_w:z.record(nonNegative),load_served_w:z.record(nonNegative),load_unserved_w:z.record(nonNegative),
   hydro_unit_status:z.array(unitStatus),pump_unit_status:z.array(unitStatus),reasons:z.array(z.string()),flags:z.array(z.string()),
   residual_upper_m3:finite,residual_lower_m3:finite,residual_system_m3:finite,residual_electricity_w:finite,
+  // DR-001 (optional so runs persisted before DR-001 still parse): pumping power actually used, by category.
+  distribution_pumping_w:nonNegative.optional(),water_distribution_pumping_w:nonNegative.optional(),
+  irrigation_pumping_w:nonNegative.optional(),pumping_lower_stage_m:finite.optional(),residual_pumping_power_w:finite.optional(),
 }).passthrough().refine(s=>!(s.import_w>0 && s.export_w>0),"Simultaneous import and export");
 export type SimulationStep = z.infer<typeof simulationStep>;
 const ledger = z.record(z.union([finite,z.record(finite)]));
@@ -88,12 +91,16 @@ export const acSummary = z.object({
   max_abs_residual_active_w:finite,max_abs_residual_reactive_var:finite,
 }).strict();
 export type AcSummary = z.infer<typeof acSummary>;
-/** Present only when the run requested hydraulic_network. Reports breaches; never changes the supply ledger. */
+/** Present only when the run requested hydraulic_network. Reports breaches; never changes the supply ledger.
+ * DR-001: engine_pumping_wh is the engine's authoritative pumping energy; WNTR (hydraulic_pumping_wh) verifies it. */
 export const hydraulicSummary = z.object({
   solver:z.string().min(1),network_status:z.string().min(1),steps_solved:count,steps_with_violations:count,
   steps_with_warnings:count,violation_counts:z.record(count),
   min_service_pressure_m:finite.nullable(),max_service_pressure_m:finite.nullable(),
   max_velocity_m_s:finite,max_required_lift_m:finite,hydraulic_pumping_wh:finite,simplified_pumping_wh:finite,
+  // DR-001: simplified_pumping_wh is a deprecated alias of engine_pumping_wh; the new fields are optional so
+  // hydraulic runs stored before DR-001 still parse.
+  engine_pumping_wh:finite.optional(),max_abs_pumping_delta_vs_engine_w:finite.optional(),
   service_delivered_delta_m3:finite,leakage_delta_m3:finite,max_continuity_residual_m3_s:finite,
 }).strict();
 export type HydraulicSummary = z.infer<typeof hydraulicSummary>;
