@@ -383,3 +383,11 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
   edited inline; problems the engine would reject (outside the run, wrong asset, overlap with another or the scenario's
   own event, leak rate) are listed and block submit. Rules live in `lib/customEvents.ts` (node:test covered).
 - The run selector shows "+n what-if"; "Rerun with verification" keeps the custom events.
+
+## Run versus run (2026-12-22)
+
+- **Operations → Run versus run**: pick any two persisted runs (B defaults to the selected run, A to the same scenario
+  and window without what-if events). KPI table with Δ (B − A), a badge for same / different forcing window, the request
+  differences (scenario, mode, manual fraction, what-if count, start, duration) and, for the same window, hourly
+  overlays of upper storage, water shortfall and unserved electricity. Client-side from persisted KPIs and steps.
+- KPI rows moved to `lib/kpiRows.ts` (shared with the mode comparison); `lib/runDiff.ts` is node:test covered.

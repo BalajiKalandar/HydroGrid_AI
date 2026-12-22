@@ -10,24 +10,12 @@ import { BarChart3, FlaskConical, GitCompareArrows, Lightbulb, PlayCircle } from
 import { istLabel, m3, mcm, mwh, MODE_LABEL, pct, signedMwh } from '../lib/format.ts';
 import { stepSeries } from '../lib/series.ts';
 import { comparisonNarrative } from '../lib/comparison.ts';
+import { KPI_ROWS } from '../lib/kpiRows.ts';
+import { RunVersus } from '../components/RunVersus.tsx';
 import type { Kpis, Mode } from '../lib/types.ts';
 
 const MODES: Mode[] = ['water_priority', 'grid_priority', 'hybrid', 'manual'];
-const signed = (format: (v: number) => string) => (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${format(Math.abs(v))}`;
-type Row = { label: string; value: (k: Kpis) => number; format: (v: number) => string; deltaFormat: (v: number) => string };
-const row = (label: string, value: (k: Kpis) => number, format: (v: number) => string, deltaFormat = signed(format)): Row => ({ label, value, format, deltaFormat });
-const ROWS: Row[] = [
-  row('Net grid exchange (+export / −import)', k => k.net_export_wh, signedMwh, signed(v => mwh(v))),
-  row('Import', k => k.import_wh, v => mwh(v)), row('Export', k => k.export_wh, v => mwh(v)),
-  row('Hydro generation', k => k.hydro_generation_wh, v => mwh(v)), row('Solar generation', k => k.solar_generation_wh, v => mwh(v)),
-  row('Return pump energy', k => k.return_pump_consumption_wh, v => mwh(v)),
-  row('Water pumped to upper', k => k.pumped_from_lower_m3, m3),
-  row('Recoverable from pumped water (est.)', k => k.recoverable_from_pumped_water_wh, v => mwh(v)),
-  row('Upper storage at end', k => k.upper_final_m3, v => mcm(v)), row('Lower storage at end', k => k.lower_final_m3, v => mcm(v)),
-  row('Electricity served', k => k.electrical_demand_fulfilment, v => pct(v), signed(v => `${(v * 100).toFixed(1)} pp`)),
-  row('Water demand met', k => k.water_demand_fulfilment, v => pct(v), signed(v => `${(v * 100).toFixed(1)} pp`)),
-  row('Spill (upper + lower overflow)', k => k.upper_spill_m3 + k.lower_spill_downstream_m3, m3),
-];
+const ROWS = KPI_ROWS.filter(r => r.label !== 'Water shortfall' && r.label !== 'Unserved electricity');
 
 export function Operations() {
   const { comparisonId, setComparison } = useApp();
@@ -38,6 +26,7 @@ export function Operations() {
       <DemoPanel />
       <ForecastPanel />
       <NewComparison />
+      <RunVersus />
       <History selected={comparisonId} onSelect={setComparison} />
       {!comparison.data ? <Empty>Run or select a comparison to see export versus recirculation side by side.</Empty> : <ComparisonView data={comparison.data} />}
     </div>
