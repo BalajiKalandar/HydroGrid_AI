@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Boxes, X } from 'lucide-react';
+import { Boxes, MessageSquareText, X } from 'lucide-react';
 import { useAsset, useAssets } from '../api.ts';
 import { TWIN_TITLE, twinKindFor } from '../lib/twins.ts';
 import { Twin } from './twins/Twin.tsx';
@@ -29,7 +29,7 @@ export function liveValues(code: string, s: Step): [string, string][] {
 }
 
 export function AssetPanel({ step }: { step?: Step }) {
-  const { assetId, setAsset } = useApp();
+  const { assetId, setAsset, askAi, step: hour } = useApp();
   const assets = useAssets();
   const detail = useAsset(assetId);
   const feature = assets.data?.features.find(f => f.id === assetId);
@@ -51,6 +51,8 @@ export function AssetPanel({ step }: { step?: Step }) {
         ['Sensors', detail.data ? (detail.data.sensors.map(s => s.metric_code).join(', ') || 'none') : '…'],
       ]} />
       {kind && step && <Button className="mt-3 w-full" variant="outline" onClick={() => setTwinOpen(true)}><Boxes size={14} /> Open 3D twin · {TWIN_TITLE[kind]}</Button>}
+      <Button className="mt-2 w-full" variant="outline" onClick={() => askAi(`What is the state of ${p.asset_code} at hour ${hour + 1}, what does it depend on, and is anything abnormal?`)}>
+        <MessageSquareText size={14} /> Ask Central AI about this asset</Button>
       <p className="mt-3 text-xs text-ink-3">Positions are provisional waypoints, not surveyed.</p>
       {twinOpen && kind && step && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6" role="dialog" aria-modal="true" aria-label={`${TWIN_TITLE[kind]} digital twin`} onClick={() => setTwinOpen(false)}>

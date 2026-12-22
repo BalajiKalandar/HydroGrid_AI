@@ -333,6 +333,16 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
   heavy suites pending, see HEAVY_TESTS.md). The Cesium provider lives in `lib/terrainProvider.ts` so tests stay Cesium-free.
 - Not done: weak follow-up reference resolution in the assistant ("that" across turns) is a backend item.
 
+## Ask Central AI deep links and printable run report (2026-12-22)
+
+- **Ask Central AI**: the asset panel ("Ask Central AI about this asset") and each alarm row ("Ask AI") hand a
+  question to Central AI (`store.askAi`); the conversation asks it once with the selected run, hour and asset as
+  context. Questions are templates; nothing is actuated.
+- **Run report**: "Report" in every screen header opens a self-contained one-page HTML report in a new tab (print
+  to PDF): KPIs with SI-derived units, conservation residuals, service hours, detection scores, detector alarms,
+  limitations, synthetic banner. All text is HTML-escaped (`lib/runReport.ts`, tested).
+- Tests: 27 web node:test pass; type-check clean.
+
 ## API requirements for Codex (backend)
 
 | # | Need | Why | Priority |

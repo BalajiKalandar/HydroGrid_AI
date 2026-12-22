@@ -21,9 +21,13 @@ interface AppState {
   setSpeed: (speed: number) => void;
   setComparison: (comparisonId?: string) => void;
   toggleNav: () => void;
+  /** Question handed to Central AI from another screen ("Ask Central AI"); the conversation consumes it once. */
+  pendingQuestion?: string;
+  askAi: (question: string) => void;
+  takeQuestion: () => string | undefined;
 }
 
-export const useApp = create<AppState>(set => ({
+export const useApp = create<AppState>((set, get) => ({
   screen: 'overview',
   step: 0,
   playing: false,
@@ -37,4 +41,6 @@ export const useApp = create<AppState>(set => ({
   setSpeed: speed => set({ speed }),
   setComparison: comparisonId => set({ comparisonId }),
   toggleNav: () => set(s => ({ navCollapsed: !s.navCollapsed })),
+  askAi: question => set({ pendingQuestion: question, screen: 'ai' }),
+  takeQuestion: () => { const q = get().pendingQuestion; if (q) set({ pendingQuestion: undefined }); return q; },
 }));

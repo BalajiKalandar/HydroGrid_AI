@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useAnomalies, useObservations, useRun, useSteps } from '../api.ts';
+import { useAnomalies, useAssets, useObservations, useRun, useSteps } from '../api.ts';
 import { useApp } from '../store.ts';
 import { activeAt, CATEGORY_LABEL, healthAt } from '../lib/health.ts';
 import { istLabel, istShort, pct } from '../lib/format.ts';
@@ -13,7 +13,8 @@ const EVENT_PHASE: Record<string, PhaseId> = { turbine_trip: 2, pump_trip: 4, gr
 
 /** Detector alarms from simulated sensor readings (never from ground truth), health, and scoring. */
 export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
-  const { runId, step } = useApp();
+  const { runId, step, askAi, setAsset } = useApp();
+  const assets = useAssets();
   const anomalies = useAnomalies(runId);
   const readings = useObservations(runId, { step });
   const [selected, setSelected] = useState<string>();
@@ -62,7 +63,7 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
       <Card title={`Detector alarms in this run (${phaseAlarms.length})`}>
         {phaseAlarms.length ? (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-ink-3"><tr><th className="py-1">Alarm</th><th>Asset</th><th>Severity</th><th>Onset</th><th>Raised</th><th>Last seen</th><th>Estimate</th></tr></thead>
+            <thead className="text-left text-xs text-ink-3"><tr><th className="py-1">Alarm</th><th>Asset</th><th>Severity</th><th>Onset</th><th>Raised</th><th>Last seen</th><th>Estimate</th><th /></tr></thead>
             <tbody>{phaseAlarms.map(a => (
               <tr key={a.anomaly_id} onClick={() => setSelected(a.anomaly_id)}
                 className={`cursor-pointer border-t border-line ${chosen?.anomaly_id === a.anomaly_id ? 'bg-sky-500/10' : 'hover:bg-panel-3'}`}>
@@ -70,6 +71,11 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
                 <td><Badge tone={SEVERITY_TONE[a.severity]}>{a.severity}</Badge></td>
                 <td className="text-xs">{istLabel(a.onset_utc)}</td><td className="text-xs">{istLabel(a.detected_utc)}</td><td className="text-xs">{istLabel(a.end_utc)}</td>
                 <td className="text-xs">{a.estimated_magnitude ? `${(Number(a.estimated_magnitude.value) * 3600).toFixed(0)} m³/h` : '—'}</td>
+                <td><button className="text-xs text-accent hover:underline" title="Open Central AI with this alarm as context" onClick={e => {
+                  e.stopPropagation();
+                  setAsset(assets.data?.features.find(f => f.properties.asset_code === a.asset_code)?.id);
+                  askAi(`Explain the ${CATEGORY_LABEL[a.category]} alarm on ${a.asset_code} raised ${istLabel(a.detected_utc)}: what is the evidence, the cross-phase impact, and what should the operator check?`);
+                }}>Ask AI</button></td>
               </tr>
             ))}</tbody>
           </table>

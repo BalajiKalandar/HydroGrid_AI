@@ -37,3 +37,4 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
 - 2026-12-22 R1/R2 geography endpoints, F6 Central AI conversation UI, 3D terrain: type-check build, two new vitest files, endpoint smoke only.
 - 2026-12-22 assistant follow-up intents and previous question; per-conversation turn queue; dev compose override: targeted pytest only.
 - 2026-12-22 run CSV export: node:test web suite (25 pass) and type-check only.
+- 2026-12-22 Ask Central AI deep links, printable run report: web node:test (27) and type-check only.

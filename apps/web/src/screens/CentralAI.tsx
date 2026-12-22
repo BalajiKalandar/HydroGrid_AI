@@ -52,6 +52,9 @@ function Conversation() {
   const [asOf, setAsOf] = useState(false);
   const ask = useAsk();
   useEffect(() => { if (restored.data) setTurns(restored.data.turns); }, [restored.data]);
+  // "Ask Central AI" from an asset panel or alarm: ask once, with the context that screen selected.
+  const takeQuestion = useApp(s => s.takeQuestion);
+  useEffect(() => { const q = takeQuestion(); if (q) void submit(q); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (restored.isError) { localStorage.removeItem(CONVERSATION_KEY); setConversationId(undefined); } }, [restored.isError]);
   const context = {
     simulation_run_id: runId ?? null, step_index: runId ? step : null, as_of_step: runId && asOf ? step : null,
