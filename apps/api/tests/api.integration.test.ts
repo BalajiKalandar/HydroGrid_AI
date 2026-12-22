@@ -78,8 +78,13 @@ after(async () => {
 });
 
 test("migrations apply once, keep the legacy table, and refuse drift", async () => {
-  assert.deepEqual((await migrate(pool)).applied, [1, 2]);
+  assert.deepEqual((await migrate(pool)).applied, [1, 2, 3]);
   assert.deepEqual((await migrate(pool)).applied, []);
+  // 0003: pgvector is installed alongside PostGIS and usable (distance operator and HNSW index).
+  const ext = (await pool.query("SELECT extname FROM pg_extension WHERE extname IN ('postgis', 'vector') ORDER BY 1")).rows.map(r => r.extname);
+  assert.deepEqual(ext, ["postgis", "vector"]);
+  assert.equal(Number((await pool.query("SELECT '[1,0]'::vector <=> '[0,1]'::vector AS d")).rows[0].d), 1);
+  await pool.query("CREATE TEMP TABLE vec_probe (e vector(2)); CREATE INDEX ON vec_probe USING hnsw (e vector_cosine_ops)");
   assert.equal(await count("legacy_assets_v0"), 0);
   const original = (await pool.query("SELECT checksum FROM schema_migrations WHERE version = 1")).rows[0].checksum;
   await pool.query("UPDATE schema_migrations SET checksum = repeat('0', 64) WHERE version = 1");
@@ -247,7 +252,7 @@ test("demo reset is opt-in, phrase-guarded, deletes only simulation data and res
     assert.ok(reset.body.deleted.simulation_runs > 0 && reset.body.event_published);
     for (const table of ["simulation_runs", "simulation_steps", "metric_records", "comparisons", "comparison_runs"]) assert.equal(await count(table), 0, table);
     assert.equal(await count("registry_assets"), 84, "registry untouched");
-    assert.equal(await count("schema_migrations"), 2, "schema untouched");
+    assert.equal(await count("schema_migrations"), 3, "schema untouched");
     await new Promise(resolve => setTimeout(resolve, 300));
     await Promise.all(pending);
     assert.equal(resetEvents.at(-1)?.runsAtReceipt, 0, "reset event published after the delete committed");

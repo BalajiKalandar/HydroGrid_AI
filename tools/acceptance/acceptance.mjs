@@ -42,7 +42,7 @@ await check('A1', 'Docker stack starts and is ready', async () => {
   const html = await web.text();
   assert(health.status === 200, 'API /health not OK');
   assert(ready.status === 200 && ready.body.ready, `API not ready: ${JSON.stringify(ready.body)}`);
-  assert(ready.body.schema_version >= 2, 'migrations below 0002');
+  assert(ready.body.schema_version >= 3, 'migrations below 0003 (pgvector)');
   assert(web.status === 200 && html.includes('HydroGrid AI'), `web HTTP ${web.status}`);
   return `API ready (database, schema v${ready.body.schema_version}, ${ready.body.registry_assets} registry assets, intelligence reachable); web UI HTTP 200`;
 });
