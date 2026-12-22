@@ -1,4 +1,4 @@
-"""Chunks and passage embeddings for uploaded text files (CSV, JSON, GeoJSON). Content is user-supplied and
+"""Chunks and passage embeddings for uploaded files (CSV, JSON, GeoJSON, text-layer PDF). Content is user-supplied and
 unverified: it is never merged into the approved knowledge corpus and never sent to the assistant."""
 import base64
 import csv
@@ -8,11 +8,28 @@ import json
 from .corpus import chunk_document
 from .embedding import embedder
 
-TEXT_KINDS = ('csv', 'json', 'geojson')
+TEXT_KINDS = ('csv', 'json', 'geojson', 'pdf')
 MAX_CHUNKS = 200
+MAX_PDF_PAGES = 300
+
+
+def _pdf_text(raw):
+    """Text layer only (no OCR): one section per page. Encrypted or image-only PDFs yield no text."""
+    from pypdf import PdfReader  # lazy: optional "rag" extra
+    reader = PdfReader(io.BytesIO(raw))
+    if reader.is_encrypted:
+        raise ValueError('encrypted PDF')
+    pages = []
+    for i, page in enumerate(reader.pages[:MAX_PDF_PAGES]):
+        text = ' '.join((page.extract_text() or '').split())
+        if text:
+            pages.append(f'## Page {i + 1}\n\n{text}')
+    return '\n\n'.join(pages)
 
 
 def _text(kind, raw):
+    if kind == 'pdf':
+        return _pdf_text(raw)
     s = raw.decode('utf-8').lstrip('\ufeff')
     if kind == 'csv':
         rows = list(csv.reader(io.StringIO(s)))

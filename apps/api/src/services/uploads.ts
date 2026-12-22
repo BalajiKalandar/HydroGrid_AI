@@ -67,7 +67,7 @@ type Chunker = (kind: string, filename: string, data: Buffer) => Promise<{ model
 
 /** Index an uploaded text file for the separate upload search; failures leave the upload stored but unindexed. */
 export async function indexUpload(pool: pg.Pool, chunker: Chunker | undefined, upload: { upload_id: string; kind: string; filename: string }, data: Buffer) {
-  if (!chunker || !["csv", "json", "geojson"].includes(upload.kind)) return { indexed_chunks: 0, reason: "not a text upload" };
+  if (!chunker || !["csv", "json", "geojson", "pdf"].includes(upload.kind)) return { indexed_chunks: 0, reason: "not a text upload" };
   const out = await chunker(upload.kind, upload.filename, data);
   for (const c of out.chunks)
     await pool.query("INSERT INTO upload_chunks (upload_id, ordinal, body, embedding, embedding_model) VALUES ($1,$2,$3,$4::vector,$5)",

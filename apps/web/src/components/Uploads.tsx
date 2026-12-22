@@ -6,7 +6,7 @@ import { useSession } from './Auth.tsx';
 import { istLabel } from '../lib/format.ts';
 import { Badge, Button, Card, Empty, TABLE } from './ui.tsx';
 
-/** Search inside uploaded CSV/JSON/GeoJSON files; results are shown as unverified quotes, never as approved knowledge. */
+/** Search inside uploaded CSV/JSON/GeoJSON/PDF files; results are shown as unverified quotes, never as approved knowledge. */
 function UploadSearch() {
   const [q, setQ] = useState('');
   const [term, setTerm] = useState('');

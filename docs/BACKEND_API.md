@@ -404,8 +404,8 @@ Keep the frontend's independent stack until integration; no implicit repointing 
   `GET /api/uploads/:id/content` downloads as attachment with `nosniff` and a `default-src 'none'` CSP.
 - `DELETE /api/uploads/:id` (operator) removes the object, metadata and its search chunks. `POST /api/auth/password
   {current_password, new_password (12+)}` lets any signed-in user change their own password.
-- **Upload search** (migration 0007): CSV/JSON/GeoJSON uploads are chunked and embedded at upload time by intelligence
+- **Upload search** (migration 0007): CSV/JSON/GeoJSON and PDF uploads are chunked and embedded at upload time by intelligence
   `POST /uploads/chunks` (same local embedding model; CSV rows as `column: value` lines; max 200 chunks) into
   `upload_chunks`, kept apart from the approved corpus. `GET /api/uploads/search?q=` returns hybrid (vector + keyword)
-  matches labelled `uploaded_unverified`. The assistant never reads uploaded content. PDF and image text are not
-  extracted (would need a new dependency); uploads stay downloadable. Uploads are not used by the engine.
+  matches labelled `uploaded_unverified`. The assistant never reads uploaded content. PDF text comes from the text layer (pypdf 6.1.1, up to 300 pages, no OCR; encrypted PDFs are not indexed); image text is not
+  extracted. Uploads stay downloadable. Uploads are not used by the engine.

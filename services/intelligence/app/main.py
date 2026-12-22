@@ -156,7 +156,7 @@ def uploads_chunks(request: UploadChunksRequest):
     """Chunks and embeddings for an uploaded text file; unverified content, kept apart from the approved corpus."""
     try:
         return upload_chunks(request.kind, request.filename, request.content_b64)
-    except (UnicodeDecodeError, ValueError) as e:
+    except Exception as e:  # malformed upload (bad UTF-8, JSON, CSV or PDF structure)
         raise HTTPException(status_code=422, detail=f'Upload content could not be indexed: {type(e).__name__}')
 
 
