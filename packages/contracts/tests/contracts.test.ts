@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { caseConfig } from '../src/config.js';
-import { metricRecord,runRequest,comparisonRequest,simulationStep,physicalEvent,observation,aiAssessment,forecastRequest,forecastInput } from '../src/v1.js';
+import { metricRecord,runRequest,comparisonRequest,simulationStep,simulationSummary,physicalEvent,observation,aiAssessment,forecastRequest,forecastInput } from '../src/v1.js';
 import { adaptLegacyWatershed } from '../src/legacy.js';
 const read=(url:URL)=>JSON.parse(readFileSync(url,'utf8'));
 const config=read(new URL('../../../data/synthetic/case.json',import.meta.url));
@@ -97,4 +97,21 @@ test('forecast input history must be 24 contiguous hourly rows ending at the cut
  assert.equal(forecastInput.safeParse({...input,history:[...input.history.slice(0,23),{...row(23),timestamp_utc:hour(24),interval_end_utc:hour(25)}]}).success,false,'contiguous');
  assert.equal(forecastInput.safeParse({...input,dispatch_mode:'manual'}).success,false,'manual needs fraction');
  assert.equal(forecastInput.safeParse({...input,history:[...input.history.slice(0,23),{...row(23),active_events:[]}]}).success,false,'no extra history fields');
+});
+
+test('AC load flow is an opt-in boolean and its summary is strictly typed',()=>{
+ const request={schema_version:'1.0.0',scenario_id:'SCN-001',dispatch_mode:'hybrid',duration_hours:24,start_utc:'2025-04-17T00:00:00Z'};
+ assert.ok(runRequest.safeParse(request).success);
+ assert.ok(runRequest.safeParse({...request,ac_load_flow:true}).success);
+ assert.equal(runRequest.safeParse({...request,ac_load_flow:'yes'}).success,false);
+ const base={energy_wh:{},water_m3:{},storage_m3:{},steps_with_unserved_load:0,steps_with_water_shortfall:0,flags:[],reasons:[]};
+ const ac={solver:'pandapower_newton_raphson_ac_verification',network_status:'provisional_screening_parameters_not_approved',steps_solved:20,steps_de_energised:4,
+  steps_with_violations:1,steps_with_warnings:2,violation_counts:{transformer_overload:1},min_voltage_pu:0.96,max_voltage_pu:1.0,
+  max_line_loading_fraction:0.3,max_transformer_loading_fraction:1.04,ac_losses_wh:1,simplified_losses_wh:2,ac_net_export_wh:-3,
+  max_abs_pcc_delta_vs_simplified_w:4,max_abs_residual_active_w:0.001,max_abs_residual_reactive_var:0.002};
+ assert.ok(simulationSummary.safeParse(base).success);
+ assert.ok(simulationSummary.safeParse({...base,electrical_ac:ac}).success);
+ assert.ok(simulationSummary.safeParse({...base,electrical_ac:{...ac,min_voltage_pu:null,max_voltage_pu:null}}).success);
+ assert.equal(simulationSummary.safeParse({...base,electrical_ac:{...ac,unexpected:1}}).success,false);
+ assert.equal(simulationSummary.safeParse({...base,electrical_ac:{...ac,steps_solved:-1}}).success,false);
 });

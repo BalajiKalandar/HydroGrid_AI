@@ -17,6 +17,14 @@ Open: persistence-based synthetic assumptions, no skill evaluation or prediction
 hourly schedule, no frontend view, large response (full engineering trace). Evaporation may take upper
 storage slightly below minimum when releases have stopped (consistent with engine validation).
 
+## Backend B3a track — 2026-12-22
+
+Opt-in AC load-flow verification is implemented (see BACKEND_PROGRESS.md). Open: network impedances,
+transformer losses, power factors and load split are provisional, not approved; breaches are reported but
+not corrected (no AC re-dispatch); the energy ledger still uses the 2% loss surrogate, which overstates AC
+losses about 2.4x on this network; with one distribution transformer out, the simplified capacity rule
+allows about 4-5% AC transformer overload. No islanding. WNTR hydraulics not implemented.
+
 ## Implementation update (M0)
 
 Legacy JSON has moved to data/synthetic/legacy; generators write
@@ -34,7 +42,7 @@ Product decisions still open: LLM provider for the assistant (deterministic toda
 basemap/terrain credentials; whether to add Three.js equipment views, 24 h forecasting, sensor-fault
 injection and a held-out inspection set before any wider demo. Engineering items from the
 specifications remain provisional (coordinates, lower flood/crest, spill ratings, line/pipe
-parameters, efficiency maps); no pandapower/WNTR solvers; no authentication or production images.
+parameters, efficiency maps); no pandapower/WNTR solvers [B3a adds an opt-in pandapower AC verification; WNTR still absent]; no authentication or production images.
 
 - First request after a Docker Desktop restart can be slow (one 17.8 s observation, not
   reproducible warm); prepare the demo before presenting.

@@ -158,8 +158,87 @@ migration or persistence; forecasts are computed on request and never stored, pu
 - No frontend UI for forecasts yet (handoff in BACKEND_API.md). Responses include full engineering steps;
   a compact mode may be wanted for the web client.
 
+## B3a — opt-in AC load-flow verification (2026-12-22)
+
+Scope: electrical side of B3. The hydraulic (WNTR) solver is not started.
+
+### Implementation
+
+- `RunRequest.ac_load_flow` (strict boolean, default `false`). Default runs are unchanged: no `ac` field,
+  same solvers, limitations and ledger. The flag is part of the request, so an AC run has its own run ID.
+- `app/phases/grid/acflow.py`: pandapower 3.5.6 Newton–Raphson (flat start, 1e-9 MVA tolerance, at most
+  30 iterations) on a representative network built from the accepted registry topology: GRD001 (ideal
+  slack, 1.0 pu) – 33 kV line – BUS002 – TRF001 30 MVA – BUS001 11 kV (hydro, floating PV, return pumps,
+  station auxiliaries, water infrastructure); BUS002 – two 33 kV lines – TRF002/TRF003 10 MVA – two 11 kV
+  consumer buses with a normally open tie.
+- What it does: solves the AC network for the setpoints the simplified balance already committed and
+  reports per step: bus voltages, line and transformer loading, AC losses, active and reactive exchange at
+  GRD001, violations, 80% loading warnings, and the difference from the simplified losses and exchange. The
+  run summary gains `electrical_ac`; `solvers.electrical_ac_verification` names the solver and network.
+- What it does not do: it never changes the dispatch. Import/export, losses, curtailment and shedding in
+  the ledger remain the labelled simplified balance. Breaches are reported, not corrected; there is no AC
+  re-dispatch loop and no optimal power flow.
+- Failure handling: non-convergence raises `SimulationValidationError` (`reason: ac_load_flow_not_converged`)
+  and the run is rejected; there is no fallback to the simplified result. An active or reactive power
+  residual above 1 W / 1 var, recomputed from element results, also rejects the run. If pandapower is
+  missing, an AC request fails with an explicit error.
+- Grid outage: no islanding is modelled, so outage steps are reported `de_energised_grid_outage` (no load
+  flow) and any energised setpoint in those steps is an error. One distribution transformer out closes the
+  tie (matching the pooled-capacity rule of the simplified model); both out leaves consumer buses
+  de-energised.
+- Dependency: new pinned extra `power = ["pandapower==3.5.6"]`, installed in the intelligence image
+  (`uv sync --extra ai --extra power`). The lockfile already resolved 3.5.6 via `engineering`; no new
+  packages were resolved.
+
+### Provisional parameters (medium-level decision, documented, not approved)
+
+`data/synthetic/config/electrical_network.json` (`status: provisional_screening_parameters_not_approved`,
+added to the input manifest):
+- Line lengths: straight-line distances between registry coordinates (3.06, 1.08, 1.42 km).
+- 33 kV overhead lines: 0.12–0.16 Ω/km, 0.36–0.38 Ω/km, 10 nF/km; 600 A tie to the grid, 300 A feeders.
+- Transformers: TRF001 vk 10% / vkr 0.4% / 25 kW iron loss; TRF002/TRF003 vk 8% / vkr 0.6% / 12 kW.
+- Generators at unity power factor (no voltage control); loads at 0.95 (consumers and return pumps) or 0.9
+  (auxiliaries, water infrastructure); consumer categories split 50/50 across the two distribution buses.
+None of these are surveyed or rated values. Consumer power factor matches `power_factor_target` (0.95)
+so the AC model and the simplified capacity rule use the same assumption.
+
+### Findings on the provisional network (synthetic, not accuracy claims)
+
+- All 10 scenarios × 3 fixed modes (48 h, June) converge; maximum active residual ≈ 0.0002 W.
+- Nominal operation: voltages 0.972–1.001 pu, branch loading ≤ 58%, no violations.
+- The 2% loss surrogate overstates losses on this network about 2.4× (SCN-001 hybrid 48 h: 4.79 MWh AC
+  vs 11.48 MWh simplified; GRD001 exchange differs by up to 0.21 MW).
+- SCN-008 (TRF003 out): the simplified rule loads TRF002 to exactly its active-power capacity, but AC
+  loading reaches 104–105% in 3–4 hours (transformer reactive draw and voltage drop). Reported as
+  `transformer_overload`; dispatch unchanged. This is the main gap the simplified model hides.
+- SCN-010 grid outage: 4 de-energised steps, no islanding.
+- Run time in Docker: about 85 ms per step (48 h ≈ 4 s), plus pandapower import on first use.
+
+### Tests
+
+- `tests/test_acflow.py` (15): default runs unchanged; the AC run's ledger equals the simplified run step by
+  step; exchange re-derived from engine fields (served load + AC losses − generation); limits and
+  summary on the nominal case; determinism; SCN-008 tie closure and reported overload without re-dispatch;
+  SCN-010 de-energised steps; turbine/pump trips in all fixed modes; non-convergence rejects the run;
+  overvoltage, undervoltage, line overload, loading warning, import and export limit detection;
+  inconsistent setpoints rejected; config validation; missing pandapower fails loudly; strict route flag.
+  Skipped when pandapower is absent (host); always run in the Docker image.
+- API integration (+1): an AC run persists `ac` per step, `electrical_ac` in the summary and both solver
+  labels; import/export match the non-AC run; a non-boolean flag returns 400.
+- Contracts (+1): strict boolean flag; strictly typed `electrical_ac` summary.
+- Final isolated Docker run: Python **138 passed**, API integration **17 passed**, contracts **11 passed**,
+  workspace build passed.
+
+### Not done / open
+
+- Hydraulic network solver (WNTR/EPANET): not started.
+- No AC re-dispatch: a violation does not curtail, shed or re-run the step.
+- Forecasts and comparisons do not request the AC check; no frontend display yet.
+- Network parameters need engineering review before any result is treated as more than illustrative.
+
 ## Next milestones
 
 - B1: complete; live Anthropic inference verified 2026-12-22 (`claude-sonnet-5-5`).
 - B2: complete 2026-12-22 (fixed-mode advisory ranking; no optimal hourly schedule).
-- B3: opt-in AC and hydraulic solvers, independent numerical/convergence checks, explicit fallbacks.
+- B3a: AC load-flow verification complete 2026-12-22 (opt-in, reports breaches, no re-dispatch).
+- B3b: opt-in WNTR hydraulic solver with independent convergence and mass-balance checks.

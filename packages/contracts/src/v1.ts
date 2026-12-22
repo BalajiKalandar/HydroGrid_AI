@@ -20,6 +20,8 @@ export const runRequest = z.object({
   schema_version:schemaVersion, scenario_id:scenarioId, dispatch_mode:mode,
   duration_hours:z.number().int().min(1).max(72), start_utc:utc,
   manual_pump_fraction:z.number().min(0).max(1).optional(),
+  /** B3: opt-in AC load-flow verification of the committed dispatch on a provisional network. */
+  ac_load_flow:z.boolean().optional(),
 }).strict().refine(v=>v.dispatch_mode!=="manual" || v.manual_pump_fraction!==undefined, "Manual mode requires pump fraction");
 export type RunRequest = z.infer<typeof runRequest>;
 export const geometry = z.discriminatedUnion("type", [
@@ -73,10 +75,21 @@ export const simulationStep = z.object({
 }).passthrough().refine(s=>!(s.import_w>0 && s.export_w>0),"Simultaneous import and export");
 export type SimulationStep = z.infer<typeof simulationStep>;
 const ledger = z.record(z.union([finite,z.record(finite)]));
+const count = z.number().int().nonnegative();
+/** Present only when the run requested ac_load_flow. Reports breaches; never changes the dispatch ledger. */
+export const acSummary = z.object({
+  solver:z.string().min(1),network_status:z.string().min(1),steps_solved:count,steps_de_energised:count,
+  steps_with_violations:count,steps_with_warnings:count,violation_counts:z.record(count),
+  min_voltage_pu:finite.nullable(),max_voltage_pu:finite.nullable(),
+  max_line_loading_fraction:finite.nullable(),max_transformer_loading_fraction:finite.nullable(),
+  ac_losses_wh:finite,simplified_losses_wh:finite,ac_net_export_wh:finite,max_abs_pcc_delta_vs_simplified_w:finite,
+  max_abs_residual_active_w:finite,max_abs_residual_reactive_var:finite,
+}).strict();
+export type AcSummary = z.infer<typeof acSummary>;
 export const simulationSummary = z.object({
   energy_wh:ledger,water_m3:ledger,storage_m3:z.record(finite),
   steps_with_unserved_load:z.number().int().nonnegative(),steps_with_water_shortfall:z.number().int().nonnegative(),
-  flags:z.array(z.string()),reasons:z.array(z.string()),
+  flags:z.array(z.string()),reasons:z.array(z.string()),electrical_ac:acSummary.optional(),
 }).strict();
 export const simulationResult = z.object({
   schema_version:schemaVersion,case_id:z.literal("HG-001"),dataset_version:z.string().min(1),simulation_run_id:z.string().uuid(),

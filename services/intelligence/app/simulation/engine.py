@@ -16,6 +16,7 @@ from ..phases.watershed import reservoir as p1
 from ..phases.energy import generation as p2
 from ..phases.energy.allocation import allocate
 from ..phases.grid import network as p3
+from ..phases.grid import acflow
 from ..phases.water import network as p4
 from .inputs import window
 from .mapping import interval_end
@@ -34,6 +35,12 @@ LIMITATIONS = [
     'Return-pump power is capped at current floating-PV output and import headroom (provisional dispatch policy); the bus is fungible, so local load may be imported meanwhile.',
     'Recycled-energy attribution assumes proportional mixing in the upper reservoir.',
     'Lower reservoir flood/crest unresolved; overflow above full storage goes to an explicit downstream sink.',
+]
+AC_LIMITATIONS = [
+    'AC load flow (opt-in) verifies the committed simplified dispatch on a provisional representative network; '
+    'impedances, transformer losses, power factors and the load split are screening assumptions, not approved values.',
+    'AC constraint breaches are reported per step, not corrected: there is no AC re-dispatch, and the energy ledger '
+    'remains the simplified balance. Ideal external grid at GRD001; no islanding, harmonics, protection or dynamics.',
 ]
 
 
@@ -63,8 +70,9 @@ def _context(req, scenario=None):
     other_fraction = 1 - nominal_pumping / infra['average_w']
     if other_fraction < 0:
         raise ValueError('Nominal distribution pumping exceeds the water-infrastructure demand category')
+    ac = acflow.AcNetwork(read_config('config/electrical_network.json'), case['grid']) if req.ac_load_flow else None
     return {'case': case, 'settings': settings, 'scenario': scenario, 'request': req, 'dt': dt, 'rho': rho, 'g': g,
-            'demand': read_config('config/demand.json')['categories'], 'infra_other_fraction': other_fraction}
+            'demand': read_config('config/demand.json')['categories'], 'infra_other_fraction': other_fraction, 'ac': ac}
 
 
 def _availability(ctx, step):
@@ -201,6 +209,11 @@ def step(ctx, k, row, state):
         flags.append('hydro_energy_curtailed_water_released')
     if hydro['power_w'] > 0 and pump['power_w'] > 0:
         flags.append('simultaneous_hydro_and_pump')
+    ac = _ac_verify(ctx, k, av, bal, hydro, solar, import_limit, export_limit)
+    if ac and ac['violations']:
+        reasons.append('ac_constraint_violation_reported')
+    if ac and ac['warnings']:
+        reasons.append('ac_branch_loading_warning_at_or_above_80_percent')
 
     # Recycled-water attribution (proportional mixing, explicit model).
     pool = state['upper_recycled_m3'] + arrival_u
@@ -272,8 +285,59 @@ def step(ctx, k, row, state):
         'residual_supply_ledger_m3': withdrawal - ledger,
         'residual_electricity_w': bal['residual_w'],
     }
+    if ac:
+        record['ac'] = ac
     validate_step(record, case, upper_pre, lower_pre)
     return record, next_state
+
+
+def _ac_verify(ctx, k, av, bal, hydro, solar, import_limit, export_limit):
+    """Solve the AC network for the committed setpoints (opt-in). Never changes the dispatch; never falls back."""
+    if ctx['ac'] is None:
+        return None
+    prov = ctx['case']['provisional']
+    try:
+        ac = ctx['ac'].solve(
+            served_w=bal['served_w'], hydro_w=hydro['power_w'] - bal['curtailed_hydro_w'],
+            solar_w=solar['ac_w'] - bal['curtailed_solar_w'], grid_outage=av['grid_outage'],
+            transformers_out={e['target_asset_code'] for e in av['events'] if e['event_type'] == 'transformer_outage'},
+            import_limit_w=import_limit, export_limit_w=export_limit, simplified_import_w=bal['import_w'],
+            simplified_export_w=bal['export_w'], simplified_losses_w=bal['losses_w'])
+    except acflow.AcLoadFlowNotConverged as error:
+        raise SimulationValidationError(str(error), {'reason': 'ac_load_flow_not_converged', 'step_index': k}) from error
+    tol = ctx['ac'].cfg.solver
+    if abs(ac['residual_active_w']) > tol.active_residual_tolerance_w or abs(ac['residual_reactive_var']) > tol.reactive_residual_tolerance_var:
+        raise SimulationValidationError('AC power balance residual exceeds tolerance',
+                                        {'reason': 'ac_residual', 'step_index': k, 'residual_active_w': ac['residual_active_w'],
+                                         'residual_reactive_var': ac['residual_reactive_var']})
+    return ac
+
+
+def _ac_summary(ctx, steps):
+    acs = [s['ac'] for s in steps]
+    solved = [a for a in acs if a['status'] == 'solved']
+    kinds = {}
+    for a in acs:
+        for v in a['violations']:
+            kinds[v['kind']] = kinds.get(v['kind'], 0) + 1
+    hours = ctx['dt'] / 3600
+    return {
+        'solver': ctx['ac'].label(), 'network_status': ctx['ac'].cfg.status,
+        'steps_solved': len(solved), 'steps_de_energised': len(acs) - len(solved),
+        'steps_with_violations': sum(1 for a in acs if a['violations']),
+        'steps_with_warnings': sum(1 for a in acs if a['warnings']),
+        'violation_counts': dict(sorted(kinds.items())),
+        'min_voltage_pu': min((a['min_voltage_pu'] for a in solved), default=None),
+        'max_voltage_pu': max((a['max_voltage_pu'] for a in solved), default=None),
+        'max_line_loading_fraction': max((max(a['line_loading_fraction'].values()) for a in solved), default=None),
+        'max_transformer_loading_fraction': max((max(a['transformer_loading_fraction'].values()) for a in solved), default=None),
+        'ac_losses_wh': sum(a['losses_w'] for a in acs) * hours,
+        'simplified_losses_wh': sum(s['losses_w'] for s in steps) * hours,
+        'ac_net_export_wh': sum(-a['pcc_active_w'] for a in acs) * hours,
+        'max_abs_pcc_delta_vs_simplified_w': max(abs(a['delta_vs_simplified']['pcc_active_w']) for a in acs),
+        'max_abs_residual_active_w': max(abs(a['residual_active_w']) for a in acs),
+        'max_abs_residual_reactive_var': max(abs(a['residual_reactive_var']) for a in acs),
+    }
 
 
 def _summary(ctx, steps, initial, final):
@@ -313,6 +377,7 @@ def _summary(ctx, steps, initial, final):
         'steps_with_water_shortfall': sum(1 for s in steps if any(v['shortfall_m3'] > 1e-9 for v in s['supply'].values())),
         'flags': sorted({f for s in steps for f in s['flags']}),
         'reasons': sorted({r for s in steps for r in s['reasons']}),
+        **({'electrical_ac': _ac_summary(ctx, steps)} if ctx['ac'] else {}),
     }
 
 
@@ -348,12 +413,13 @@ def run_simulation(request, scenario=None):
         'duration_hours': req.duration_hours, 'step_seconds': ctx['dt'], 'request': request_doc,
         'engine_version': ENGINE_VERSION, 'code_sha256': code_hash, 'input_hashes': input_hashes, 'forcing_ref': FORCING_REF,
         'solvers': {'electrical': p3.SOLVER, 'water_network': p4.SOLVER, 'hydrology': 'M1 soil-groundwater-routing stores (calculated)',
-                    'hydraulics': 'quadratic head loss at reference flow, start-of-step head'},
+                    'hydraulics': 'quadratic head loss at reference flow, start-of-step head',
+                    **({'electrical_ac_verification': ctx['ac'].label()} if ctx['ac'] else {})},
         'initial_state': initial, 'final_state': state, 'steps': steps,
         'summary': _summary(ctx, steps, initial, state),
         'validation': {'passed': True, 'checks_per_step': 'see validation.CHECKS',
                        'max_abs_residual': {k: max(abs(s[k]) for s in steps) for k in
                                             ['residual_upper_m3', 'residual_lower_m3', 'residual_system_m3', 'residual_supply_ledger_m3', 'residual_electricity_w']}},
-        'limitations': LIMITATIONS,
+        'limitations': LIMITATIONS + (AC_LIMITATIONS if ctx['ac'] else []),
     }
     return result

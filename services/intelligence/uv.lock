@@ -524,6 +524,9 @@ engineering = [
     { name = "xgboost", version = "3.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "xgboost", version = "3.4.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
+power = [
+    { name = "pandapower" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -543,6 +546,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "ortools", marker = "extra == 'engineering'" },
     { name = "pandapower", marker = "extra == 'engineering'" },
+    { name = "pandapower", marker = "extra == 'power'", specifier = "==3.5.6" },
     { name = "pvlib", specifier = ">=0.11,<1" },
     { name = "pvlib", marker = "extra == 'engineering'" },
     { name = "pyarrow", specifier = ">=19,<24" },
@@ -557,7 +561,7 @@ requires-dist = [
     { name = "wntr", marker = "extra == 'engineering'" },
     { name = "xgboost", marker = "extra == 'engineering'" },
 ]
-provides-extras = ["engineering", "ai"]
+provides-extras = ["engineering", "power", "ai"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -376,3 +376,28 @@ test("forecast route is causal, advisory and persists nothing", async () => {
   assert.equal((await http("POST", `/api/runs/${runId}/forecast`, { as_of_step: 23, dispatch_mode: "manual" })).status, 400);
   assert.equal((await http("POST", "/api/runs/00000000-0000-4000-8000-000000000000/forecast", { as_of_step: 23 })).status, 404);
 });
+
+test("opt-in AC load flow persists verification results without changing the dispatch", async () => {
+  const off = await intelligence.run(runRequest("SCN-008", "hybrid", APR, 6) as any);
+  const created = await http("POST", "/api/runs", runRequest("SCN-008", "hybrid", APR, 6, { ac_load_flow: true }));
+  assert.ok([200, 201].includes(created.status));
+  const id = created.body.run.simulation_run_id;
+  assert.notEqual(id, off.simulation_run_id, "AC request has its own run identity");
+  const run = await http("GET", `/api/runs/${id}`);
+  assert.equal(run.body.request.ac_load_flow, true);
+  assert.equal(run.body.solvers.electrical, "simplified_active_power_balance_fallback");
+  assert.match(run.body.solvers.electrical_ac_verification, /^pandapower_newton_raphson_ac_verification/);
+  const ac = run.body.summary.electrical_ac;
+  assert.equal(ac.steps_solved, 6);
+  assert.ok(ac.max_abs_residual_active_w <= 1);
+  assert.equal(ac.network_status, "provisional_screening_parameters_not_approved");
+  const steps = await http("GET", `/api/runs/${id}/steps`);
+  assert.equal(steps.body.length, 6);
+  steps.body.forEach((s: any, i: number) => {
+    assert.equal(s.ac.status, "solved");
+    assert.deepEqual(s.ac.transformers_out_of_service, ["TRF003"]);
+    assert.equal(s.import_w, off.steps[i].import_w, "dispatch ledger unchanged by AC verification");
+    assert.equal(s.export_w, off.steps[i].export_w);
+  });
+  assert.equal((await http("POST", "/api/runs", runRequest("SCN-001", "hybrid", APR, 2, { ac_load_flow: "yes" }))).status, 400);
+});
