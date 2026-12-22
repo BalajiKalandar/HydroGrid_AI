@@ -49,7 +49,7 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
               ))}
             </ul>
           ) : <Empty>No monitored assets in this phase.</Empty>}
-          <p className="mt-2 text-xs text-slate-500">Score = 100 − worst active alarm penalty. Evidence confidence falls when channels are not simulated; it never raises the score.</p>
+          <p className="mt-2 text-xs text-ink-3">Score = 100 − worst active alarm penalty. Evidence confidence falls when channels are not simulated; it never raises the score.</p>
         </Card>
         <Card title={`Alarms active at hour ${step + 1}`}>
           {active.length ? (
@@ -62,10 +62,10 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
       <Card title={`Detector alarms in this run (${phaseAlarms.length})`}>
         {phaseAlarms.length ? (
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-slate-500"><tr><th className="py-1">Alarm</th><th>Asset</th><th>Severity</th><th>Onset</th><th>Raised</th><th>Last seen</th><th>Estimate</th></tr></thead>
+            <thead className="text-left text-xs text-ink-3"><tr><th className="py-1">Alarm</th><th>Asset</th><th>Severity</th><th>Onset</th><th>Raised</th><th>Last seen</th><th>Estimate</th></tr></thead>
             <tbody>{phaseAlarms.map(a => (
               <tr key={a.anomaly_id} onClick={() => setSelected(a.anomaly_id)}
-                className={`cursor-pointer border-t border-slate-100 ${chosen?.anomaly_id === a.anomaly_id ? 'bg-blue-50' : 'hover:bg-slate-50'}`}>
+                className={`cursor-pointer border-t border-line ${chosen?.anomaly_id === a.anomaly_id ? 'bg-sky-500/10' : 'hover:bg-panel-3'}`}>
                 <td className="py-1">{CATEGORY_LABEL[a.category]}</td><td className="font-mono text-xs">{a.asset_code}</td>
                 <td><Badge tone={SEVERITY_TONE[a.severity]}>{a.severity}</Badge></td>
                 <td className="text-xs">{istLabel(a.onset_utc)}</td><td className="text-xs">{istLabel(a.detected_utc)}</td><td className="text-xs">{istLabel(a.end_utc)}</td>
@@ -74,7 +74,7 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
             ))}</tbody>
           </table>
         ) : <Empty>No detector alarms for this phase in the selected run.</Empty>}
-        {chosen && <p className="mt-2 text-xs text-slate-500">Method: {chosen.method}. Detectors read simulated sensor observations only.</p>}
+        {chosen && <p className="mt-2 text-xs text-ink-3">Method: {chosen.method}. Detectors read simulated sensor observations only.</p>}
       </Card>
       {chosen && <AlarmEvidence anomaly={chosen} />}
       <Scoring phase={phase} />
@@ -120,12 +120,12 @@ function Scoring({ phase }: { phase: PhaseId }) {
             <ul className="space-y-1 text-sm">{events.map(ev => (
               <li key={`${ev.event_type}-${ev.target_asset_code}`}>
                 <Badge tone="red">{ev.event_type} · {ev.target_asset_code}</Badge>{' '}
-                <span className="text-slate-600">{at(ev.first_step) ? istLabel(at(ev.first_step)!) : `hour ${ev.first_step + 1}`} → hour {ev.last_step + 1}</span>{' '}
+                <span className="text-ink-2">{at(ev.first_step) ? istLabel(at(ev.first_step)!) : `hour ${ev.first_step + 1}`} → hour {ev.last_step + 1}</span>{' '}
                 {ev.detected ? <Badge tone="green">detected after {ev.detection_delay_h} h</Badge> : <Badge tone="amber">not detected (no observable signature)</Badge>}
               </li>
             ))}</ul>
-          ) : <p className="text-sm text-slate-500">No injected events for this phase in this run (whole-run scores above cover all phases).</p>}
-          <p className="mt-2 text-xs text-slate-500">Run-level event matching ({e.detector_version}); synthetic data, no industrial accuracy claim.</p>
+          ) : <p className="text-sm text-ink-3">No injected events for this phase in this run (whole-run scores above cover all phases).</p>}
+          <p className="mt-2 text-xs text-ink-3">Run-level event matching ({e.detector_version}); synthetic data, no industrial accuracy claim.</p>
         </>
       )}
     </Card>

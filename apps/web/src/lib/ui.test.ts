@@ -7,6 +7,7 @@ import { busMismatchW, stepSeries } from './series.ts';
 import { loadingStatus, singleLineState } from './singleLine.ts';
 import { baseStyle, stateStyle } from './gisStyle.ts';
 import { describe, reasonsForPhase } from './reasons.ts';
+import { ENTITY } from './palette.ts';
 import { istLabel, mcm, mw, pct, signedMwh } from './format.ts';
 import type { AssetFeature, Step } from './types.ts';
 
@@ -51,7 +52,7 @@ test('single-line state reflects pumping, transformer outage and grid outage', (
 });
 
 test('GIS overlay styles follow run state', () => {
-  assert.equal(stateStyle(feature('HG001-P4-RPL001', 'pipe', 4), pumping).color, '#ea580c');
+  assert.equal(stateStyle(feature('HG001-P4-RPL001', 'pipe', 4), pumping).color, ENTITY.pump);
   assert.match(stateStyle(feature('HG001-P4-RPL001', 'pipe', 4), pumping).label!, /Return .* m³\/s/);
   assert.equal(stateStyle(feature('HG001-P4-MZN001', 'consumer', 4), leak).alert, undefined, 'ground-truth leak is not shown without an alarm');
   assert.equal(stateStyle(feature('HG001-P4-MZN001', 'consumer', 4), leak, [{ category: 'leak', asset_code: 'HG001-P4-MZN001' }]).label, 'Leak alarm');
@@ -96,4 +97,50 @@ test('health scores follow spec bands and evidence coverage', async () => {
   assert.equal(healthAt([a('major', 2, 5)], 7, { 'HG001-P4-MZN001': { total: 3, missing: 0 } })[0].score, 100, 'alarm no longer active');
   assert.deepEqual(healthAt([], 7), [], 'no evidence, no score');
   assert.deepEqual([band(80), band(79), band(40), band(39)], ['healthy', 'attention', 'degraded', 'critical']);
+});
+
+test('map network flows come only from engine fields, with direction', async () => {
+  const { linkFlow, activity } = await import('./networkFlows.ts');
+  const pcc = (s: Step) => linkFlow('HG001-P3-BUS002', 'HG001-P3-GRD001', 'electrical_connects', s)!;
+  assert.ok(pcc(pumping).value < 0, 'grid import flows from the PCC into the bus (reversed link)');
+  assert.equal(pcc(pumping).value, -pumping.import_w);
+  assert.equal(pcc(leak).value, leak.export_w, 'export flows bus → PCC');
+  const ret = linkFlow('HG001-P4-RPL001', 'HG001-P1-RES001', 'hydraulic_connects', pumping)!;
+  assert.equal(ret.value, pumping.pump_flow_m3_s);
+  const units = [0, 1].map(i => linkFlow(`HG001-P4-PMP00${i + 1}`, 'HG001-P4-RPL001', 'hydraulic_connects', pumping)!.value);
+  assert.ok(Math.abs(units[0] + units[1] - pumping.pump_flow_m3_s) < 1e-9, 'unit pump flows add up to the pipeline flow');
+  assert.equal(linkFlow('HG001-P1-PST001', 'HG001-P2-TRB001', 'hydraulic_connects', pumping)!.value, 0, 'no turbine flow while pumping');
+  assert.equal(linkFlow('HG001-P1-SCT001', 'HG001-P1-RES001', 'hydraulic_connects', leak)!.aggregate, true);
+  assert.equal(linkFlow('HG001-P1-MST012', 'HG001-P1-RES001', 'monitors', leak), null, 'monitoring relations are not flows');
+  assert.equal(linkFlow('HG001-P3-BUS002', 'HG001-P3-GRD001', 'electrical_connects', outage)!.value, 0, 'no exchange in a grid outage');
+  assert.equal(activity({ medium: 'water', value: 0, unit: 'm³/s', basis: '' }), 0);
+  const a = activity({ medium: 'power', value: 6e6, unit: 'W', basis: '' });
+  assert.ok(a > 0 && a <= 1);
+});
+
+test('equipment twins map assets to views and take state from the engine step', async () => {
+  const t = await import('./twins.ts');
+  assert.equal(t.twinKindFor('HG001-P2-TRB002'), 'hydro');
+  assert.equal(t.twinKindFor('HG001-P2-FPV010'), 'solar');
+  assert.equal(t.twinKindFor('HG001-P3-TRF003'), 'substation');
+  assert.equal(t.twinKindFor('HG001-P4-PMP001'), 'pumping');
+  assert.equal(t.twinKindFor('HG001-P4-MZN001'), undefined, 'no twin for consumer zones');
+  const design = { 'HG001-P4-PMP001': { rated_power_w: 5e6 }, 'HG001-P2-FPV001': { ac_capacity_w: 8e5 } };
+  const pump = t.pumpingState(pumping, design);
+  assert.equal(pump.pumps[0].power_w, pumping.pump_unit_power_w[0]);
+  assert.equal(pump.pumps[0].load, pumping.pump_unit_power_w[0] / 5e6, 'load is a fraction of the registry rating');
+  assert.equal(pump.flow_m3_s, pumping.pump_flow_m3_s);
+  const sub = t.substationState(outage);
+  assert.equal(sub.gridOutage, true);
+  const shedSub = t.substationState(shed);
+  assert.equal(shedSub.distribution.find(d => d.code === 'HG001-P3-TRF002')!.out, true, 'transformer outage shown as out of service');
+  assert.equal(t.substationState(pumping).direction, 'import');
+  assert.equal(t.substationState(leak).direction, 'export');
+  const solar = t.solarState(pumping, design);
+  assert.equal(solar.blocks[0].ac_w, pumping.solar_block_ac_w[0]);
+  assert.equal(t.loadingBand(0), 'idle');
+  assert.equal(t.loadingBand(0.85), 'warning');
+  assert.equal(t.loadingBand(1), 'limit');
+  const hydro = t.hydroState(leak);
+  assert.equal(hydro.penstock_flow_m3_s, leak.hydro_flow_m3_s);
 });
