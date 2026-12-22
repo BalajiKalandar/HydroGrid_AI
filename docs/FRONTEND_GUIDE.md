@@ -1,0 +1,154 @@
+# Frontend guide (apps/web)
+
+Written 2026-12-22 for whoever continues frontend work on `main`, human or AI. From here on frontend and backend are
+developed in one working directory. Read this with `AGENTS.md`, `docs/architecture.md`, `docs/BACKEND_API.md` (API
+contract and frontend actions) and `docs/HANDOVER.md` (Docker stack). `docs/FRONTEND_PROGRESS.md` records how each
+milestone (F1–F5, DR-001 follow-ups, performance, GIS overlay) was built and tested; this guide is how to work on it now.
+
+## 1. What the web app is
+
+Vite 6 + React 19 + TypeScript, Tailwind v4 tokens, zustand for shared selection, TanStack Query for API data, ECharts
+(modular) for charts, CesiumJS for the GIS map, three / @react-three/fiber / drei for equipment twins. It reads the API
+only; it never computes engineering values of its own and never actuates anything.
+
+| Path | What it holds |
+|---|---|
+| `src/main.tsx` | Shell: header, nav, the seven lazy screens, timeline. Screens load on first visit and preload on nav hover. |
+| `src/store.ts` | Shared state: screen, run, hour (`step`, 0-based), selected asset, playback, comparison, nav. |
+| `src/api.ts` | All API hooks (`useRuns`, `useSteps`, `useForecast`, …). `VITE_API_URL` is the base. |
+| `src/screens/` | Overview, Watershed (P1), Generation (P2), Electrical (P3), Water (P4), Operations, CentralAI; `common.tsx` has `useRunData`. |
+| `src/components/` | `GisMap` (Cesium), `Chart` (`TimeChart`), `SingleLine`, `AcVerification`, `HydraulicVerification`, `ForecastPanel`, `RunBar`, `AssetPanel`, `twins/` (R3F scenes), `ui.tsx` (Card, Stat, Status, Badge). |
+| `src/lib/` | Pure, unit-tested logic: series, palette, reasons, network flows, single-line state, AC (`acflow`), hydraulics, forecast ranking, assistant authorship, verification overlay, twins state, visibility hooks. |
+| `src/lib/fixtures/` | Real API responses used by unit tests (see 5). |
+| `tools/frontend-stack/` | Browser checks (`check-frontend.mjs` + extensions), perf measurement, the isolated-stack override. |
+| `tools/visual-check/` | Stock headless-browser check of all screens (also the image the frontend checks run in). |
+
+Rule of thumb: logic goes in `src/lib/*.ts` with a test in `src/lib/ui.test.ts`; components only lay it out.
+(`node --test` cannot import `.tsx`, so anything tested must live in a `.ts` file.)
+
+## 2. Run it
+
+**Docker stack (default).** `docker compose up -d --build` serves web on `http://127.0.0.1:5173` and the API on
+`:3001` (see `docs/HANDOVER.md`). Source is copied into images, so rebuild after changes:
+`docker compose up -d --build web` (and `api` / `intelligence` after backend changes).
+
+**Fast UI loop.** Stop the web container (`docker compose stop web`) and run Vite with hot reload against the running
+API on the same port:
+```powershell
+cd apps/web
+$env:VITE_API_URL='http://localhost:3001'; npx vite --port 5173 --strictPort
+```
+The API's `CORS_ORIGINS` allows only `:5173` by default; to use another port, add it through compose environment,
+not in code.
+
+**Watch out:** Vite reads `.env` from the repository root (`envDir: '../..'`). A build or dev server without an explicit
+`VITE_API_URL` points at whatever the root `.env` says.
+
+**Isolated stack (optional).** `tools/frontend-stack/compose.override.yaml` runs a second copy of the stack under project
+`hydrogrid-frontend` on shifted ports (web 25173, API 23001, DB 25440, intelligence 28000) with a dev server on 25174.
+Useful to try something without touching your data; not needed when one person works on `main`. Remove it with
+`docker compose -p hydrogrid-frontend -f docker-compose.yml -f tools/frontend-stack/compose.override.yaml down -v`.
+
+## 3. Verify before every commit
+
+```powershell
+cd apps/web
+npx tsc --noEmit
+node --test src/lib/ui.test.ts          # = pnpm --filter @hydrogrid/web test
+npx vite build                          # production build (main chunk should stay ≈ 300 KB)
+```
+Then, with the stack running (rebuild the web container or run the dev server on 5173) and demo data prepared (Operations → Prepare demo):
+```powershell
+# all seven screens, console/page/request errors, Cesium draws
+docker compose -f tools/visual-check/compose.yaml run --rm --build browser
+# frontend extensions (map, twins, AC, forecast, assistant, hydraulics, overlay)
+docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --rm `
+  -v "${PWD}/tools/frontend-stack:/fe:ro" -e WEB_PORT=5173 -e API_PORT=3001 `
+  -e FE_EXTRA=/fe/check-twins.mjs,/fe/check-intelligence.mjs,/fe/check-hydraulics.mjs,/fe/check-overlay.mjs `
+  browser node /fe/check-frontend.mjs
+# acceptance A1–A11, S1–S2 (ALLOW_RESET=true deletes all runs)
+docker compose -f tools/acceptance/compose.yaml run --rm acceptance
+```
+In Git Bash prefix Docker commands with `MSYS_NO_PATHCONV=1` and use `$(pwd -W)` for the volume path. Screenshots
+and `fe-report.json` land in `tools/visual-check/output/` (git-ignored); copy the ones worth keeping to
+`docs/frontend/screenshots/`. Look at the screenshots: the checks catch errors, not overlapping labels.
+
+Notes on the checks:
+- Some extensions create simulation runs through the API (deterministic run IDs, so re-runs reuse them) and some
+  click "Re-run with … verification". An acceptance run with reset deletes those runs; the next check recreates them.
+- The run list is fetched once per page load: a check that creates runs must reload before selecting them.
+- `perf-measure.mjs` measures a production build served by `vite preview` (`LABEL=…`); compare builds only with each
+  other (software WebGL, CPU numbers are relative).
+
+## 4. Rules that are easy to break
+
+- **No fabricated values.** Every number on screen comes from the API or read-only from `data/synthetic` config
+  (imported with `import x from '…json' with { type: 'json' }`). Missing data shows as a gap or "not available",
+  never as zero. Synthetic data is labelled as such.
+- **Never offer an actuation control.** Recommendations (forecast, assistant) are text marked as needing human
+  approval. No "apply", "execute" or "send to plant" buttons.
+- **Status is never colour alone.** Use `Status` / words / icons with `STATUS` colours (`lib/palette.ts`); `STATUS`
+  colours are reserved for state, not for series.
+- **Charts.** Categorical colours come from the validated `SLOT` order in `lib/palette.ts` (max 7 per chart; fold
+  extras into a group). One y-axis per panel: a second measure uses `axis: 1` (stacked panel), never a dual axis.
+  Every chart has the table toggle. New palettes must pass the dataviz palette validator against surface `#111b26`.
+- **Selectors the checks rely on:** `select[aria-label="Simulation run"]`, `input[aria-label="Simulation hour"]`, nav
+  buttons named by screen label, "API ready", "Main TRF 30 MVA", table `aria-label`s, `data-*` hooks
+  (`data-ac-hour`, `data-hyd-hour`, `data-hyd-total-w`, `data-twin`, `data-frameloop`, `data-overlay`, …). Rename them
+  only together with the checks.
+- **Engine field names change by decision, not silently.** DR-001 renamed `simplified_*` to `engine_*` and added
+  `water_distribution_pumping` / `irrigation_pumping` loads; the UI reads new names with fallbacks for old runs
+  (`lib/hydraulics.ts`). When `docs/BACKEND_API.md` lists "Action for the frontend", do it in the same change.
+- **Plant 11 kV loads** are listed once in `PLANT_11KV` (`lib/singleLine.ts`); network flows and the single-line
+  diagram derive from it. Add a new plant-side load there.
+- **Performance:** keep heavy libraries behind `lazy()` (Cesium in `GisMap`, three in `EquipmentTwin`); import ECharts
+  parts in `components/Chart.tsx` only (`echarts.use([...])` when adding a chart type). WebGL views pause off screen
+  via `lib/visibility.ts` and respect `prefers-reduced-motion`.
+- **Map:** no basemap or imagery by design. The geography is fictional, so real imagery would mislead; external
+  imagery or terrain needs an explicit decision and credentials. The project's own synthetic terrain can be shown
+  once the API serves it (R1).
+
+## 5. Common tasks
+
+- **New step field:** it arrives typed through `@hydrogrid/contracts` (`v1.SimulationStep`). Add a series in
+  `lib/series.ts`, a label in `lib/reasons.ts` for new reason codes, and a test using a fixture.
+- **Refresh fixtures** after an engine change: create the run through `POST /api/runs`, take the hour you need from
+  `GET /api/runs/:id/steps`, and save it in `src/lib/fixtures/*.json` (keep an old-shape fixture when the UI must
+  still read older runs). Fixtures are real responses; never hand-edit values.
+- **New screen section:** a `Card` in the screen file; logic in `lib/`; a check step in an extension under
+  `tools/frontend-stack/` when it is a key flow.
+- **Map overlay band:** extend `lib/verificationOverlay.ts` (pure, tested); `GisMap` only paints `Overlay` marks.
+- **Run selection in code or tests:** run IDs are deterministic for the same request; select by
+  `simulation_run_id`, not by label (AC, hydraulic and plain runs can share a label until R5/R9).
+
+## 6. Open work
+
+**F6: Central AI on the new assistant (not started; backend ready since PR #9).** Spec: `docs/BACKEND_API.md`,
+"B5–B7 central assistant", and ADR 0012. Plan:
+- Chat on `POST /api/assistant/ask`, one `conversation_id` per panel, `context` = selected run, `step_index`, asset,
+  phase on every question; restore with `GET /api/assistant/conversations/:id`. Keep the old `POST /api/assistant`
+  flow working until the new one replaces it.
+- Render `answer` and statements as plain text; badge each statement by `kind` (Approved doc · Simulated ·
+  Calculated · Forecast · Detector · AI hypothesis muted · Needs approval); link `evidence_refs` to the evidence list
+  and `citation_refs` to citations (`GET /api/knowledge/chunks/:id`); show `missing_evidence` and `limitations`;
+  show `generated_by` / `llm_used` (rules only vs LLM-written, checked).
+- "As of hour" toggle sending `as_of_step`; a knowledge search panel on `GET /api/knowledge/search` with phase, type
+  and status filters, superseded documents marked.
+- The first call after a deployment takes 30–40 s while the knowledge index builds: show it as a wait, not an error.
+- No execute/apply control anywhere. LLM use depends on `LLM_API_KEY` in the ignored `.env` (empty today, so answers
+  are deterministic); that is a configuration and data-sharing decision for the project owner.
+
+**API requests still open** (detail in `docs/FRONTEND_PROGRESS.md`, "API requirements"):
+
+| # | Need | Priority |
+|---|---|---|
+| R1 | Serve the generated synthetic terrain (DEM) so the map can show relief instead of a blank globe | high |
+| R8 | Confirm `main_transformer_loading_fraction`; it reads well below the AC result for TRF001 | medium |
+| R2 | Catchment / river geometries from M1 generation, if they exist | medium |
+| R5, R9 | `ac_load_flow` / `hydraulic_network` flags on `GET /api/runs` items, so the run selector can tell verified runs apart | low |
+| R6 | Whether an LLM is configured, on `/api/ready` (no secrets) | low |
+| R7 | Assistant limitation text says "not an AC load flow" even on AC-verified runs | low |
+| R3 | Machine-readable rated capacities on asset design parameters | low |
+
+Also visible in the UI and worth knowing: SCN-008 shows TRF002 above 100 % in the AC check while the dispatch ledger
+caps it at the continuous limit (same question as R8).

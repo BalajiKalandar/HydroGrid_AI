@@ -1,5 +1,7 @@
 # Frontend progress (feature/frontend-digital-twin)
 
+> Working on the frontend now? Start with [FRONTEND_GUIDE.md](FRONTEND_GUIDE.md); this file is the milestone history.
+
 Owner: frontend agent (UI/UX, GIS, engineering digital twins). Scope: `apps/web` only, plus the isolated
 dev-stack override in `tools/frontend-stack/`. No changes to `apps/api`, `services/intelligence`,
 migrations, synthetic configuration, shared contracts, `package.json` dependencies or `pnpm-lock.yaml`.
