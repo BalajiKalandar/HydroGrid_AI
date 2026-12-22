@@ -93,7 +93,9 @@ def explain(question, baseline, evidence, model):
         return {'evidence': items}
 
     def synthesize(state):
-        response = model.with_structured_output(Explanation).invoke([
+        # Native structured output (output_config.format): current Claude models reject forced tool
+        # choice, so the default function-calling method fails on them. Also LangChain's OpenAI default.
+        response = model.with_structured_output(Explanation, method='json_schema').invoke([
             SystemMessage(content=SYSTEM + '\nReturn only an evidence-based summary and the IDs supporting it. No new action recommendations.'),
             HumanMessage(content=json.dumps({'question': question, 'evidence': state['evidence']}))])
         response = Explanation.model_validate(response)

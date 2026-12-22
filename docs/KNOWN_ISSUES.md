@@ -6,7 +6,7 @@ pgvector.
 ## Backend B1 track — 2026-12-22
 
 Optional LLM orchestration and approved shared integration are implemented on the backend feature
-branch; live Anthropic inference is deferred until the user's key is available. Citation checks establish evidence identity,
+branch; live Anthropic inference was verified on 2026-12-22 with two requests (not an evaluation). Citation checks establish evidence identity,
 not independent factuality. Assistant history is retrospective, not as-of forecasting. See
 [BACKEND_PROGRESS.md](BACKEND_PROGRESS.md) for tests, limits and integration requirements.
 

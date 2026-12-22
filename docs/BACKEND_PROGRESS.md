@@ -36,7 +36,31 @@ MinIO 39000/39001, MQTT 31883; separate project volumes including generated data
 - No-AI-dependency image: **10 assistant/health tests passed**. Existing web logic: **7 passed**.
 - Shared locked-image Docker build/start passed. End-to-end no-LLM API request: two findings,
   six evidence references, assessment persisted and retrieved through the API.
-- Live Anthropic inference: **not verified**, user deferred until teammates supply the key.
+- Live Anthropic inference: verified 2026-12-22 with `claude-sonnet-5-5` (see below).
+
+### Live verification (2026-12-22)
+
+The first live request fell back to the deterministic answer. Planning (tool selection) worked; the
+explanation step failed because LangChain's default `with_structured_output` method forces a tool call,
+which current Claude models (Sonnet 5.5, Opus 5.5, Fable 5.1/5.2) reject; the model answered without the
+tool and LangChain raised `OutputParserException`. Fix: `method='json_schema'` (native structured output,
+`output_config.format`; already LangChain's OpenAI default). The adapter protocol test now asserts no
+`tool_choice` and a `json_schema` output format on the explanation request, with a text JSON reply.
+
+Built from the committed B1 tree only (uncommitted B2 forecast work excluded), isolated project
+`hydrogrid-backend-b1`, key only in the intelligence container:
+
+- Two live questions on the persisted SCN-009 leak run (leak impact at step 20; storage/balance/spill at
+  step 10): `llm_used: true`, `generated_by: langgraph_evidence_v1`, 10.8–16.1 s end to end, three findings
+  each (LLM finding `hypothesis`), every citation resolved to retrieved evidence, no fallback limitation.
+  Both assessments persisted and listed. The model kept detector inferences separate from observations and
+  stated that the leak's energy share is not quantifiable from the evidence rather than inventing one.
+- No key text in responses or in API/intelligence container logs.
+- Sequential reruns after the live requests: Python **102 passed**, API integration **15 passed**,
+  contracts **8 passed**, workspace build passed.
+- Not measured: answer quality across a question set, latency distribution, or cost per request. Two live
+  requests are a protocol check, not an evaluation. Provider errors remain unlogged by design, so diagnosing
+  future fallbacks needs an out-of-band reproduction like the one used here.
 
 Do not run live smoke requests concurrently with API integration tests on the same test broker:
 the existing MQTT subscriber consumes every run topic while recreating its throwaway database.
@@ -79,6 +103,6 @@ Frontend handoff: [BACKEND_API.md](BACKEND_API.md). References:
 
 ## Next milestones
 
-- B1: live provider verification when the user's key is available; shared integration approved/implemented.
+- B1: complete; live Anthropic inference verified 2026-12-22 (`claude-sonnet-5-5`).
 - B2: causal 24-hour forecasts and constraint-aware dispatch recommendations, with future-erasure tests.
 - B3: opt-in AC and hydraulic solvers, independent numerical/convergence checks, explicit fallbacks.

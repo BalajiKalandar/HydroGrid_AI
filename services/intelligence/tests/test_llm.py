@@ -23,8 +23,8 @@ class Model:
         assert {t.name for t in tools} == set(TOOL_NAMES)
         return self
 
-    def with_structured_output(self, schema):
-        assert schema is Explanation
+    def with_structured_output(self, schema, method=None):
+        assert schema is Explanation and method == 'json_schema'
         return self
 
     def invoke(self, messages):
@@ -123,16 +123,18 @@ def test_anthropic_tool_call_and_structured_response_protocol(monkeypatch):
     def create(**kwargs):
         requests.append(kwargs)
         if len(requests) == 1:
-            name, args = 'get_active_anomalies', {}
+            stop, content = 'tool_use', [{'type': 'tool_use', 'id': 'tool_test', 'name': 'get_active_anomalies', 'input': {}}]
         else:
+            # Explanation uses native structured output, never forced tool choice (rejected by current models).
+            assert 'tool_choice' not in kwargs
+            assert kwargs['output_config']['format']['type'] == 'json_schema'
             payload = json.loads(kwargs['messages'][-1]['content'])
-            name = 'Explanation'
-            args = {'summary': 'Synthetic observable state retrieved.',
-                    'evidence_refs': [payload['evidence'][0]['evidence_id']]}
+            stop, content = 'end_turn', [{'type': 'text', 'text': json.dumps({
+                'summary': 'Synthetic observable state retrieved.',
+                'evidence_refs': [payload['evidence'][0]['evidence_id']]})}]
         message = Message.model_validate({'id': 'msg_test', 'type': 'message', 'role': 'assistant',
-            'model': 'configured-model', 'stop_reason': 'tool_use', 'stop_sequence': None,
-            'usage': {'input_tokens': 100, 'output_tokens': 50},
-            'content': [{'type': 'tool_use', 'id': 'tool_test', 'name': name, 'input': args}]})
+            'model': 'configured-model', 'stop_reason': stop, 'stop_sequence': None,
+            'usage': {'input_tokens': 100, 'output_tokens': 50}, 'content': content})
         return SimpleNamespace(parse=lambda: message)
 
     monkeypatch.setattr(model._client.messages, 'create', create)
