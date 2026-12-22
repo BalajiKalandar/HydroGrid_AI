@@ -56,6 +56,17 @@ export function stateStyle(f: AssetFeature, step: Step | undefined, alarms: { ca
       return step.import_w > 0 ? { ...base, color: ENTITY.import, label: `Import ${(step.import_w / 1e6).toFixed(1)} MW` }
         : { ...base, color: ENTITY.export, label: `Export ${(step.export_w / 1e6).toFixed(1)} MW` };
   }
+  // DR-002 service tanks: fill by level; highlighted while releasing (pumping power short), alert at the reserve.
+  if (/HG001-P4-SRV00\d/.test(code)) {
+    const svc = code.endsWith('005') ? 'industrial' : 'municipal';
+    const t = (step as { service_storage?: Record<string, { end_m3: number; capacity_m3: number; release_m3: number; reserve_m3: number }> }).service_storage?.[svc];
+    if (t) {
+      const fill = Math.min(1, t.end_m3 / t.capacity_m3);
+      const atReserve = t.release_m3 > 0 && t.end_m3 <= t.reserve_m3 + 1e-6;
+      return { ...base, alpha: 0.2 + 0.6 * fill, fill, alert: atReserve,
+        label: `${t.release_m3 > 0 ? 'Supplying from tank' : 'Tank'} ${Math.round(fill * 100)} %` };
+    }
+  }
   const alarm = alarms.find(a => a.asset_code === code);
   if (alarm) return { ...base, color: RED, alpha: Math.max(base.alpha, 0.5), alert: true, label: alarm.category === 'leak' ? 'Leak alarm' : 'Alarm' };
   if (f.properties.asset_type === 'turbine' && faulted(code, 'turbine_trip')) return { ...base, color: RED, alert: true, label: 'Tripped' };

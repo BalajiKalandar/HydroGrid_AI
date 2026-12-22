@@ -11,14 +11,14 @@ results in the progress docs. Times are measured on the development laptop.
 | H3 | Web unit tests | `docker compose exec -w /workspace/apps/web api pnpm test` | ~30 s | UI logic |
 | H4 | Visual check | `docker compose -f tools/visual-check/compose.yaml run --rm --build browser` | ~2 min | 12 rendered screens; needs the demo seeded |
 | H5 | Acceptance (main stack) | `docker compose -f tools/acceptance/compose.yaml run --rm acceptance` | ~3 min | spec 06, A1–A13 |
-| H6 | Clean-start acceptance | isolated stack `-p hydrogrid-fresh --env-file .env.example` with `tools/acceptance/fresh.override.yaml`, then H5 against it | ~6 min | fresh volumes, LLM disabled (A10) |
+| H6 | Clean-start acceptance | `docker compose -p hydrogrid-fresh --env-file .env.example -f docker-compose.yml -f tools/acceptance/fresh.override.yaml up -d --build --wait`, then `docker compose -f tools/acceptance/compose.yaml run --rm -e WEB_PORT=15173 -e API_PORT=13001 -e ALLOW_RESET=true acceptance` | ~6 min | fresh volumes, LLM disabled (A10) |
 | H7 | Assistant evaluation | see [docs/evaluation](evaluation/) | ~5 min | B8 grounding and refusal metrics |
 | H8 | Full rebuild | `docker compose up -d --build --wait` | ~3 min | images, api + web type-check and build |
 
 ## After any isolated run
 
 ```powershell
-docker compose -p hydrogrid-fresh -f compose.yaml -f tools/acceptance/fresh.override.yaml down -v --rmi local
+docker compose -p hydrogrid-fresh -f docker-compose.yml -f tools/acceptance/fresh.override.yaml down -v --rmi local
 docker compose -f tools/visual-check/compose.yaml down --rmi local
 ```
 
