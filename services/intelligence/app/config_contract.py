@@ -134,7 +134,7 @@ class Provisional(Contract):
 class CaseConfig(Contract):
     schema_version: Literal["1.0.0"]
     dataset_version: str = Field(min_length=1)
-    case_id: Literal["HG-001"]
+    case_id: str = Field(pattern=r"^[A-Z]{2,4}-\d{3}$")
     provenance: Literal["synthetic_assumed"]
     seed: int
     description: str

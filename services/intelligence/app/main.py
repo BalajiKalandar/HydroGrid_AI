@@ -23,6 +23,37 @@ from .rag.uploads import upload_chunks
 
 app = FastAPI(title="HydroGrid Intelligence")
 
+# ---- Project Studio: project-scoped engine requests ---------------------------------------------------
+# The API registers a compiled project bundle once (PUT /pds/bundles) and then sends X-HydroGrid-Bundle: <sha>
+# with every engine/AI request for that project. Without the header, requests use the built-in HG-001 case.
+_BUNDLES: dict = {}
+
+
+class BundleScope:
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope['type'] == 'http':
+            sha = dict(scope.get('headers') or []).get(b'x-hydrogrid-bundle')
+            if sha:
+                bundle = _BUNDLES.get(sha.decode())
+                if bundle is None:
+                    from starlette.responses import JSONResponse
+                    await JSONResponse({'detail': 'bundle_unknown'}, status_code=409)(scope, receive, send)
+                    return
+                from .config import _BUNDLE
+                token = _BUNDLE.set(bundle)
+                try:
+                    await self.inner(scope, receive, send)
+                finally:
+                    _BUNDLE.reset(token)
+                return
+        await self.inner(scope, receive, send)
+
+
+app.add_middleware(BundleScope)
+
 
 @app.get("/health")
 def health():
@@ -107,6 +138,10 @@ class AskRequest(Contract):
     turn_index: int = Field(ge=0)
     context: AskContext = Field(default_factory=AskContext)
     history: list[HistoryTurn] = Field(default_factory=list, max_length=6)
+    # Project Studio scope: knowledge and registry evidence come only from this project and twin version.
+    project_id: UUID | None = None
+    version_id: UUID | None = None
+    builtin: bool = True
 
 
 @app.post("/assistant/ask")
@@ -115,7 +150,9 @@ def assistant_ask(request: AskRequest):
     base = os.environ.get('API_URL', 'http://api:3001')
     try:
         return central_answer(request.question, request.context.model_dump(mode='json'), [h.model_dump(mode='json') for h in request.history],
-                              HttpEvidence(base), HttpKnowledge(base), conversation_id=str(request.conversation_id),
+                              HttpEvidence(base, version_id=None if request.builtin else request.version_id),
+                              HttpKnowledge(base, project_id=None if request.builtin else request.project_id),
+                              conversation_id=str(request.conversation_id),
                               turn_index=request.turn_index)
     except urllib.error.HTTPError as error:
         raise HTTPException(status_code=404 if error.code == 404 else 502, detail=f'Evidence unavailable: {error.code}')
@@ -199,3 +236,77 @@ def simulate(request: RunRequest, include_metrics: bool = False, include_monitor
     if include_monitoring:
         result.update(monitoring(result))
     return result
+
+
+# ---- Project Studio (HG-PDS v1.0) -------------------------------------------------------------------------
+from fastapi import Request, Response  # noqa: E402
+from .pds.catalogue import catalogue as pds_catalogue  # noqa: E402
+from .pds import parse as pds_parse  # noqa: E402
+
+
+@app.get("/pds/catalogue")
+def get_pds_catalogue():
+    """HG-PDS v1.0 machine-readable dataset catalogue (schemas, units, rules, topology and upload limits)."""
+    return pds_catalogue()
+
+
+@app.post("/pds/parse")
+async def pds_parse_upload(request: Request, filename: str):
+    """Parse one uploaded file (CSV, XLSX, JSON, GeoJSON, GeoTIFF, documents, images or a ZIP kit) into
+    normalised datasets with L1–L4 findings. Never executes content; never fills missing values."""
+    data = await request.body()
+    try:
+        entries = pds_parse.parse_upload(filename, data)
+    except pds_parse.Rejected as e:
+        raise HTTPException(status_code=422, detail={'rejected': str(e)})
+    except Exception as e:  # noqa: BLE001 — malformed input must be a rejection, not a crash
+        raise HTTPException(status_code=422, detail={'rejected': f'{filename}: unreadable ({type(e).__name__})'})
+    return {'entries': entries}
+
+
+class CompileRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    project_code: str = Field(pattern=r'^[A-Z]{2,4}-\d{3}$')
+    version_label: str = Field(default='draft', max_length=40)
+    datasets: dict
+    approvals: dict = Field(default_factory=dict)
+
+
+@app.post("/pds/compile")
+def pds_compile(request: CompileRequest):
+    """L4–L6 validation and compilation into an engine bundle; lists assumptions that still need approval."""
+    from .pds.bundle import compile_kit
+    return compile_kit(request.datasets, request.project_code, request.approvals, request.version_label)
+
+
+@app.put("/pds/bundles")
+async def pds_register_bundle(request: Request):
+    """Register a compiled bundle (kept in memory, keyed by its content hash) for X-HydroGrid-Bundle requests."""
+    import json as _json
+    bundle = _json.loads(await request.body())
+    sha = bundle.get('__bundle_sha256__')
+    if not sha:
+        raise HTTPException(status_code=422, detail='bundle hash missing')
+    if len(_BUNDLES) > 32:
+        _BUNDLES.pop(next(iter(_BUNDLES)))
+    _BUNDLES[sha] = bundle
+    return {'bundle_sha256': sha}
+
+
+PACKAGE_TYPES = {'blank': ('application/zip', 'HydroGrid_Project_Data_Kit_v1_blank.zip'),
+                 'hg001': ('application/zip', 'HydroGrid_Project_Data_Kit_v1_HG-001.zip'),
+                 'hg003': ('application/zip', 'HydroGrid_Project_Data_Kit_v1_HG-003.zip'),
+                 'invalid': ('application/zip', 'HydroGrid_invalid_fixtures.zip'),
+                 'xlsx': ('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'HydroGrid_tables_blank.xlsx'),
+                 'xlsx-hg001': ('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'HydroGrid_tables_HG-001.xlsx'),
+                 'dictionary': ('text/markdown; charset=utf-8', 'HG-PDS_v1_data_dictionary.md')}
+
+
+@app.get("/pds/packages/{kind}")
+def pds_package(kind: str):
+    """Templates, the HG-001 export, the HG-003 design kit, invalid fixtures and the data dictionary."""
+    from .pds.kits import package
+    if kind not in PACKAGE_TYPES:
+        raise HTTPException(status_code=404, detail='unknown package')
+    media, name = PACKAGE_TYPES[kind]
+    return Response(package(kind), media_type=media, headers={'Content-Disposition': f'attachment; filename="{name}"'})

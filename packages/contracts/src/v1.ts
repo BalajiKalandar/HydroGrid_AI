@@ -6,8 +6,10 @@ export const quality = z.enum(["good", "suspect", "bad", "missing", "estimated",
 export const mode = z.enum(["water_priority", "grid_priority", "hybrid", "manual"]);
 export const unit = z.enum(["m3", "m3/s", "mm", "m", "Pa", "W", "Wh", "V", "A", "Hz", "W/m2", "degC", "fraction", "mm/s", "mg/L"]);
 export const utc = z.string().datetime();
+/** Project Studio: case IDs are project codes (HG-001 is the built-in project). */
+export const caseId = z.string().regex(/^[A-Z]{2,4}-\d{3}$/);
 export const recordEnvelope = z.object({
-  schema_version: schemaVersion, dataset_version: z.string().min(1), case_id: z.literal("HG-001"),
+  schema_version: schemaVersion, dataset_version: z.string().min(1), case_id: caseId,
   scenario_id: z.string().regex(/^SCN-\d{3}$/), simulation_run_id: z.string().uuid(),
   asset_id: z.string().uuid(), step_index: z.number().int().nonnegative(), timestamp_utc: utc,
   provenance: origin,
@@ -15,7 +17,8 @@ export const recordEnvelope = z.object({
 export const metricRecord = recordEnvelope.extend({metric_code:z.string().min(1),value:z.number().finite().nullable(),unit,quality_flag:quality})
   .refine(v => v.value !== null || v.quality_flag === "missing", "Null values require missing quality")
   .refine(v => v.quality_flag !== "missing" || v.value === null, "Missing quality requires null value");
-export const scenarioId = z.enum(["SCN-001","SCN-002","SCN-003","SCN-004","SCN-005","SCN-006","SCN-007","SCN-008","SCN-009","SCN-010"]);
+/** Scenario template IDs: HG-001 ships SCN-001…SCN-010; project kits define their own (SCN-nnn). */
+export const scenarioId = z.string().regex(/^SCN-\d{3}$/);
 export const runRequest = z.object({
   schema_version:schemaVersion, scenario_id:scenarioId, dispatch_mode:mode,
   duration_hours:z.number().int().min(1).max(72), start_utc:utc,
@@ -35,9 +38,9 @@ export const geometry = z.discriminatedUnion("type", [
 ]);
 export const port = z.object({port_id:z.string().min(1),domain:z.enum(["hydraulic","electrical","mechanical","monitoring"])}).strict();
 export const asset = z.object({
-  asset_id:z.string().uuid(),asset_code:z.string().regex(/^HG001-P[1-4]-[A-Z]{3}\d{3}$/),case_id:z.literal("HG-001"),
+  asset_id:z.string().uuid(),asset_code:z.string().regex(/^HG001-P[1-4]-[A-Z]{3}\d{3}$/),case_id:caseId,
   phase_id:z.number().int().min(1).max(4),parent_asset_id:z.string().uuid().nullable(),asset_type:z.string().min(1),name:z.string().min(1),
-  geometry, horizontal_crs:z.literal("EPSG:32643"),elevation_m:z.number().finite(),vertical_datum_id:z.literal("HG001-VD-01"),
+  geometry, horizontal_crs:z.string().regex(/^EPSG:\d{4,5}$/),elevation_m:z.number().finite(),vertical_datum_id:z.string().min(1),
   design_parameters:z.record(z.union([z.number().finite(),z.string(),z.boolean()])),criticality:z.enum(["low","medium","high","critical"]),
   model_ref:z.string().nullable(),simulation_ref:z.string().nullable(),provenance:origin,schema_version:schemaVersion,dataset_version:z.string().min(1),ports:z.array(port),
 }).strict();
@@ -113,7 +116,7 @@ export const simulationSummary = z.object({
   hydraulic:hydraulicSummary.optional(),
 }).strict();
 export const simulationResult = z.object({
-  schema_version:schemaVersion,case_id:z.literal("HG-001"),dataset_version:z.string().min(1),simulation_run_id:z.string().uuid(),
+  schema_version:schemaVersion,case_id:caseId,dataset_version:z.string().min(1),simulation_run_id:z.string().uuid(),
   status:z.literal("valid"),provenance:z.literal("calculated"),scenario_id:scenarioId,scenario_name:z.string().min(1),dispatch_mode:mode,
   manual_pump_fraction:z.number().min(0).max(1).nullable(),start_utc:utc,end_utc:utc,duration_hours:z.number().int().min(1).max(72),
   step_seconds:z.literal(3600),request:z.record(z.unknown()),engine_version:z.string().min(1),code_sha256:sha256,
@@ -174,7 +177,7 @@ export type Anomaly = z.infer<typeof anomaly>;
 
 export const inspectionItem = z.object({
   image:z.object({
-    image_id:z.string().uuid(),inspection_id:z.string().uuid(),asset_id:z.string().uuid(),asset_code:assetCode,case_id:z.literal("HG-001"),
+    image_id:z.string().uuid(),inspection_id:z.string().uuid(),asset_id:z.string().uuid(),asset_code:assetCode,case_id:caseId,
     scenario_id:z.string().nullable(),simulation_run_id:z.string().uuid().nullable(),timestamp_utc:utc,image_type:z.enum(["RGB","thermal","aerial"]),
     width_px:z.number().int().positive(),height_px:z.number().int().positive(),media_type:z.literal("image/png"),
     camera_parameters:z.record(z.unknown()),generation_method:z.string().min(1),source_image_id:z.string().uuid().nullable(),
@@ -324,6 +327,8 @@ export const assistantContext = z.object({
 /** Public request. Omit conversation_id to start a conversation; reuse the returned one for follow-ups. */
 export const assistantAskRequest = z.object({
   question:z.string().trim().min(1).max(2000), conversation_id:z.string().uuid().optional(), context:assistantContext.default({}),
+  /** Project Studio: the active project; a run in context must belong to it. Defaults to the built-in HG-001 project. */
+  project_id:z.string().uuid().optional(),
 }).strict();
 export const assistantScope = z.object({
   simulation_run_id:z.string().uuid().nullable(), step_index:z.number().int().nonnegative().nullable(), asset_code:assetCode.nullable(),
@@ -365,4 +370,5 @@ export type CentralAnswer = z.infer<typeof centralAnswer>;
 export const assistantAskInternal = z.object({
   question:z.string().min(1).max(2000), conversation_id:z.string().uuid(), turn_index:z.number().int().nonnegative(),
   context:assistantContext, history:z.array(z.object({question:z.string(),intents:z.array(z.string()),scope:z.record(z.unknown())}).strict()).max(6),
+  project_id:z.string().uuid().optional(), version_id:z.string().uuid().nullable().optional(), builtin:z.boolean().optional(),
 }).strict();

@@ -6,7 +6,8 @@ import pvlib
 from .config import read_config
 
 def rng(name):
-    seed=int.from_bytes(hashlib.sha256(('1001/'+name).encode()).digest()[:8],'little')
+    base=read_config('config/weather.json').get('seed',1001)
+    seed=int.from_bytes(hashlib.sha256((f'{base}/'+name).encode()).digest()[:8],'little')
     return np.random.Generator(np.random.PCG64(seed))
 
 def weather(year):
@@ -18,7 +19,7 @@ def weather(year):
         storm=r.gamma(.8,1,len(idx))*(r.random(len(idx))<(.30 if 6<=month<=9 else .08))
         if storm.sum()==0: storm[0]=1
         rain[idx]=target*storm/storm.sum()
-    location=pvlib.location.Location(geo['anchor_lon_lat'][1],geo['anchor_lon_lat'][0],altitude=600,tz='UTC')
+    location=pvlib.location.Location(geo['anchor_lon_lat'][1],geo['anchor_lon_lat'][0],altitude=geo.get('solar_site_altitude_m',600),tz='UTC')
     midpoint=t+pd.Timedelta(minutes=30)
     pos=location.get_solarposition(midpoint)
     clear=location.get_clearsky(midpoint,model='ineichen')
@@ -28,7 +29,8 @@ def weather(year):
     irradiance=pvlib.irradiance.erbs(ghi,pos.apparent_zenith.to_numpy(),midpoint.dayofyear.to_numpy())
     night=pos.apparent_zenith.to_numpy()>=90
     dni=np.where(night,0,irradiance['dni']); dhi=np.where(night,0,irradiance['dhi']); ghi=np.where(night,0,ghi)
-    poa=pvlib.irradiance.get_total_irradiance(10,180,pos.apparent_zenith.to_numpy(),pos.azimuth.to_numpy(),dni,ghi,dhi)['poa_global']
+    sol=read_config('case.json')['solar']
+    poa=pvlib.irradiance.get_total_irradiance(sol['tilt_deg'],sol['azimuth_deg'],pos.apparent_zenith.to_numpy(),pos.azimuth.to_numpy(),dni,ghi,dhi)['poa_global']
     hour=(t.hour.to_numpy()+6)%24
     temp=24+4*np.sin(2*np.pi*(t.dayofyear.to_numpy()-50)/365)+5*np.sin(2*np.pi*(hour-9)/24)-np.minimum(rain,8)*.2
     rh=np.clip(65+rain*3+15*np.cos(2*np.pi*hour/24),35,100)
@@ -67,7 +69,8 @@ def forcing():
     hydro_config=read_config('config/hydrology.json')
     areas=np.array(geo['subcatchment_area_targets_m2']);factors=np.array(wcfg['subcatchment_rain_factors'])
     factors/=np.average(factors,weights=areas)
-    state=(np.full(5,75.),np.full(5,50.),np.zeros(5))
+    n=len(areas)
+    state=(np.full(n,75.),np.full(n,50.),np.zeros(n))
     warm=weather(2024)
     for row in warm.itertuples(index=False):
         state,*_=hydrology_step(row.rainfall_mm*factors,row.reference_et_mm,state,hydro_config)
@@ -76,7 +79,7 @@ def forcing():
     for step,row in enumerate(w.itertuples(index=False)):
         rainfall=row.rainfall_mm*factors
         state,discharge,eta,deep,residual=hydrology_step(rainfall,row.reference_et_mm,state,hydro_config)
-        for i in range(5):
+        for i in range(n):
             volume=float(discharge[i]*areas[i]/1000)
             records.append(dict(step_index=step,timestamp_utc=row.timestamp_utc,subcatchment_id=f'SCT{i+1:03}',rainfall_mm=float(rainfall[i]),runoff_m3=volume,
                 actual_et_mm=float(eta[i]),deep_loss_mm=float(deep[i]),soil_mm=float(state[0][i]),groundwater_mm=float(state[1][i]),routing_mm=float(state[2][i]),residual_mm=float(residual[i]),provenance='calculated'))

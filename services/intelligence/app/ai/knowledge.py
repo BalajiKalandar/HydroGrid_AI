@@ -9,9 +9,10 @@ LEXICAL_MODELS = {'hashing-lexical-v1'}
 
 
 class HttpKnowledge:
-    def __init__(self, base_url, timeout=90):
+    def __init__(self, base_url, timeout=90, project_id=None):
         # The first search after a deployment may build the index (about 30-40 s on CPU).
-        self.base, self.timeout = base_url.rstrip('/'), timeout
+        # project_id: a Project Studio project; the approved corpus belongs to HG-001 and is not used for it.
+        self.base, self.timeout, self.project_id = base_url.rstrip('/'), timeout, project_id
 
     def search(self, query, k=5, phases=None, source_types=None, include_superseded=False):
         params = {'q': query[:500], 'k': k, 'include_superseded': str(bool(include_superseded)).lower()}
@@ -19,6 +20,8 @@ class HttpKnowledge:
             params['phases'] = ','.join(phases)
         if source_types:
             params['source_types'] = ','.join(source_types)
+        if self.project_id:
+            params['project_id'] = str(self.project_id)
         url = f"{self.base}/api/knowledge/search?{urllib.parse.urlencode(params)}"
         with urllib.request.urlopen(url, timeout=self.timeout) as response:
             body = json.load(response)

@@ -61,8 +61,9 @@ def observable_run(run):
 class HttpEvidence:
     """Reads validated, persisted evidence from the API service (internal REST)."""
 
-    def __init__(self, base_url, timeout=30):
-        self.base, self.timeout = base_url.rstrip('/'), timeout
+    def __init__(self, base_url, timeout=30, version_id=None):
+        # version_id: a Project Studio twin version; None means the built-in HG-001 registry.
+        self.base, self.timeout, self.version_id = base_url.rstrip('/'), timeout, version_id
 
     def _get(self, path, **query):
         q = {k: v for k, v in query.items() if v is not None}
@@ -75,8 +76,12 @@ class HttpEvidence:
     def anomalies(self, run_id): return self._get(f'/api/runs/{run_id}/anomalies')
     def observations(self, run_id, asset_code, metric=None): return self._get(f'/api/runs/{run_id}/observations', asset_code=asset_code, metric_code=metric)
     def comparisons(self, run_id): return self._get(f'/api/runs/{run_id}/comparisons')
-    def inspections(self, asset_code=None): return self._get('/api/inspection/images', asset_code=asset_code)
-    def graph(self): return self._get('/api/registry/graph')
+    def inspections(self, asset_code=None):
+        # Inspection imagery exists only for the built-in HG-001 case; project twins have none.
+        return [] if self.version_id else self._get('/api/inspection/images', asset_code=asset_code)
+
+    def graph(self):
+        return self._get(f'/api/versions/{self.version_id}/graph') if self.version_id else self._get('/api/registry/graph')
     def steps(self, run_id): return self._get(f'/api/runs/{run_id}/steps', **{'from': 0, 'to': 71})
 
     def forecast(self, run_id, step):

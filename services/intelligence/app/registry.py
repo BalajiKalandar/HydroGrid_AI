@@ -2,15 +2,29 @@
 import math
 from uuid import UUID,uuid5
 from shapely.geometry import Point,Polygon,mapping,shape
-from .config import load_case,read_config
+from .config import load_case,read_config,active_bundle,bundle_key
 from .geography import utm,terrain,CENTERS,catchments,basin_radius,exchange
 
 NAMESPACE=UUID(read_config('geography.json')['uuid_namespace'])
 VERSION='HG001-assets-v1.0.0'
+_NS={}
 
-def identity(key): return str(uuid5(NAMESPACE,'HG-001/'+key))
+def identity(key):
+    """Stable UUIDv5 per (project namespace, case, slot code); the built-in HG-001 identities are unchanged."""
+    k=bundle_key()
+    if k not in _NS:
+        geo=read_config('geography.json'); _NS[k]=(UUID(geo['uuid_namespace']),geo.get('case_id','HG-001'))
+    ns,case=_NS[k]
+    return str(uuid5(ns,f'{case}/'+key))
 
 def registry():
+    b=active_bundle()
+    if b is not None:
+        r=read_config('registry.json')
+        return r['assets'],r['connections'],r['sensors']
+    return _hg001_registry()
+
+def _hg001_registry():
     c=load_case(); assets=[]; edges=[]
     def add(phase,code,name,x,y,kind='equipment',parent=None,design=None,geom=None):
         full=f'HG001-P{phase}-{code}'

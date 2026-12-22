@@ -4,15 +4,27 @@ Every mode of a comparison reads the same rows, so forcing and initial state are
 Forcing is realized synthetic weather, never a forecast; it is recomputed deterministically (seed 1001).
 """
 from datetime import datetime, timedelta, timezone
-from functools import lru_cache
+from ..config import bundle_key
 from ..forcing import forcing
 
 YEAR_START = datetime(2025, 1, 1, tzinfo=timezone.utc)
 YEAR_END = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
-@lru_cache(maxsize=1)
+_CACHE: dict = {}
+
+
 def annual_forcing():
+    """Per-bundle cache (HG-001 plus a few recent project bundles)."""
+    key = bundle_key()
+    if key not in _CACHE:
+        if len(_CACHE) >= 4:
+            _CACHE.pop(next(k for k in _CACHE if k != 'HG-001'))
+        _CACHE[key] = _annual_forcing()
+    return _CACHE[key]
+
+
+def _annual_forcing():
     weather, hydrology, _ = forcing()
     inflow = hydrology.groupby('step_index', sort=True).runoff_m3.sum().to_numpy()
     columns = ['timestamp_utc', 'rainfall_mm', 'temperature_c', 'wind_m_s', 'poa_w_m2', 'open_water_evap_mm']

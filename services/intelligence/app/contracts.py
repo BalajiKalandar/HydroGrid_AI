@@ -22,7 +22,7 @@ def require_utc(value: str):
 class Envelope(Contract):
     schema_version: Literal['1.0.0']
     dataset_version: str = Field(min_length=1)
-    case_id: Literal['HG-001']
+    case_id: str = Field(pattern=r'^[A-Z]{2,4}-\d{3}$')
     scenario_id: str = Field(pattern=r'^SCN-\d{3}$')
     simulation_run_id: UUID
     asset_id: UUID
@@ -49,7 +49,7 @@ class MetricRecord(Envelope):
 
 class RunRequest(Contract):
     schema_version: Literal['1.0.0']
-    scenario_id: Literal['SCN-001','SCN-002','SCN-003','SCN-004','SCN-005','SCN-006','SCN-007','SCN-008','SCN-009','SCN-010']
+    scenario_id: str = Field(pattern=r'^SCN-\d{3}$')  # project bundles define their own scenario templates
     dispatch_mode: Mode
     duration_hours: int = Field(ge=1, le=72, strict=True)
     start_utc: str
@@ -106,15 +106,15 @@ class Port(Contract):
 class Asset(Contract):
     asset_id: UUID
     asset_code: str = Field(pattern=r'^HG001-P[1-4]-[A-Z]{3}\d{3}$')
-    case_id: Literal['HG-001']
+    case_id: str = Field(pattern=r'^[A-Z]{2,4}-\d{3}$')
     phase_id: int = Field(ge=1,le=4,strict=True)
     parent_asset_id: UUID | None
     asset_type: str = Field(min_length=1)
     name: str = Field(min_length=1)
     geometry: PointGeometry | LineGeometry | PolygonGeometry
-    horizontal_crs: Literal['EPSG:32643']
+    horizontal_crs: str = Field(pattern=r'^EPSG:\d{4,5}$')
     elevation_m: FiniteFloat
-    vertical_datum_id: Literal['HG001-VD-01']
+    vertical_datum_id: str = Field(min_length=1)
     design_parameters: dict[str,FiniteFloat|str|bool]
     criticality: Literal['low','medium','high','critical']
     model_ref: str | None
