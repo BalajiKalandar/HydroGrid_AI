@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Bot, ChevronsLeft, ChevronsRight, Droplets, Globe, Network, Scale, Waves, Zap, type LucideIcon } from 'lucide-react';
 import './style.css';
 import { useApp, type ScreenId } from './store.ts';
-import { useAnomalies, useReady } from './api.ts';
+import { useAcknowledgements, useAnomalies, useReady } from './api.ts';
 import { RunBar, StepTimeline } from './components/RunBar.tsx';
 import { AuthGate, UserChip } from './components/Auth.tsx';
 import { Status } from './components/ui.tsx';
@@ -47,6 +47,8 @@ function App() {
   const { screen, setScreen, navCollapsed, toggleNav, runId, step } = useApp();
   const ready = useReady();
   const anomalies = useAnomalies(runId);
+  const acks = useAcknowledgements(runId);
+  const unacked = (anomalies.data ?? []).filter(a => !acks.data?.some(k => k.anomaly_id === a.anomaly_id)).length;
   const alarmsByPhase = useMemo(() => {
     const out: Record<number, number> = {};
     for (const a of activeAt(anomalies.data ?? [], step)) out[a.phase_id] = (out[a.phase_id] ?? 0) + 1;
@@ -68,6 +70,7 @@ function App() {
             {ready.data?.ready ? <Status kind="ok">API ready</Status>
               : <Status kind={ready.isLoading ? 'info' : 'alarm'}>{ready.isLoading ? 'Connecting…' : 'API not ready'}</Status>}
             <Status kind="warn">Simulated · no actuation</Status>
+            {unacked > 0 && <Status kind="alarm">{unacked} alarm{unacked > 1 ? 's' : ''} not acknowledged</Status>}
           </div>
         </div>
         <div className="flex items-center gap-3"><RunBar /><UserChip /></div>
