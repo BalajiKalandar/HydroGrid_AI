@@ -375,3 +375,11 @@ docker compose -p hydrogrid-fe-visual -f tools/visual-check/compose.yaml run --r
 - **Hourly mode schedule** (Operations forecast panel): 24 cells, one per forecast hour, coloured *and* labelled by mode;
   hours that differ from the base fixed mode are outlined. Totals, "requires human approval" and "not executable" badges.
   Hidden when the backend sends no `schedule` (e.g. manual forecasts).
+
+## What-if events in the new-run form (2026-12-22)
+
+- **New run → What-if events**: add up to six events on top of the chosen scenario (turbine/return-pump trip, grid
+  outage, distribution transformer outage, MZN001 leak with rate). Type, asset, start hour, duration and leak rate are
+  edited inline; problems the engine would reject (outside the run, wrong asset, overlap with another or the scenario's
+  own event, leak rate) are listed and block submit. Rules live in `lib/customEvents.ts` (node:test covered).
+- The run selector shows "+n what-if"; "Rerun with verification" keeps the custom events.

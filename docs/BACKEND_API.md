@@ -69,6 +69,14 @@ reported breaches, not actions; never present them as corrected.
 ## B3b hydraulic verification — optional request flag, additive
 
 `POST /api/runs` accepts `"hydraulic_network": true` (strict boolean; combinable with `ac_load_flow`).
+
+**What-if events.** `POST /api/runs` also accepts `extra_events`: up to six `PhysicalEvent` objects
+(`event_type`, `target_asset_code`, `start_offset_h`, `duration_h`, `parameters`) added to the scenario's own events.
+Same rules as scenario events (target prefix per type, TRF002/TRF003 only, `pipeline_leak` needs
+`0 < leak_m3_s <= 0.1`, no other parameters); an event must start inside the run, and may not overlap an event of the
+same type on the same asset (custom or scenario). The run's `scenario_name` gets "+ n custom events", the stored
+`request` keeps `extra_events` (absent when unused), and `GET /api/runs` items carry `custom_events` (count).
+Detectors and their scoring see the custom events as ground truth exactly like scenario events.
 Each step gains `hydraulic` (`transmission` per destination: `flow_m3_s`, `gravity_pressure_m`,
 `required_lift_m`, `pumping_power_w`, `velocity_m_s`; `service` per zone: `pressure_m`, `requested_m3_s`,
 `delivered_m3_s`, `leak_m3_s`; `pumping_power_w` vs `engine_pumping_power_w`; `violations[]`,

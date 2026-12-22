@@ -11,6 +11,7 @@ export function rerunRequest(run: RunDetail, flag: VerificationFlag): RunRequest
     ...(r.dispatch_mode === 'manual' && r.manual_pump_fraction != null ? { manual_pump_fraction: r.manual_pump_fraction } : {}),
     ...(run.request?.ac_load_flow ? { ac_load_flow: true } : {}),
     ...(run.request?.hydraulic_network ? { hydraulic_network: true } : {}),
+    ...(Array.isArray(run.request?.extra_events) && run.request.extra_events.length ? { extra_events: run.request.extra_events as RunRequest['extra_events'] } : {}),
     [flag]: true,
   };
 }

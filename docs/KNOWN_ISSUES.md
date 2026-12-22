@@ -8,6 +8,9 @@ pgvector.
 - **Hourly schedule.** Forecasts carry an advisory hourly mode schedule: each hour tries every automatic mode and
   finishes the day on the best fixed mode (one-step policy rollout). It never ranks worse than that fixed mode, but it
   is not a global optimum, manual fractions are not searched, and it adds about 0.5 s per forecast.
+- **What-if events.** Custom events reuse the five modelled event types only (trips, grid or transformer outage,
+  MZN001 leak); no sensor faults, demand changes or new targets. Forecasts from a what-if run hold only outages known at
+  the cutoff, as for scenario events.
 - **District meters and tanks.** MZN001/IND001 flow is metered downstream of the service tanks (refill excluded,
   tank release included). Before this fix, refill after the SCN-010 outage raised a false leak alarm.
 - Stale M5 notes below: terrain (F6 DEM), Three.js twins (F3), code splitting and inspection/anomaly tabs (M6) are

@@ -24,6 +24,8 @@ export const runRequest = z.object({
   ac_load_flow:z.boolean().optional(),
   /** B3b: opt-in steady-state hydraulic verification of the committed supply on a provisional network. */
   hydraulic_network:z.boolean().optional(),
+  /** What-if: up to six physical events added to the scenario's own; the engine validates targets and overlaps. */
+  extra_events:z.array(z.lazy(()=>physicalEvent)).max(6).optional(),
 }).strict().refine(v=>v.dispatch_mode!=="manual" || v.manual_pump_fraction!==undefined, "Manual mode requires pump fraction");
 export type RunRequest = z.infer<typeof runRequest>;
 export const geometry = z.discriminatedUnion("type", [

@@ -24,7 +24,7 @@ from ..phases.water import pumping as p4pump
 from ..phases.water import storage as p4tank
 from .inputs import window
 from .mapping import interval_end
-from .settings import dispatch_settings, scenarios, require_hour_utc
+from .settings import PhysicalEvent, dispatch_settings, scenarios, require_hour_utc
 from .validation import validate_step, SimulationValidationError
 
 ENGINE_VERSION = 'HG001-engine-m2-1.2.0-dr002'
@@ -89,6 +89,15 @@ def _context(req, scenario=None):
     scenario = scenario or scenarios()[req.scenario_id]
     if scenario.scenario_id != req.scenario_id:
         raise ValueError('Scenario definition does not match request scenario_id')
+    if req.extra_events:
+        extra = [PhysicalEvent.model_validate(e) for e in req.extra_events]
+        for e in extra:
+            for f in scenario.physical_events:
+                if (f.event_type, f.target_asset_code) == (e.event_type, e.target_asset_code) and \
+                        f.start_offset_h < e.start_offset_h + e.duration_h and e.start_offset_h < f.start_offset_h + f.duration_h:
+                    raise ValueError(f'Custom {e.event_type} on {e.target_asset_code} overlaps the scenario\'s own event')
+        scenario = scenario.model_copy(update={'physical_events': [*scenario.physical_events, *extra],
+                                               'name': f'{scenario.name} + {len(extra)} custom event{"s" if len(extra) > 1 else ""}'})
     dt = case['step_seconds']
     rho, g = case['water_density_kg_m3'], case['gravity_m_s2']
     w = case['water']
@@ -558,6 +567,8 @@ def run_simulation(request, scenario=None):
     input_hashes = dict(read_config('manifest.json')['files'])
     code_hash = _code_hash()
     request_doc = req.model_dump()
+    if not request_doc['extra_events']:
+        del request_doc["extra_events"]  # the stored request of an ordinary run keeps its earlier shape
     run_key = canonical_sha256({'request': request_doc, 'scenario': scenario.model_dump(), 'inputs': input_hashes,
                                 'engine': ENGINE_VERSION, 'code': code_hash})
     result = {

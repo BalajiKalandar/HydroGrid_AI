@@ -58,12 +58,27 @@ class RunRequest(Contract):
     ac_load_flow: StrictBool = False
     # B3b: opt-in steady-state hydraulic verification of the committed supply (provisional network); default off.
     hydraulic_network: StrictBool = False
+    # What-if: user-defined physical events added to the scenario's own (same validated event model, max 6).
+    # Stored in the run request (and hashed into its identity) only when present.
+    extra_events: list[dict] = Field(default_factory=list, max_length=6)
 
     @model_validator(mode='after')
     def valid_request(self):
         require_utc(self.start_utc)
         if self.dispatch_mode == 'manual' and self.manual_pump_fraction is None:
             raise ValueError('Manual mode requires pump fraction')
+        from .simulation.settings import PhysicalEvent  # lazy: settings imports this module
+        events = [PhysicalEvent.model_validate(e) for e in self.extra_events]
+        for i, e in enumerate(events):
+            if e.start_offset_h >= self.duration_hours:
+                raise ValueError(f'Event {i + 1} starts after the run ends')
+            allowed = {'leak_m3_s'} if e.event_type == 'pipeline_leak' else set()
+            if set(e.parameters) - allowed:
+                raise ValueError(f'Event {i + 1} has unsupported parameters')
+            for f in events[:i]:
+                if (f.event_type, f.target_asset_code) == (e.event_type, e.target_asset_code) and \
+                        f.start_offset_h < e.start_offset_h + e.duration_h and e.start_offset_h < f.start_offset_h + f.duration_h:
+                    raise ValueError(f'Event {i + 1} overlaps another {e.event_type} on {e.target_asset_code}')
         return self
 
 class PointGeometry(Contract):

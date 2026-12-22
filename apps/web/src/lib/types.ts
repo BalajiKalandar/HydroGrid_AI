@@ -37,6 +37,8 @@ export interface RunListItem {
   event_published_at: string | null; kpis: Kpis;
   /** R5/R9: verification the run requested (false on older API responses). */
   ac_load_flow?: boolean; hydraulic_network?: boolean;
+  /** What-if events added to the scenario (0 on older API responses). */
+  custom_events?: number;
 }
 export interface RunDetail extends RunListItem {
   summary: v1.SimulationResult['summary']; solvers: Record<string, string>; limitations: string[];
