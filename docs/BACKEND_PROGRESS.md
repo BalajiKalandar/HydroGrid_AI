@@ -236,9 +236,100 @@ so the AC model and the simplified capacity rule use the same assumption.
 - Forecasts and comparisons do not request the AC check; no frontend display yet.
 - Network parameters need engineering review before any result is treated as more than illustrative.
 
+## B3b — opt-in hydraulic network verification (2026-12-22)
+
+Branch `feature/backend-hydraulics`, from `main` at `4fe6f61` (PRs #2–#4). The combined `main` was tested
+first: Python 138, API 17, contracts 11, web 9 and the workspace build all passed.
+
+### Implementation
+
+- `RunRequest.hydraulic_network` (strict boolean, default `false`). Default runs are unchanged. It can be
+  combined with `ac_load_flow`.
+- `app/phases/water/hydraulics.py`: WNTR 1.5.0 `WNTRSimulator` (full precision; supports pressure-dependent
+  leaks), two steady-state solves per hour on the flows the simplified ledger already committed:
+  1. Transmission (demand-driven) from gravity sources: the lower reservoir at its start-of-step stage and
+     the two treatment clearwells, to the treatment inlets, the five service-tank inlets and the five
+     agricultural zones. The lift a pump must add at each destination is the shortfall below its required
+     residual pressure; power = ρ·g·Q·lift / the engine's distribution efficiency (0.75).
+  2. Distribution (pressure-dependent demand, pressure-dependent leakage): service tanks as fixed-head
+     sources; MZN001 is a separate low pressure zone, MZN002–004 a looped high zone, IND001 its own tank.
+     A `pipeline_leak` is an orifice at its target zone, sized so the engine's leak flow occurs at 30 m.
+- Reported per step (`hydraulic`): destination flows, gravity pressures, required lifts and pumping
+  power; service-node pressure, requested and delivered flow and leak; violations (`underpressure`,
+  `overpressure` outside 15–40 m, `pressure_deficient_delivery`, `pumping_power_not_served` when the
+  electrical balance shed water-infrastructure load); velocity warnings; and differences from the
+  simplified pumping, delivery and leakage. The run summary gains `hydraulic`; `solvers` names the solver.
+- It never changes the supply ledger or the electrical load. No re-dispatch.
+- Failure handling: non-convergence raises `SimulationValidationError` (`reason: hydraulic_not_converged`);
+  a node-continuity residual, recomputed independently from link flows, above 1e-6 m³/s also rejects the
+  run. No fallback. A missing `wntr` fails loudly.
+- Determinism: `WNTRSimulator` differs in the last bit between runs (~1e-13 m). Outputs are quantised to
+  1 µm of head and 1e-12 m³/s, and a test checks identical output across processes and hash seeds.
+- Dependency: new pinned extra `hydraulics = ["wntr==1.5.0", "six==1.17.0"]`, installed in the image.
+  WNTR 1.5.0 imports `six` without declaring it; without it the import fails.
+
+### Provisional parameters (medium-level decision, documented, not approved)
+
+`data/synthetic/config/water_network.json` (`status: provisional_screening_parameters_not_approved`,
+added to the input manifest). Elevations come from the registry; a test keeps them in sync. Pipe lengths
+are straight lines between registry coordinates. Invented: diameters (0.15–0.4 m), Hazen–Williams C
+(120 raw, 130 treated), tank operating levels (634.5 m low zone, 650 m high zone, 660 m industrial),
+the two municipal pressure zones, required residuals (5 m at treatment inlets, 20 m at irrigation), the
+leak discharge coefficient (0.75) and clearwells at plant ground level. The registry terrain spreads the
+municipal zones over 25.8 m, more than the 15–40 m band allows from one level, hence two zones.
+
+### Findings on the provisional network (synthetic, not accuracy claims) — capacity issue to review
+
+- **Distribution pumping is about 5× the engine's estimate.** The engine prices it at a flat 30 m head.
+  On the registry terrain the lifts are 51–56 m to treatment, 56–82 m to the service tanks and 136–178 m to
+  irrigation. SCN-001 hybrid 48 h: 56.5 MWh hydraulic vs 11.4 MWh simplified, averaging about 1.2 MW
+  against a whole water-infrastructure load category that averages 0.5 MW. The electricity balance
+  therefore under-counts water pumping. This is reported, not changed: fixing it alters demand and
+  capacity assumptions and needs a decision.
+- Nominal municipal pressures 24.4–39.4 m (MZN002 close to the 40 m limit); velocities ≤ 1.0 m/s.
+- SCN-009 leak: leakage grows with pressure (34.7 m at MZN001 vs the 30 m reference), so it exceeds the
+  engine's fixed rate by about 166 m³ over 36 h.
+- SCN-010 grid outage: in the 4 outage hours the ledger still delivers pumped water while the electrical
+  balance sheds water-infrastructure load; reported as `pumping_power_not_served`.
+- Node continuity residual ≈ 1e-18 m³/s. Run time: 0.9 s for 48 h (2.3 s with the AC check too).
+
+### Monitoring test made robust (M6 test, pre-existing fragility)
+
+Simulated sensor noise is seeded from the run ID, which includes the code and input hashes, so any engine
+change redraws it. B3b redrew it and `test_faults_detected_from_observations[SCN-006]` measured a 3 h
+delay against a 2 h limit. Over 200 draws, SCN-006 is within 2 h in 165 (tail to 7 h) and SCN-007 within
+12 h in 197 (tail 30 h); SCN-008 and SCN-010 never vary; recall is 1 and false positives 0 in every
+draw. The test now pins 20 draws independent of the run ID, requires full recall and no false positives
+in each (stricter than before) and applies the unchanged delay limits to the median. The detector was not
+changed.
+
+### Tests
+
+- `tests/test_hydraulics.py` (18): default unchanged; ledger identical with and without the check; flows
+  mapped from the ledger and conserved; gravity pressure, lift and low-zone pressure re-derived by hand
+  with Hazen–Williams; pumping power from flow, lift and efficiency, and the simplified figure equals the
+  engine's `distribution_pumping_w`; nominal band and summary; determinism in-process and across
+  processes and hash seeds; pressure-dependent leak at the target only while active; grid-outage
+  unserved pumping in exactly the outage hours; over/underpressure and deficient delivery; velocity
+  warning; non-convergence and continuity failure reject the run; config validation; elevations match
+  the registry; missing `wntr` fails loudly; strict route flag combined with the AC check.
+- API integration (+1): a hydraulic run persists `hydraulic` per step and in the summary with both
+  solver labels; the supply matches the non-hydraulic run; the leak appears from hour 12; non-boolean 400.
+- Contracts (+1): strict flag and strictly typed `hydraulic` summary.
+- Final isolated Docker run: Python **155 passed**, API integration **18 passed**, contracts **12 passed**,
+  web **9 passed**, workspace build passed.
+
+### Not done / open
+
+- The pumping-energy gap needs a decision: see [DR-001](decisions/DR-001-distribution-pumping-energy.md)
+  (options, evidence and the questions to answer). Until then the energy ledger keeps the 30 m surrogate.
+- Tank levels, transients, water quality and wastewater hydraulics are not simulated; the return pipeline
+  (lower to upper) keeps its quadratic loss model.
+- No re-dispatch, forecasts and comparisons do not request the check, and there is no frontend display.
+
 ## Next milestones
 
 - B1: complete; live Anthropic inference verified 2026-12-22 (`claude-sonnet-5-5`).
 - B2: complete 2026-12-22 (fixed-mode advisory ranking; no optimal hourly schedule).
 - B3a: AC load-flow verification complete 2026-12-22 (opt-in, reports breaches, no re-dispatch).
-- B3b: opt-in WNTR hydraulic solver with independent convergence and mass-balance checks.
+- B3b: hydraulic verification complete 2026-12-22 (opt-in, reports breaches, pumping-energy gap escalated).

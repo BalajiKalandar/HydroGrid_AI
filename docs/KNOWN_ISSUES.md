@@ -17,6 +17,17 @@ Open: persistence-based synthetic assumptions, no skill evaluation or prediction
 hourly schedule, no frontend view, large response (full engineering trace). Evaporation may take upper
 storage slightly below minimum when releases have stopped (consistent with engine validation).
 
+## Backend B3b track — 2026-12-22
+
+Opt-in hydraulic verification is implemented (see BACKEND_PROGRESS.md). Open: pipe sizes, roughness, tank levels,
+pressure zones and residual pressures are provisional, not designed; breaches are reported but not corrected.
+Capacity issue for decision: on the registry terrain, distribution pumping needs 51-178 m of lift and about 5x the
+energy of the 30 m surrogate the electricity balance uses (about 1.2 MW vs a 0.5 MW water-infrastructure
+category); decision pending in docs/decisions/DR-001-distribution-pumping-energy.md. During a grid outage
+the ledger still delivers pumped water while that load is shed. Tank dynamics,
+transients, quality and wastewater hydraulics are not simulated. Fault-detection delay varies with the noise draw
+(SCN-006 over 2 h in 17.5% of 200 draws); the M6 test now checks 20 pinned draws.
+
 ## Backend B3a track — 2026-12-22
 
 Opt-in AC load-flow verification is implemented (see BACKEND_PROGRESS.md). Open: network impedances,
@@ -42,7 +53,7 @@ Product decisions still open: LLM provider for the assistant (deterministic toda
 basemap/terrain credentials; whether to add Three.js equipment views, 24 h forecasting, sensor-fault
 injection and a held-out inspection set before any wider demo. Engineering items from the
 specifications remain provisional (coordinates, lower flood/crest, spill ratings, line/pipe
-parameters, efficiency maps); no pandapower/WNTR solvers [B3a adds an opt-in pandapower AC verification; WNTR still absent]; no authentication or production images.
+parameters, efficiency maps); no pandapower/WNTR solvers [B3a adds an opt-in pandapower AC verification; B3b an opt-in WNTR hydraulic verification]; no authentication or production images.
 
 - First request after a Docker Desktop restart can be slow (one 17.8 s observation, not
   reproducible warm); prepare the demo before presenting.

@@ -66,5 +66,17 @@ Show AC values as a check on a provisional network, next to (not instead of) the
 import/export, losses and unserved load in KPIs still come from the simplified balance. Violations are
 reported breaches, not actions; never present them as corrected.
 
+## B3b hydraulic verification — optional request flag, additive
+
+`POST /api/runs` accepts `"hydraulic_network": true` (strict boolean; combinable with `ac_load_flow`).
+Each step gains `hydraulic` (`transmission` per destination: `flow_m3_s`, `gravity_pressure_m`,
+`required_lift_m`, `pumping_power_w`, `velocity_m_s`; `service` per zone: `pressure_m`, `requested_m3_s`,
+`delivered_m3_s`, `leak_m3_s`; `pumping_power_w` vs `simplified_pumping_power_w`; `violations[]`,
+`warnings[]`, `delta_vs_simplified`). The summary gains `hydraulic` (`v1.HydraulicSummary`).
+A non-converged solve rejects the run; nothing is persisted.
+
+Show these as a check on a provisional network beside the simplified ledger. KPIs (delivery, shortfall,
+pumping energy) still come from the simplified balance; never present hydraulic values as replacing them.
+
 Backend test API: `http://127.0.0.1:33001`; intelligence: `http://127.0.0.1:38000`.
 Keep the frontend's independent stack until integration; no implicit repointing is required.

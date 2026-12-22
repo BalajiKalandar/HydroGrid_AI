@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_version": "HG001-water-network-v0.1.0-provisional",
+  "provenance": "synthetic_assumed",
+  "status": "provisional_screening_parameters_not_approved",
+  "description": "Representative steady-state hydraulic network used only by the optional hydraulic verification (B3b). Nodes and elevations follow the accepted asset registry (lower reservoir RES002, treatment WTP001/ITP001, service tanks SRV001-005, municipal zones MZN001-004, industry IND001, agricultural zones AZN001-005). Pipe lengths are straight-line distances between registry representative coordinates. Diameters, roughness, tank operating levels, the two municipal pressure zones, required residual pressures, leak discharge coefficient and the pump efficiency are provisional screening assumptions, not designed, surveyed or approved values.",
+  "solver": {
+    "library": "wntr",
+    "simulator": "WNTRSimulator",
+    "continuity_tolerance_m3_s": 1e-06,
+    "pdd_required_pressure_m": 15.0,
+    "pdd_minimum_pressure_m": 0.0,
+    "pdd_pressure_exponent": 0.5
+  },
+  "limits": {"velocity_warning_m_s": 2.0},
+  "leak": {"discharge_coefficient": 0.75, "reference_pressure_m": 30.0},
+  "transmission": {
+    "note": "Demand-driven solve from gravity sources; the required pump lift at each destination is the shortfall below its required residual pressure.",
+    "sources": {
+      "RES002": {"head": "lower_reservoir_stage", "elevation_m": 524.588},
+      "WTP001_CW": {"head": "fixed", "elevation_m": 581.5, "head_m": 581.5, "note": "Municipal clearwell at plant ground level (provisional)"},
+      "ITP001_CW": {"head": "fixed", "elevation_m": 583.9, "head_m": 583.9, "note": "Industrial clearwell at plant ground level (provisional)"}
+    },
+    "destinations": {
+      "WTP001_IN": {"source": "RES002", "flow": "municipal_withdrawal", "elevation_m": 581.5, "length_m": 1640.0, "diameter_m": 0.35, "hazen_williams_c": 120.0, "required_residual_m": 5.0},
+      "ITP001_IN": {"source": "RES002", "flow": "industrial_withdrawal", "elevation_m": 583.9, "length_m": 1769.0, "diameter_m": 0.3, "hazen_williams_c": 120.0, "required_residual_m": 5.0},
+      "SRV001_IN": {"source": "WTP001_CW", "flow": "municipal_treated", "share": 0.25, "elevation_m": 598.0, "length_m": 1100.0, "diameter_m": 0.2, "hazen_williams_c": 130.0, "required_residual_m": 36.5},
+      "SRV002_IN": {"source": "WTP001_CW", "flow": "municipal_treated", "share": 0.25, "elevation_m": 608.8, "length_m": 1421.0, "diameter_m": 0.2, "hazen_williams_c": 130.0, "required_residual_m": 41.2},
+      "SRV003_IN": {"source": "WTP001_CW", "flow": "municipal_treated", "share": 0.25, "elevation_m": 613.0, "length_m": 2100.0, "diameter_m": 0.2, "hazen_williams_c": 130.0, "required_residual_m": 37.0},
+      "SRV004_IN": {"source": "WTP001_CW", "flow": "municipal_treated", "share": 0.25, "elevation_m": 623.8, "length_m": 2312.0, "diameter_m": 0.2, "hazen_williams_c": 130.0, "required_residual_m": 26.2},
+      "SRV005_IN": {"source": "ITP001_CW", "flow": "industrial_treated", "share": 1.0, "elevation_m": 617.2, "length_m": 2025.0, "diameter_m": 0.3, "hazen_williams_c": 130.0, "required_residual_m": 42.8},
+      "AZN001": {"source": "RES002", "flow": "agricultural_withdrawal", "share": 0.2, "elevation_m": 656.5, "length_m": 6379.0, "diameter_m": 0.4, "hazen_williams_c": 120.0, "required_residual_m": 20.0},
+      "AZN002": {"source": "RES002", "flow": "agricultural_withdrawal", "share": 0.2, "elevation_m": 645.7, "length_m": 6301.0, "diameter_m": 0.4, "hazen_williams_c": 120.0, "required_residual_m": 20.0},
+      "AZN003": {"source": "RES002", "flow": "agricultural_withdrawal", "share": 0.2, "elevation_m": 658.9, "length_m": 6413.0, "diameter_m": 0.4, "hazen_williams_c": 120.0, "required_residual_m": 20.0},
+      "AZN004": {"source": "RES002", "flow": "agricultural_withdrawal", "share": 0.2, "elevation_m": 672.1, "length_m": 6707.0, "diameter_m": 0.4, "hazen_williams_c": 120.0, "required_residual_m": 20.0},
+      "AZN005": {"source": "RES002", "flow": "agricultural_withdrawal", "share": 0.2, "elevation_m": 685.3, "length_m": 7159.0, "diameter_m": 0.4, "hazen_williams_c": 120.0, "required_residual_m": 20.0}
+    }
+  },
+  "distribution": {
+    "note": "Pressure-dependent demand and pressure-dependent leakage. Service tanks are fixed-head sources at their operating level for the hour (tank level dynamics not simulated). Two pressure zones because the registry terrain spreads the municipal zones over 25.8 m.",
+    "tanks": {
+      "SRV001": {"elevation_m": 598.0, "head_m": 634.5, "note": "Low pressure zone (MZN001)"},
+      "SRV002": {"elevation_m": 608.8, "head_m": 650.0, "note": "High pressure zone"},
+      "SRV003": {"elevation_m": 613.0, "head_m": 650.0, "note": "High pressure zone"},
+      "SRV004": {"elevation_m": 623.8, "head_m": 650.0, "note": "High pressure zone"},
+      "SRV005": {"elevation_m": 617.2, "head_m": 660.0, "note": "Industrial"}
+    },
+    "service_nodes": {
+      "MZN001": {"elevation_m": 599.5, "flow": "municipal_service", "share": 0.25, "pressure_band": "municipal"},
+      "MZN002": {"elevation_m": 610.3, "flow": "municipal_service", "share": 0.25, "pressure_band": "municipal"},
+      "MZN003": {"elevation_m": 614.5, "flow": "municipal_service", "share": 0.25, "pressure_band": "municipal"},
+      "MZN004": {"elevation_m": 625.3, "flow": "municipal_service", "share": 0.25, "pressure_band": "municipal"},
+      "IND001": {"elevation_m": 624.7, "flow": "industrial_service", "share": 1.0, "pressure_band": "municipal"}
+    },
+    "pipes": [
+      {"id": "SRV001-MZN001", "from": "SRV001", "to": "MZN001", "length_m": 100.0, "diameter_m": 0.2, "hazen_williams_c": 130.0},
+      {"id": "SRV002-MZN002", "from": "SRV002", "to": "MZN002", "length_m": 100.0, "diameter_m": 0.2, "hazen_williams_c": 130.0},
+      {"id": "SRV003-MZN003", "from": "SRV003", "to": "MZN003", "length_m": 100.0, "diameter_m": 0.2, "hazen_williams_c": 130.0},
+      {"id": "SRV004-MZN004", "from": "SRV004", "to": "MZN004", "length_m": 100.0, "diameter_m": 0.2, "hazen_williams_c": 130.0},
+      {"id": "MZN002-MZN004", "from": "MZN002", "to": "MZN004", "length_m": 1000.0, "diameter_m": 0.15, "hazen_williams_c": 130.0},
+      {"id": "MZN004-MZN003", "from": "MZN004", "to": "MZN003", "length_m": 900.0, "diameter_m": 0.15, "hazen_williams_c": 130.0},
+      {"id": "MZN003-MZN002", "from": "MZN003", "to": "MZN002", "length_m": 1345.0, "diameter_m": 0.15, "hazen_williams_c": 130.0},
+      {"id": "SRV005-IND001", "from": "SRV005", "to": "IND001", "length_m": 500.0, "diameter_m": 0.3, "hazen_williams_c": 130.0}
+    ]
+  }
+}
