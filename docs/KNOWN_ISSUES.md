@@ -121,10 +121,11 @@ parameters, efficiency maps); no pandapower/WNTR solvers; no authentication or p
 
 ## Setup limitations
 
-- pgvector is intentionally absent. The database uses cached PostgreSQL 16 /
-  PostGIS 3.7 Alpine instead of the previous custom Debian build. The old build's
-  HTTP/archive/certificate problems no longer block current startup. Future
-  pgvector support needs a tested image and migration, not a host installation.
+- pgvector 0.8.0 is enabled (ADR 0009): `infrastructure/docker/db.Dockerfile` compiles it from a
+  checksum-pinned source archive on top of the pinned PostGIS 3.7 Alpine image, and API migration 0003
+  creates the extension. The first image build needs network access to Alpine mirrors and GitHub; an
+  offline machine needs the built image transferred. The API will not start on a database without
+  pgvector (migration 0003 fails). Vector-backed RAG itself is still not implemented.
 - Host port 5432 was occupied. HydroGrid PostgreSQL uses 5440; GENGIS uses 5433.
   HydroGrid API uses 3001, avoiding GENGIS's 3000.
 - MinIO works locally with a cached September 2025 release pinned by digest.

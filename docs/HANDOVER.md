@@ -99,7 +99,7 @@ Bash, prefix commands that pass `-w /workspace` with `MSYS_NO_PATHCONV=1`.
 Before M0 the suite had five cases (health plus four baseline conservation
 checks); see the M1 count above. Legacy generation writes 365 daily and 192 hourly synthetic rows into the host
 data/generated bind mount. No real measurements or calibrated accuracy are claimed.
-PostGIS should be installed; vector should not. Adjust psql user/database if
+PostGIS and vector (pgvector 0.8.0, migration 0003, ADR 0009) should both be installed. Adjust psql user/database if
 changed in .env. Database initialization runs only on a fresh volume; later schema
 changes require migrations.
 
@@ -114,7 +114,7 @@ not be used to stop current processes. Use Compose commands to manage this stack
 
 ## Remaining work
 
-pgvector and vector-backed RAG are deferred. Next development, after review, is a
+The pgvector extension is enabled (ADR 0009); vector-backed RAG is not implemented yet. Next development, after review, is a
 small deterministic end-to-end dispatch path with independent water/electricity
 balances and boundary/fault tests. Phase 2 owns allocation; Phase 4 owns pumping;
 Phase 1 receives returns next timestep; Phase 3 supplies demand/export limits.
