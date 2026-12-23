@@ -19,7 +19,7 @@ export function Runner3D({ surface, range }: { surface: HfFields['surface']; ran
     for (let i = 0; i < ni; i++) for (let k = 0; k < nk; k++) {
       pos.push(...P[i][k]);
       const v = (cell(i - 1, k - 1) + cell(i, k - 1) + cell(i - 1, k) + cell(i, k)) / 4;
-      const c = colour((v - range[0]) / (range[1] - range[0] || 1), 'div');
+      const c = colour((v - range[0]) / (range[1] - range[0] || 1), 'seq');
       col.push(c[0] / 255, c[1] / 255, c[2] / 255);
     }
     for (let i = 0; i < ni - 1; i++) for (let k = 0; k < nk - 1; k++) {

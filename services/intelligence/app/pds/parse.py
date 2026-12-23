@@ -32,6 +32,11 @@ for _d in DATASETS:
 _BY_ID = {d['dataset_id']: d['path'] for d in DATASETS if d['format'] == 'table'}
 
 
+# HydroFlow C0.09: optional package extension. Schemas are versioned (hg-pds-hydro 0.1); uploads stay disabled until a
+# sandboxed CAD parser and geometry validation exist. Recognised so that it never breaks a 58-dataset package.
+HYDRO_EXTENSION = '09_hydrodynamics'
+
+
 def kit_path(name):
     """Map an uploaded name or ZIP entry to a catalogue path; documents/images keep their folder path."""
     name = name.replace('\\', '/').lstrip('/')
@@ -362,7 +367,7 @@ def parse_upload(filename, data):
             raise Rejected(f'{base}: ZIP exceeds {LIMITS["max_zip_bytes"] // 2**20} MB')
         if data[:4] != b'PK\x03\x04':
             raise Rejected(f'{base}: not a ZIP archive')
-        out = []
+        out, hydro = [], []
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             _zip_bomb_check(z, base)
             for info in z.infolist():
@@ -375,11 +380,20 @@ def parse_upload(filename, data):
                     raise Rejected(f'{base}: symbolic links are not allowed ({n})')
                 if n.lower().endswith('.zip'):
                     raise Rejected(f'{base}: nested archives are not allowed ({n})')
+                rel = n[len(KIT_ROOT) + 1:] if n.startswith(KIT_ROOT + '/') else n
+                if rel.startswith(HYDRO_EXTENSION + '/'):
+                    hydro.append(rel)       # optional HydroFlow extension: recognised, never parsed or executed
+                    continue
                 try:
                     out.extend(parse_upload(n, z.read(info)))
                 except Rejected as e:
                     out.append({'path': kit_path(n), 'source': n, 'format': 'rejected', 'records': [],
                                 'findings': [finding('L1', 'error', str(e), kit_path(n), action='Fix or remove this file')]})
+        if hydro:
+            out.append({'path': None, 'source': HYDRO_EXTENSION + '/', 'format': 'extension', 'records': [], 'findings': [finding(
+                'L1', 'info', f'Optional {HYDRO_EXTENSION}/ extension recognised ({len(hydro)} file(s)); import is not enabled in this version, '
+                'so the files were not read. The project continues with the baseline turbine model.', None,
+                action='See docs/specifications/project-studio/07-hydrodynamics-extension.md for the versioned schemas')]})
         return out
     if len(data) > LIMITS['max_file_bytes']:
         raise Rejected(f'{base}: exceeds {LIMITS["max_file_bytes"] // 2**20} MB')

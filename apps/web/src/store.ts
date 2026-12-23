@@ -40,6 +40,10 @@ interface AppState {
   comparisonId?: string;
   navCollapsed: boolean;
   setScreen: (screen: ScreenId) => void;
+  /** Deep link into a phase screen tab (e.g. Phase 2 → HydroFlow); PhaseTabs consumes it once. */
+  phaseTab?: string;
+  openPhaseTab: (screen: ScreenId, tab: string) => void;
+  clearPhaseTab: () => void;
   setRun: (runId?: string) => void;
   setStep: (step: number, origin?: StepOrigin) => void;
   setAsset: (assetId?: string) => void;
@@ -70,6 +74,8 @@ export const useApp = create<AppState>(set => ({
   speed: 1,
   navCollapsed: false,
   setScreen: screen => set({ screen }),
+  openPhaseTab: (screen, tab) => set({ screen, phaseTab: tab }),
+  clearPhaseTab: () => set({ phaseTab: undefined }),
   setRun: runId => set(s => ({ runId, step: 0, playing: false, stepOrigin: 'seek', playSession: s.playSession + 1 })),
   setStep: (step, origin = 'seek') => set(s => ({ step: Math.max(0, step), stepOrigin: origin, playSession: origin === 'replay' ? s.playSession + 1 : s.playSession })),
   setAsset: assetId => set({ assetId }),

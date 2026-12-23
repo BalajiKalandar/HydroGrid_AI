@@ -65,7 +65,8 @@ async function upsertCase(pool: pg.Pool, w: Row, user: string | null) {
     ON CONFLICT (case_id) DO UPDATE SET status = EXCLUDED.status, stage = EXCLUDED.stage, reason = EXCLUDED.reason,
       summary = EXCLUDED.summary, case_input_sha256 = EXCLUDED.case_input_sha256, geometry_sha256 = EXCLUDED.geometry_sha256,
       updated_at = now()
-    WHERE hydroflow_cases.status NOT IN ('accepted','rejected','failed','cancelled')`,
+    WHERE hydroflow_cases.status NOT IN ('accepted','rejected','failed','cancelled')
+       OR (EXCLUDED.status = 'queued' AND hydroflow_cases.status IN ('failed','cancelled'))`,  // re-queue after cancel/failure
   [w.case_id, w.tag, JSON.stringify(w.inputs), w.mesh_level, w.iterations, w.status, w.stage ?? null, w.reason ?? null,
     JSON.stringify(summary), w.case_input_sha256 ?? null, w.geometry_sha256 ?? null, user]);
 }
@@ -112,9 +113,9 @@ export function registerHydroflowRoutes(app: Express, deps: Deps & { hydroflow?:
   app.get("/api/hydroflow/cases", route(async (req, res) => {
     const tag = z.enum(["manual", "doe", "verification", "mesh_study"]).optional().parse(req.query.tag);
     const { rows } = await pool.query("SELECT case_id FROM hydroflow_cases WHERE status IN ('queued','running')");
-    await Promise.all(rows.map(r => refresh(r.case_id as string)));
-    const db = (await pool.query(`SELECT * FROM hydroflow_cases ${tag ? "WHERE tag = $1" : ""} ORDER BY created_at DESC`, tag ? [tag] : [])).rows.map(caseRow);
-    const seen = new Set(db.map(c => c.case_id));
+    await Promise.all(rows.map((r: Row) => refresh(r.case_id as string)));
+    const db = (await pool.query(`SELECT * FROM hydroflow_cases ${tag ? "WHERE tag = $1" : ""} ORDER BY created_at DESC`, tag ? [tag] : [])).rows.map((r: Row) => caseRow(r));
+    const seen = new Set(db.map((c: Row) => c.case_id));
     const packed = ref.index().cases.filter(c => !seen.has(c.case_id) && (!tag || c.tag === tag)).map(c => ({ ...c, provenance: "reference_pack" }));
     res.json([...db, ...packed]);
   }));
@@ -184,8 +185,8 @@ export function registerHydroflowRoutes(app: Express, deps: Deps & { hydroflow?:
   }));
   app.get("/api/hydroflow/models", route(async (_req, res) => {
     const db = (await pool.query("SELECT summary, created_at, requested_by FROM hydroflow_models ORDER BY created_at DESC")).rows
-      .map(r => ({ ...(r.summary as Row), created_at: r.created_at, requested_by: r.requested_by, provenance: "surrogate_predicted" }));
-    const seen = new Set(db.map(m => m.model_id));
+      .map((r: Row) => ({ ...(r.summary as Row), created_at: r.created_at, requested_by: r.requested_by, provenance: "surrogate_predicted" }));
+    const seen = new Set(db.map((m: Row) => m.model_id));
     res.json([...db, ...ref.index().models.filter(m => !seen.has(m.model_id)).map(m => ({ ...m, provenance: "reference_pack" }))]);
   }));
   /** Precomputed surrogate evaluation on a (Q, opening) grid + CFD points: the hill chart works without the worker. */

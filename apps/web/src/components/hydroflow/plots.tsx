@@ -53,9 +53,10 @@ function useCanvas(draw: (ctx: CanvasRenderingContext2D, w: number, h: number) =
 }
 
 export type PlaneField = 'p_pa' | 'w_m_s' | 'c_m_s';
-/** Blade-to-blade plane (meridional length vs r·θ) of a CFD solution, periodic passage replicated `copies` times. */
-export function PlaneView({ plane, field, blades, copies = 3, vectors = true, range }:
-  { plane: Plane; field: PlaneField; blades: number; copies?: number; vectors?: boolean; range: [number, number] }) {
+/** Blade-to-blade plane of a CFD solution in conformal coordinates (θ across, m' down: flow runs top to bottom),
+ * periodic passage replicated `copies` times. */
+export function PlaneView({ plane, field, blades, copies = 3, vectors = true, range, blade }:
+  { plane: Plane; field: PlaneField; blades: number; copies?: number; vectors?: boolean; range: [number, number]; blade?: [number, number] }) {
   const ref = useCanvas((ctx, W, H) => {
     const v = plane[field];
     const Ni = plane.m.length, Nj = plane.m[0].length;
@@ -75,17 +76,27 @@ export function PlaneView({ plane, field, blades, copies = 3, vectors = true, ra
       const yy = y[i][j] + n * pitch();
       x0 = Math.min(x0, m[i][j]); x1 = Math.max(x1, m[i][j]); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy);
     }
-    const pad = 8, s = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0));
-    const X = (a: number) => pad + (a - x0) * s, Y = (b: number) => H - pad - (b - y0) * s;
-    const [lo, hi] = range, map = field === 'p_pa' ? 'div' : 'seq';
+    // screen x <- theta (y0..y1), screen y <- m' (x0..x1, downstream down), equal scaling (angles preserved)
+    const pad = 8, s = Math.min((W - 2 * pad) / (y1 - y0), (H - 2 * pad) / (x1 - x0));
+    const ox = (W - (y1 - y0) * s) / 2;
+    const P = (mm: number, tt: number): [number, number] => [ox + (tt - y0) * s, pad + (mm - x0) * s];
+    const [lo, hi] = range, map = 'seq';
     for (const n of reps) {
       for (let i = 0; i < Ni - 1; i++) for (let j = 0; j < Nj - 1; j++) {
         const val = (v[i][j] + v[i + 1][j] + v[i + 1][j + 1] + v[i][j + 1]) / 4;
         ctx.fillStyle = css(colour((val - lo) / (hi - lo || 1), map));
         ctx.beginPath();
         const pts: [number, number][] = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
-        pts.forEach(([a, b], k) => { const px = X(m[a][b]), py = Y(y[a][b] + n * pitch()); if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+        pts.forEach(([a, b], k) => { const [px, py] = P(m[a][b], y[a][b] + n * pitch()); if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
         ctx.closePath(); ctx.fill(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 0.6; ctx.stroke();
+      }
+      if (blade) {   // blade camber line: the j = 0 boundary (half a cell below the first cell centre), LE..TE
+        ctx.strokeStyle = '#0b1220'; ctx.lineWidth = 2.5; ctx.beginPath();
+        for (let i = blade[0]; i <= Math.min(blade[1], Ni - 1); i++) {
+          const yb = y[i][0] - (y[i][1] - y[i][0]) / 2 + n * pitch();
+          const [px, py] = P(m[i][0], yb); if (i === blade[0]) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
       }
       if (vectors) {
         ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1;
@@ -94,7 +105,7 @@ export function PlaneView({ plane, field, blades, copies = 3, vectors = true, ra
         for (let i = 0; i < Ni; i++) for (let j = 0; j < Nj; j++) wmax = Math.max(wmax, Math.hypot(wm[i][j], wt[i][j]));
         const L = 14 / wmax;
         for (let i = 1; i < Ni; i += Math.max(1, Math.round(Ni / 22))) for (let j = 1; j < Nj; j += Math.max(1, Math.round(Nj / 6))) {
-          const px = X(m[i][j]), py = Y(y[i][j] + n * pitch()), dx = wm[i][j] * L, dy = -wt[i][j] * L;
+          const [px, py] = P(m[i][j], y[i][j] + n * pitch()), dx = wt[i][j] * L, dy = wm[i][j] * L;
           ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + dx, py + dy); ctx.stroke();
           const a = Math.atan2(dy, dx);
           ctx.beginPath(); ctx.moveTo(px + dx, py + dy);
@@ -104,7 +115,7 @@ export function PlaneView({ plane, field, blades, copies = 3, vectors = true, ra
         }
       }
     }
-  }, [plane, field, blades, copies, vectors, range[0], range[1]]);
+  }, [plane, field, blades, copies, vectors, range[0], range[1], blade?.[0], blade?.[1]]);
   return <canvas ref={ref} className="h-[340px] w-full rounded-md bg-[#0b1220]" role="img"
     aria-label={`Blade-to-blade plane at ${Math.round(plane.span * 100)} % span, ${field}`} />;
 }

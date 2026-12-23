@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
-import { Boxes, MessageSquareText, Volume2, X } from 'lucide-react';
+import { Boxes, MessageSquareText, Volume2, Waves, X } from 'lucide-react';
 import { useAsset, useAssets, useSourceIds } from '../api.ts';
 import { TWIN_TITLE, twinKindFor } from '../lib/twins.ts';
 import { Twin } from './twins/Twin.tsx';
@@ -42,7 +42,7 @@ export function liveValues(code: string, s: Step): [string, string][] {
 }
 
 export function AssetPanel({ step }: { step?: Step }) {
-  const { assetId, setAsset, askAi, step: hour } = useApp();
+  const { assetId, setAsset, askAi, openPhaseTab, step: hour } = useApp();
   const assets = useAssets();
   const detail = useAsset(assetId);
   const feature = assets.data?.features.find(f => f.id === assetId);
@@ -71,6 +71,8 @@ export function AssetPanel({ step }: { step?: Step }) {
         ['Sensors', detail.data ? (detail.data.sensors.map(s => s.metric_code).join(', ') || 'none') : '…'],
       ]} />
       {kind && step && <Button className="mt-3 w-full" variant="outline" onClick={() => setTwinOpen(true)}><Boxes size={14} /> Open 3D twin · {TWIN_TITLE[kind]}</Button>}
+      {/^HG001-P2-TRB00[1-4]$/.test(p.asset_code) && <Button className="mt-2 w-full" variant="outline" onClick={() => openPhaseTab('generation', 'HydroFlow')}>
+        <Waves size={14} /> HydroFlow CFD lab (synthetic reference runner)</Button>}
       <AuditionButton code={p.asset_code} />
       <Button className="mt-2 w-full" variant="outline" onClick={() => askAi(`What is the state of ${p.asset_code} at hour ${hour + 1}, what does it depend on, and is anything abnormal?`)}>
         <MessageSquareText size={14} /> Ask Central AI about this asset</Button>

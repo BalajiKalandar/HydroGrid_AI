@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Activity, AlertTriangle, Camera, ClipboardCheck, ListChecks, type LucideIcon } from 'lucide-react';
 import { useApp } from '../store.ts';
 import { useAnomalies, useSteps } from '../api.ts';
@@ -19,7 +19,13 @@ export type ExtraTab = { id: string; icon: LucideIcon; render: () => ReactNode }
 
 /** extra: phase-specific tabs after the common four (e.g. Phase 2 HydroFlow). */
 export function PhaseTabs({ phase, title, monitoring, badges, extra = [] }: { phase: PhaseId; title: string; monitoring: ReactNode; badges?: ReactNode; extra?: ExtraTab[] }) {
-  const [tab, setTab] = useState<string>('Monitoring');
+  const want = useApp(s => s.phaseTab), clearPhaseTab = useApp(s => s.clearPhaseTab);
+  const [tab, setTab] = useState<string>(() => (want && extra.some(x => x.id === want) ? want : 'Monitoring'));
+  useEffect(() => {
+    if (!want) return;
+    if ([...TABS, ...extra].some(x => x.id === want)) setTab(want);
+    clearPhaseTab();
+  }, [want, extra, clearPhaseTab]);
   const { runId, step } = useApp();
   const anomalies = useAnomalies(runId);
   const active = activeAt((anomalies.data ?? []).filter(a => a.phase_id === phase), step).length;

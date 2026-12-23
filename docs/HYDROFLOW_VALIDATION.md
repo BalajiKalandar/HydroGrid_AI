@@ -40,6 +40,33 @@ The pilot ran 1500 iterations (300 first order, then 1200 linearUpwind) on 4 ran
 1. **Reported values became means over the final 200 iterations.** The head was a bounded oscillation with no drift (window means within 0.13 m), and the last-iteration value (56.00 m) sat above every window mean, so a single sample was biased. Half the peak-to-peak range is now reported as the iterative uncertainty.
 2. **Stage-2 numerics were damped** (p relaxation 0.3 → 0.2, U/k/ω 0.6 → 0.5, p relTol 0.01 → 0.001) to reduce the oscillation. This change was decided before re-running the pilot.
 
-## G2 re-pilot
+## G2 re-pilot (same point, damped stage 2, through API → worker)
 
-Pending (running at the time of writing); results are appended below when available.
+Case `r-303ba99d1416`: Q 13 m³/s, opening 0.56, L0, 1500 iterations, 4 ranks, wall time 315 s, running as the non-root worker user.
+
+| Quantity | Value |
+|---|---|
+| Runner head (mean, final 200) | 56.02 m (iterative half-range 0.06 %) |
+| Torque | 165.8 kN·m (iterative half-range 0.03 %) |
+| Shaft power | 6.51 MW |
+| Runner hydraulic efficiency | **0.913** |
+| Head stability / torque stability | 0.11 % / 0.07 % (gate 0.5 %): pass |
+| Mass imbalance / Euler gap | 0.019 % / 1.4 %: pass |
+| Final initial residuals | U ≈ 4e-4, p 2.7e-2, k 1.2e-4, ω 7e-5 (pilot: U ≈ 4e-3, p 0.11) |
+| Cavitation screening margin | +40.0 kPa |
+
+**Outcome: accepted.**
+
+Finding: the efficiency moved from 0.904 (rejected pilot) to 0.913, which is 0.9 pp. The residuals fell by about an order of magnitude, so the first run was not iteratively converged, and its 0.9 pp difference was iterative error. That alone is the same size as the surrogate's 1 pp target. Two further checks follow: the same point at 3000 iterations (iterative convergence) and the L1/L2 mesh study (discretisation).
+
+## Iterative convergence (same point, 3000 iterations)
+
+Case `r-7d4c04cc491a` (wall time 533 s):
+
+| | 1500 it | 3000 it | Difference |
+|---|---|---|---|
+| Runner head (m) | 56.019 | 56.032 | +0.02 % |
+| Torque (kN·m) | 165.85 | 165.88 | +0.02 % |
+| Runner efficiency | 0.913266 | 0.913267 | +0.0001 pp |
+
+With the stage-2 numerics, 1500 iterations is iteratively converged for the design point; the iterative error is negligible against the 1 pp target. The DOE uses 1500 iterations, and each DOE case is still gated individually.

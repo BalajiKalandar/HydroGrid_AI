@@ -1,5 +1,6 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
-import { Box, Brain, Cpu, FlaskConical, Gauge, LineChart, Network, Play, Square, Target, Waves } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Box, Brain, Columns2, Cpu, FileText, FlaskConical, Gauge, LineChart, Network, Play, Square, Target, Waves } from 'lucide-react';
+import { emitAudio } from '../../lib/audioEvents.ts';
 import { errorText } from '../../api.ts';
 import { Badge, Button, Card, Empty, ErrorNote, KeyValues, Segmented, Skeleton, Stat, TABLE } from '../ui.tsx';
 import {
@@ -10,10 +11,11 @@ import { ColourBar, HillChartView, LinePlot, MeridionalView, PlaneView, type Pla
 
 const Runner3D = lazy(() => import('./Runner3D.tsx').then(m => ({ default: m.Runner3D })));
 
-type View = 'overview' | 'cases' | 'flow' | 'model' | 'hill' | 'optimise' | 'units';
+type View = 'overview' | 'cases' | 'flow' | 'compare' | 'model' | 'hill' | 'optimise' | 'units' | 'report';
 const VIEWS: { id: View; label: string }[] = [
   { id: 'overview', label: 'Overview' }, { id: 'cases', label: 'CFD cases' }, { id: 'flow', label: 'Flow field' },
-  { id: 'model', label: 'AI model' }, { id: 'hill', label: 'Hill chart' }, { id: 'optimise', label: 'Optimise' }, { id: 'units', label: 'Multi-unit' },
+  { id: 'compare', label: 'Compare' }, { id: 'model', label: 'AI model' }, { id: 'hill', label: 'Hill chart' }, { id: 'optimise', label: 'Optimise' },
+  { id: 'units', label: 'Multi-unit' }, { id: 'report', label: 'Report' },
 ];
 const MW = (w?: number | null) => (w == null || !Number.isFinite(w) ? '—' : `${(w / 1e6).toFixed(2)} MW`);
 const PCT = (v?: number | null, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(d)} %`);
@@ -34,6 +36,7 @@ export function HydroFlow() {
   const accepted = (cases.data ?? []).filter(c => c.status === 'accepted');
   const selected = caseId ?? accepted.find(c => c.tag !== 'mesh_study')?.case_id;
   const model = models.data?.[0];
+  useJobAudio(cases.data);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -49,10 +52,12 @@ export function HydroFlow() {
       {view === 'overview' && <Overview />}
       {view === 'cases' && <Cases onOpen={id => { setCaseId(id); setView('flow'); }} />}
       {view === 'flow' && <FlowField caseId={selected} cases={accepted} onPick={setCaseId} />}
+      {view === 'compare' && <Compare cases={accepted} />}
       {view === 'model' && <ModelStudio models={models.data ?? []} />}
       {view === 'hill' && (model ? <Hill model={model} cases={cases.data ?? []} /> : <Empty icon={Brain}>No surrogate model yet. Train one in AI model once enough CFD cases are accepted.</Empty>)}
       {view === 'optimise' && (model ? <Optimise model={model} cases={cases.data ?? []} /> : <Empty icon={Target}>Optimisation needs a trained surrogate.</Empty>)}
       {view === 'units' && (model ? <Units model={model} /> : <Empty icon={Network}>Multi-unit allocation needs a trained surrogate.</Empty>)}
+      {view === 'report' && <Report caseId={selected} cases={cases.data ?? []} model={model} />}
     </div>
   );
 }
@@ -149,15 +154,13 @@ function FlowField({ caseId, cases, onPick }: { caseId?: string; cases: HfCase[]
   const range = useMemo<[number, number]>(() => {
     if (!plane) return [0, 1];
     const v = plane[field].flat().sort((a, b) => a - b);
-    const lo = v[Math.floor(v.length * 0.02)], hi = v[Math.floor(v.length * 0.98)];
-    if (field === 'p_pa') { const a = Math.max(Math.abs(lo), Math.abs(hi)); return [-a, a]; }
-    return [lo, hi];
+    return [v[Math.floor(v.length * 0.02)], v[Math.floor(v.length * 0.98)]];
   }, [plane, field]);
   if (!caseId) return <Empty icon={Waves}>No accepted CFD case yet. Run one in CFD cases, or start the worker to load the reference pack.</Empty>;
   if (fields.isLoading) return <Skeleton className="h-80" />;
   if (fields.isError || !fields.data) return <ErrorNote>{errorText(fields.error)}</ErrorNote>;
   const f = fields.data, c = result.data;
-  const pr = f.surface.blade_p_pa.flat(), pa = Math.max(...pr.map(Math.abs));
+  const pr = f.surface.blade_p_pa.flat().sort((a, b) => a - b), bp: [number, number] = [pr[Math.floor(pr.length * 0.02)], pr[Math.floor(pr.length * 0.98)]];
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 text-[13px]">
@@ -174,17 +177,17 @@ function FlowField({ caseId, cases, onPick }: { caseId?: string; cases: HfCase[]
             <Segmented label="Span" value={String(span)} onChange={v => setSpan(+v)} options={f.planes.map((p, i) => ({ id: String(i), label: `${Math.round(p.span * 100)} %` }))} />
             <Segmented label="Field" value={field} onChange={setField} options={[{ id: 'p_pa', label: 'p' }, { id: 'w_m_s', label: '|w|' }, { id: 'c_m_s', label: '|c|' }]} />
           </div>}>
-          {plane && <PlaneView plane={plane} field={field} blades={f.surface.blades} vectors={vectors} range={range} />}
+          {plane && <PlaneView plane={plane} field={field} blades={f.surface.blades} vectors={vectors} range={range} blade={[f.i_le, f.i_te]} />}
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <ColourBar min={range[0] / (field === 'p_pa' ? 1e3 : 1)} max={range[1] / (field === 'p_pa' ? 1e3 : 1)} map={field === 'p_pa' ? 'div' : 'seq'}
+            <ColourBar min={range[0] / (field === 'p_pa' ? 1e3 : 1)} max={range[1] / (field === 'p_pa' ? 1e3 : 1)}
               label={field === 'p_pa' ? 'static p rel. outlet (kPa)' : field === 'w_m_s' ? 'relative velocity (m/s)' : 'absolute velocity (m/s)'} fmt={v => v.toFixed(field === 'p_pa' ? 0 : 1)} />
             <label className="flex items-center gap-1 text-[12px] text-ink-3"><input type="checkbox" checked={vectors} onChange={e => setVectors(e.target.checked)} />relative-velocity vectors</label>
           </div>
-          <p className="mt-1 text-[11px] text-ink-3">Conformal map: horizontal m′ = ∫dm/r, vertical θ (rad); angles are preserved and the blade pitch is 2π/Z. Colour range clipped to the 2–98 % percentiles.</p>
+          <p className="mt-1 text-[11px] text-ink-3">Conformal map: horizontal θ (rad), vertical m′ = ∫dm/r with flow running downward; angles are preserved and the blade pitch is 2π/Z. Dark lines: blades. Colour range clipped to the 2–98 % percentiles.</p>
         </Card>
         <Card icon={Box} title="Runner (3D)" subtitle="Blade surface coloured by solved static pressure">
-          <Suspense fallback={<Skeleton className="h-[380px]" />}><Runner3D surface={f.surface} range={[-pa, pa]} /></Suspense>
-          <div className="mt-2"><ColourBar min={-pa / 1e3} max={pa / 1e3} map="div" label="static p rel. outlet (kPa)" /></div>
+          <Suspense fallback={<Skeleton className="h-[380px]" />}><Runner3D surface={f.surface} range={bp} /></Suspense>
+          <div className="mt-2"><ColourBar min={bp[0] / 1e3} max={bp[1] / 1e3} label="static p rel. outlet (kPa), 2–98 % range" /></div>
         </Card>
         <Card icon={LineChart} title="Blade loading" subtitle="Static pressure on both blade faces along the chord">
           <LinePlot xLabel="chord fraction (LE → TE)" yLabel="p (kPa)" series={f.loading.flatMap((l, i) => {
@@ -379,3 +382,116 @@ const AllocRow = ({ name, a }: { name: string; a: Alloc }) => (
     <td className="tabular-nums">{a.net_head_m.toFixed(2)} m</td><td className="tabular-nums">{a.total_flow_m3_s.toFixed(2)}</td><td className="tabular-nums">{MW(a.electrical_power_w)}</td>
     <td className="tabular-nums">{(a.total_flow_m3_s / a.electrical_power_w * 3.6e9).toFixed(0)} m³</td></tr>
 );
+
+/** Audio bridge: announce confirmed CFD case transitions seen while this tab is open (never the initial load). */
+function useJobAudio(cases?: HfCase[]) {
+  const prev = useRef<Map<string, string> | null>(null);
+  useEffect(() => {
+    if (!cases) return;
+    const now = new Map(cases.map(c => [c.case_id, c.status]));
+    if (prev.current) for (const c of cases) {
+      const before = prev.current.get(c.case_id);
+      if (!before || before === c.status) continue;
+      const status = c.status === 'accepted' ? 'completed' : c.status === 'rejected' || c.status === 'failed' ? 'failed' : c.status === 'cancelled' ? 'cancelled' : null;
+      if (status) emitAudio({ type: 'job.status', job_id: c.case_id, kind: 'hydroflow_cfd', status });
+    }
+    prev.current = now;
+  }, [cases]);
+}
+
+/** Two solved cases side by side on the same field, span and colour range (same mesh level: same registered grid). */
+function Compare({ cases }: { cases: HfCase[] }) {
+  const [a, setA] = useState(cases[0]?.case_id), [b, setB] = useState(cases[1]?.case_id ?? cases[0]?.case_id);
+  const [span, setSpan] = useState(1), [field, setField] = useState<PlaneField>('p_pa');
+  const fa = useHfFields(a), fb = useHfFields(b);
+  const ca = cases.find(c => c.case_id === a), cb = cases.find(c => c.case_id === b);
+  const pa = fa.data?.planes[span], pb = fb.data?.planes[span];
+  const range = useMemo<[number, number]>(() => {
+    const v = [...(pa?.[field].flat() ?? []), ...(pb?.[field].flat() ?? [])].sort((x, y) => x - y);
+    if (!v.length) return [0, 1];
+    return [v[Math.floor(v.length * 0.02)], v[Math.floor(v.length * 0.98)]];
+  }, [pa, pb, field]);
+  if (cases.length < 2) return <Empty icon={Columns2}>Comparison needs at least two accepted CFD cases.</Empty>;
+  const pick = (v: string | undefined, set: (x: string) => void, label: string) => (
+    <label className="flex items-center gap-2">{label}<select value={v} onChange={e => set(e.target.value)} className="rounded border border-line bg-panel-2 px-2 py-1">
+      {cases.map(x => <option key={x.case_id} value={x.case_id}>{x.case_id} · Q {x.inputs.flow_m3_s.toFixed(1)} · o {x.inputs.opening.toFixed(2)} · L{x.mesh_level}</option>)}</select></label>);
+  const rows: [string, (c: HfCase) => number | undefined, (v: number) => string][] = [
+    ['Q (m³/s)', c => c.inputs.flow_m3_s, v => v.toFixed(2)], ['Opening', c => c.inputs.opening, v => v.toFixed(3)],
+    ['Runner head (m)', c => c.performance?.runner_head_m, v => v.toFixed(2)], ['Torque (kN·m)', c => c.performance && c.performance.torque_n_m / 1e3, v => v.toFixed(1)],
+    ['Shaft power (MW)', c => c.performance && c.performance.shaft_power_w / 1e6, v => v.toFixed(3)],
+    ['Runner efficiency (%)', c => c.performance && c.performance.runner_hydraulic_efficiency * 100, v => v.toFixed(2)],
+    ['Loss power (kW)', c => c.performance && c.performance.loss_power_w / 1e3, v => v.toFixed(0)],
+    ['Cavitation margin (kPa)', c => c.cavitation && c.cavitation.margin_pa / 1e3, v => v.toFixed(1)],
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3 text-[13px]">
+        {pick(a, setA, 'A')}{pick(b, setB, 'B')}
+        <Segmented label="Span" value={String(span)} onChange={v => setSpan(+v)} options={[0, 1, 2].map(i => ({ id: String(i), label: `${[10, 50, 90][i]} %` }))} />
+        <Segmented label="Field" value={field} onChange={setField} options={[{ id: 'p_pa', label: 'p' }, { id: 'w_m_s', label: '|w|' }, { id: 'c_m_s', label: '|c|' }]} />
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {[[a, pa, fa.data?.surface.blades], [b, pb, fb.data?.surface.blades]].map(([id, p, z], i) => (
+          <Card key={i} icon={Columns2} title={`${i ? 'B' : 'A'} · ${id}`} subtitle="Same colour range on both sides">
+            {p && z ? <PlaneView plane={p as never} field={field} blades={z as number} range={range} blade={fa.data ? [fa.data.i_le, fa.data.i_te] : undefined} /> : <Skeleton className="h-[340px]" />}
+          </Card>))}
+      </div>
+      <ColourBar min={range[0] / (field === 'p_pa' ? 1e3 : 1)} max={range[1] / (field === 'p_pa' ? 1e3 : 1)}
+        label={field === 'p_pa' ? 'static p rel. outlet (kPa)' : 'velocity (m/s)'} fmt={v => v.toFixed(field === 'p_pa' ? 0 : 1)} />
+      {ca && cb && <Card icon={Gauge} title="Scalar comparison (both CFD solved)">
+        <table className={TABLE}><thead><tr><th>Quantity</th><th>A</th><th>B</th><th>B − A</th></tr></thead>
+          <tbody>{rows.map(([name, f, fmt]) => { const x = f(ca), y = f(cb); return (
+            <tr key={name}><td>{name}</td><td className="tabular-nums">{x == null ? '—' : fmt(x)}</td><td className="tabular-nums">{y == null ? '—' : fmt(y)}</td>
+              <td className="tabular-nums">{x == null || y == null ? '—' : fmt(y - x)}</td></tr>); })}</tbody></table>
+        {ca.mesh_level !== cb.mesh_level && <p className="mt-2 text-[12px] text-warn">Different mesh levels: field planes are not on the same grid; compare scalars only.</p>}
+      </Card>}
+    </div>
+  );
+}
+
+/** Engineering report: case IDs, inputs, hashes, metrics, gates and limitations, exported as Markdown or JSON. */
+function Report({ caseId, cases, model }: { caseId?: string; cases: HfCase[]; model?: HfModel }) {
+  const status = useHfStatus();
+  const result = useHfResult(caseId);
+  const c = cases.find(x => x.case_id === caseId);
+  const md = useMemo(() => {
+    if (!c) return '';
+    const p = c.performance, cap = status.data?.capabilities;
+    const L: string[] = [
+      `# HydroFlow engineering report — case ${c.case_id}`, '',
+      `Generated ${new Date().toISOString()} · runner HG-SYN-F1 (synthetic parametric) · provenance: ${c.provenance}`, '',
+      '## Inputs', `- Discharge Q: ${c.inputs.flow_m3_s} m³/s; guide-vane opening ${c.inputs.opening} (synthetic calibration)`,
+      `- Mesh level L${c.mesh_level}; iterations ${c.iterations}; speed ${cap?.duty.speed_rpm ?? 375} rpm`,
+      `- Solver: ${cap?.solver.distribution ?? 'OpenFOAM v2506'}; ${cap?.solver.turbulence ?? ''}; ${cap?.solver.rotation ?? ''}`,
+      `- case_input_sha256: ${c.case_input_sha256 ?? '—'}`, `- geometry_sha256: ${c.geometry_sha256 ?? '—'}`, '',
+      '## Results (CFD solved, means over the final 200 iterations)',
+      ...(p ? [`- Runner head ${p.runner_head_m.toFixed(3)} m; torque ${(p.torque_n_m / 1e3).toFixed(2)} kN·m; shaft power ${(p.shaft_power_w / 1e6).toFixed(4)} MW`,
+        `- Runner hydraulic efficiency ${(p.runner_hydraulic_efficiency * 100).toFixed(2)} % (runner only: no casing, distributor, draft-tube, leakage or mechanical losses)`,
+        `- Hydraulic loss power ${(p.loss_power_w / 1e3).toFixed(0)} kW`] : ['- none']),
+      ...(c.cavitation ? [`- Cavitation screening margin ${(c.cavitation.margin_pa / 1e3).toFixed(1)} kPa (pressure-based screening only)`] : []), '',
+      '## Gates', ...Object.entries(c.gates ?? {}).map(([k, g]) => `- ${k}: ${g.value} (target ${g.target}) → ${g.pass ? 'pass' : 'FAIL'}`), '',
+      '## Mesh quality', ...Object.entries(c.mesh_quality ?? {}).map(([k, v]) => `- ${k}: ${v}`), '',
+      ...(model ? ['## Surrogate in use', `- ${model.model_id} (${model.kind}); deployable: ${model.deployable}; trained on ${model.n_train} cases`, ''] : []),
+      '## Limitations',
+      '- Synthetic runner and guide-vane calibration (owner-approved assumptions); not a manufacturer design and not measured data.',
+      '- Single passage, frozen rotor, steady RANS with wall functions; thin blades; coarse mesh with high non-orthogonality (see validation record).',
+      '- Advisory only: no actuation; any recommendation needs a recorded human decision.',
+    ];
+    return L.join('\n');
+  }, [c, status.data, model]);
+  if (!c) return <Empty icon={FileText}>Select an accepted case in Flow field first.</Empty>;
+  const download = (name: string, body: string, type: string) => {
+    const url = URL.createObjectURL(new Blob([body], { type }));
+    const a = document.createElement('a'); a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return (
+    <Card icon={FileText} title={`Engineering report · ${c.case_id}`}
+      actions={<div className="flex gap-2">
+        <Button variant="outline" onClick={() => download(`hydroflow-${c.case_id}.md`, md, 'text/markdown')}>Download Markdown</Button>
+        <Button variant="outline" disabled={!result.data} onClick={() => download(`hydroflow-${c.case_id}.json`, JSON.stringify({ case: c, result: result.data, model: model ?? null }, null, 1), 'application/json')}>Download JSON</Button>
+      </div>}>
+      <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap rounded-md bg-panel-2 p-3 text-[12px] text-ink-2">{md}</pre>
+    </Card>
+  );
+}
