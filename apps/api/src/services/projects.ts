@@ -112,6 +112,63 @@ export async function archiveProject(pool: pg.Pool, projectId: string, archived:
   await pool.query("UPDATE projects SET archived_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_at = now() WHERE project_id = $1", [projectId, archived]);
 }
 
+/**
+ * Permanently delete an uploaded project and everything derived from it: runs (and their steps, metrics, observations),
+ * comparisons, jobs, frozen versions and their registry rows, validation reports, approvals, datasets, files, knowledge
+ * uploads and assistant conversations scoped to it, plus the stored original files. The built-in HG-001 is refused, and
+ * so is a project with a queued or running job. Projects duplicated from it keep their own copies (the link is cleared).
+ */
+export async function deleteProject(deps: Deps, projectId: string) {
+  const p = await requireProject(deps.pool, projectId, { editable: false });
+  if (p.builtin) throw new ProjectError(403, "The built-in HG-001 project cannot be deleted");
+  const keys: string[] = [];
+  const counts = await transaction(deps.pool, async c => {
+    await c.query("SELECT 1 FROM projects WHERE project_id = $1 FOR UPDATE", [projectId]);
+    const active = await c.query("SELECT 1 FROM simulation_jobs WHERE project_id = $1 AND status IN ('queued', 'running') LIMIT 1", [projectId]);
+    if (active.rowCount) throw new ProjectError(409, "This project has a queued or running job; cancel it first");
+    await c.query("SET LOCAL hydrogrid.project_delete = 'on'");
+    const n = async (sql: string) => (await c.query(sql, [projectId])).rowCount ?? 0;
+    keys.push(...(await c.query<{ object_key: string }>(
+      `SELECT object_key FROM project_files WHERE project_id = $1 UNION SELECT object_key FROM uploads WHERE project_id = $1`, [projectId])).rows.map(r => r.object_key));
+    const versions = (await c.query<{ registry_dataset_version: string | null }>(
+      "SELECT registry_dataset_version FROM project_versions WHERE project_id = $1", [projectId])).rows.map(r => r.registry_dataset_version).filter(Boolean);
+    const out = {
+      comparisons: await n(`DELETE FROM comparisons WHERE project_id = $1 OR comparison_id IN (SELECT comparison_id FROM comparison_runs
+                              WHERE simulation_run_id IN (SELECT simulation_run_id FROM simulation_runs WHERE project_id = $1))`),
+      runs: await n("DELETE FROM simulation_runs WHERE project_id = $1"),
+      jobs: await n("DELETE FROM simulation_jobs WHERE project_id = $1"),
+      registry_assets: 0,
+      versions: 0,
+      approvals: 0, datasets: 0, reports: 0, files: 0, uploads: 0, conversations: 0,
+    };
+    if (versions.length) {
+      const assets = `SELECT asset_id FROM registry_assets WHERE dataset_version = ANY($1)`;
+      await c.query(`DELETE FROM sensors WHERE station_asset_id IN (${assets}) OR monitored_asset_id IN (${assets})`, [versions]);
+      await c.query(`DELETE FROM asset_connections WHERE source_asset_id IN (${assets}) OR target_asset_id IN (${assets})`, [versions]);
+      out.registry_assets = (await c.query("DELETE FROM registry_assets WHERE dataset_version = ANY($1)", [versions])).rowCount ?? 0;
+    }
+    out.versions = await n("DELETE FROM project_versions WHERE project_id = $1");
+    if (versions.length) await c.query("DELETE FROM registry_versions WHERE dataset_version = ANY($1)", [versions]);
+    out.approvals = await n("DELETE FROM assumption_approvals WHERE project_id = $1");
+    out.datasets = await n("DELETE FROM project_datasets WHERE project_id = $1");
+    out.reports = await n("DELETE FROM validation_reports WHERE project_id = $1");
+    out.files = await n("DELETE FROM project_files WHERE project_id = $1");
+    out.uploads = await n("DELETE FROM uploads WHERE project_id = $1");
+    out.conversations = await n("DELETE FROM assistant_conversations WHERE project_id = $1");
+    await n("UPDATE projects SET duplicated_from = NULL WHERE duplicated_from = $1");
+    await n("DELETE FROM projects WHERE project_id = $1");
+    return out;
+  });
+  // Stored originals go after the commit; a failed object removal leaves an unreferenced object, never a dangling row.
+  const store = deps.uploads;
+  if (store) {
+    await store.removeAll(`projects/${projectId}/`).catch(err => deps.log.warn({ err }, "project object cleanup failed"));
+    for (const k of keys.filter(k => !k.startsWith(`projects/${projectId}/`)))
+      await (store.remove ? store.remove(k) : store.removeAll(k)).catch(err => deps.log.warn({ err }, "upload object cleanup failed"));
+  }
+  return { project_code: p.project_code, deleted: counts };
+}
+
 function pds(deps: Deps) {
   if (!deps.intelligence.pds) throw new ProjectError(422, "Project Studio is not available in this intelligence build");
   return deps.intelligence.pds;

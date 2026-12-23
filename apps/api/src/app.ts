@@ -16,7 +16,7 @@ import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js"
 import { getChunk, listDocuments, searchKnowledge, UNTRUSTED_NOTE } from "./repositories/knowledge.js";
 import { conversationContext, getConversation, saveTurn } from "./repositories/assistant.js";
 import { randomUUID } from "node:crypto";
-import { BUILTIN_PROJECT, MAX_PROJECT_UPLOAD, ProjectError, approveAssumptions, archiveProject, createProject, datasetPreview, deleteDataset,
+import { BUILTIN_PROJECT, MAX_PROJECT_UPLOAD, ProjectError, approveAssumptions, archiveProject, createProject, deleteProject, datasetPreview, deleteDataset,
   duplicateProject, freezeVersion, getProject, getVersion, ingestFile, listProjects, revokeAssumption, scopedIntelligence, sourceIds, validateProject, versionCase,
   versionScenarios } from "./services/projects.js";
 import { cancelJob, createJob, getJob, listJobs, rerunJob } from "./services/jobs.js";
@@ -455,6 +455,15 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const { archived } = z.object({ archived: z.boolean().default(true) }).strict().parse(req.body ?? {});
     await archiveProject(pool, uuid.parse(req.params.projectId), archived);
     res.json(await getProject(pool, uuid.parse(req.params.projectId)));
+  }));
+  // Permanent: removes the project, its versions, runs and files. The built-in HG-001 is refused (403).
+  app.delete("/api/projects/:projectId", route(async (req, res) => {
+    const id = uuid.parse(req.params.projectId);
+    const { confirm } = z.object({ confirm: z.string() }).parse(req.query);
+    const p = found(await getProject(pool, id), "Project");
+    if (p.builtin) throw new ProjectError(403, "The built-in HG-001 project cannot be deleted");
+    if (confirm !== p.project_code) throw new ProjectError(400, `Confirm by passing the project code (${p.project_code})`);
+    res.json(await serialised("projects", () => serialised(`project:${id}`, () => deleteProject(deps, id))));
   }));
   app.post("/api/projects/:projectId/files", express.raw({ type: () => true, limit: MAX_PROJECT_UPLOAD }), route(async (req, res) => {
     const id = uuid.parse(req.params.projectId);

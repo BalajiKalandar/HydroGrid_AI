@@ -1,12 +1,12 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, CheckCircle2, Copy, Download, FileUp, FolderKanban, ListChecks, Lock, Play, RotateCcw, Settings2, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
   datasetPreview, errorText, openVersionReport, packageUrl, projectApi, submitJob, uploadProjectFile, useCatalogue, useJob, useJobs, useProject, useProjects, useScenarios,
-  useScope, useVersion, type Finding, type Job, type LayerCounts, type ProjectDetail, type RequiredAssumption,
+  useScope, useVersion, type Finding, type ProjectListItem, type Job, type LayerCounts, type ProjectDetail, type RequiredAssumption,
 } from '../api.ts';
 import { BUILTIN_PROJECT, useApp } from '../store.ts';
-import { Badge, Button, Card, Empty, KeyValues, PageHeader, Segmented, TABLE, type BadgeTone } from '../components/ui.tsx';
+import { Badge, Button, Card, Drawer, Empty, KeyValues, PageHeader, Segmented, TABLE, type BadgeTone } from '../components/ui.tsx';
 import { LifecycleRing, ProjectThumb, StudioStepper, stagesFor } from '../components/StudioViz.tsx';
 import { emitAudio } from '../lib/audioEvents.ts';
 
@@ -116,6 +116,7 @@ export function Projects() {
   const [form, setForm] = useState({ project_code: '', name: '', description: '', data_mode: 'synthetic' as 'synthetic' | 'measured' | 'mixed' });
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState<string>();
+  const [deleting, setDeleting] = useState<ProjectListItem>();
   const refresh = () => client.invalidateQueries({ queryKey: ['projects'] });
   async function act(key: string, fn: () => Promise<unknown>) {
     setBusy(key); setError(undefined);
@@ -163,6 +164,8 @@ export function Projects() {
                     {!p.builtin && !p.archived_at && <Button variant="ghost" className="!px-2 !py-1" title="Archive" aria-label={`Archive ${p.project_code}`} disabled={!!busy}
                       onClick={() => { if (confirm(`Archive ${p.project_code}? Its versions and runs stay readable.`)) void act(`arc-${p.project_id}`, async () => {
                         await projectApi.archive(p.project_id); if (p.project_id === projectId) setScope(BUILTIN_PROJECT, undefined); }); }}><Archive size={14} /></Button>}
+                    {!p.builtin && <Button variant="ghost" className="!px-2 !py-1 text-crit hover:!text-crit" title="Delete permanently" aria-label={`Delete ${p.project_code}`}
+                      data-delete-project={p.project_code} disabled={!!busy} onClick={() => setDeleting(p)}><Trash2 size={14} /></Button>}
                   </div>
                 </article>
               );
@@ -191,6 +194,8 @@ export function Projects() {
                     {!p.builtin && !p.archived_at && <Button variant="ghost" className="!px-2 !py-1" title="Archive" aria-label={`Archive ${p.project_code}`} disabled={!!busy}
                       onClick={() => { if (confirm(`Archive ${p.project_code}? Its versions and runs stay readable.`)) void act(`arc-${p.project_id}`, async () => {
                         await projectApi.archive(p.project_id); if (p.project_id === projectId) setScope(BUILTIN_PROJECT, undefined); }); }}><Archive size={14} /></Button>}
+                    {!p.builtin && <Button variant="ghost" className="!px-2 !py-1 text-crit hover:!text-crit" title="Delete permanently" aria-label={`Delete ${p.project_code}`}
+                      data-delete-project={p.project_code} disabled={!!busy} onClick={() => setDeleting(p)}><Trash2 size={14} /></Button>}
                   </td>
                 </tr>
               ))}
@@ -200,6 +205,9 @@ export function Projects() {
         {busy?.startsWith('dup-') && <p className="mt-2 text-sm text-ink-3" role="status">Duplicating… (HG-001 is duplicated by exporting its data kit and importing it, about 10 s)</p>}
         <ErrorLine error={error} />
       </Card>
+      <DeleteProjectDialog project={deleting} onClose={() => setDeleting(undefined)} onDeleted={async p => {
+        setDeleting(undefined); if (p.project_id === projectId) setScope(BUILTIN_PROJECT, undefined); await refresh();
+        client.removeQueries({ queryKey: ['project', p.project_id] }); emitAudio({ type: 'project.action', action: 'delete', outcome: 'success' }); }} />
       <Card title="New project" icon={FolderKanban} subtitle="Starts empty. Download a template on the Data Workspace screen and upload your data. Missing inputs are never filled from HG-001.">
         <form className="grid gap-3 md:grid-cols-4" onSubmit={e => { e.preventDefault(); void act('create', async () => {
           const p = await projectApi.create({ name: form.name, data_mode: form.data_mode, ...(form.project_code ? { project_code: form.project_code.toUpperCase() } : {}), ...(form.description ? { description: form.description } : {}) });
@@ -217,6 +225,45 @@ export function Projects() {
 }
 
 // ---------------------------------------------------------------- Data Workspace
+/** Permanent delete of an uploaded project: lists what goes and asks for the project code before enabling the button. */
+function DeleteProjectDialog({ project, onClose, onDeleted }: { project?: ProjectListItem; onClose: () => void; onDeleted: (p: ProjectListItem) => void | Promise<void> }) {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  // Stable handler: the Drawer re-focuses its first control whenever onClose changes, which would steal focus while typing.
+  const latest = useRef({ busy, onClose }); latest.current = { busy, onClose };
+  const close = useCallback(() => { if (latest.current.busy) return; setTyped(''); setError(undefined); latest.current.onClose(); }, []);
+  if (!project) return null;
+  const p = project, ok = typed.trim().toUpperCase() === p.project_code;
+  const go = async () => {
+    setBusy(true); setError(undefined);
+    try { await projectApi.remove(p.project_id, p.project_code); setTyped(''); await onDeleted(p); }
+    catch (e) { setError(e); emitAudio({ type: 'project.action', action: 'delete', outcome: 'failure' }); } finally { setBusy(false); }
+  };
+  return (
+    <Drawer open side="center" width="w-[460px]" onClose={close} title={<span className="flex items-center gap-2 text-crit"><Trash2 size={15} />Delete project permanently?</span>}>
+      <div className="space-y-3 p-4 text-sm text-ink-2" data-delete-dialog={p.project_code}>
+        <p><span className="font-mono font-semibold text-ink">{p.project_code}</span> · <span className="text-ink">{p.name}</span></p>
+        <p>This removes the project and everything that belongs to it. It cannot be undone:</p>
+        <ul className="list-disc space-y-0.5 pl-5 text-xs">
+          <li>{p.dataset_count} dataset{p.dataset_count === 1 ? '' : 's'}, uploaded files and approved assumptions</li>
+          <li>{p.latest_version ? `${p.latest_version} frozen version${p.latest_version === 1 ? '' : 's'} and its asset registry` : 'No frozen versions'}</li>
+          <li>{p.latest_run ? 'All simulation jobs, runs and comparisons' : 'Any simulation jobs (no runs yet)'}</li>
+        </ul>
+        <p className="text-xs text-ink-3">The built-in HG-001 project and other projects are not affected. Archive instead if you may need it again.</p>
+        <label className="block text-xs text-ink-3">Type <span className="font-mono font-semibold text-ink">{p.project_code}</span> to confirm
+          <input className={`${input} mt-1 font-mono`} value={typed} autoComplete="off" spellCheck={false} aria-label="Type the project code to confirm"
+            onChange={e => setTyped(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && ok && !busy) void go(); }} /></label>
+        <ErrorLine error={error} />
+        <div className="flex justify-end gap-2 pt-1">
+          <Button variant="outline" onClick={close} disabled={busy}>Cancel</Button>
+          <Button className="!bg-crit hover:!bg-crit/90" disabled={!ok || busy} onClick={() => void go()}><Trash2 size={14} />{busy ? 'Deleting…' : 'Delete permanently'}</Button>
+        </div>
+      </div>
+    </Drawer>
+  );
+}
+
 const TEMPLATES: [string, string, string][] = [
   ['blank', 'Blank CSV kit (ZIP)', 'Every dataset with headers, units and example rows removed'],
   ['xlsx', 'Blank Excel workbook', 'One sheet per table, dropdowns and column comments'],

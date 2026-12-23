@@ -61,6 +61,7 @@ The packages are:
 | PATCH | `/api/projects/:projectId` | strict `{name?, description?}` | Project detail | 403 built-in, 404 |
 | POST | `/api/projects/:projectId/duplicate` | strict `{project_code?, name?}` | 201 + new project detail (`source = duplicate`, `duplicated_from`). Built-in source: the `hg001` package is ingested as a ZIP upload and no approvals are copied. Other sources: draft datasets and approvals are copied; versions, runs and jobs are not | 404, 409 code exists |
 | POST | `/api/projects/:projectId/archive` | strict `{archived = true}`; `false` restores the project | Project detail | 403 built-in, 404 |
+| DELETE | `/api/projects/:projectId?confirm=<project_code>` | Permanent. Removes the project with its runs, comparisons, jobs, frozen versions and their registry rows, reports, approvals, datasets, files, scoped knowledge uploads and conversations, and the stored originals (migration 0013 lets the version trigger allow this delete only inside that transaction) | `{project_code, deleted}` counts | 403 built-in, 400 wrong confirm, 409 queued/running job, 404 |
 
 Project `status` values: `draft`, `uploaded`, `validating`, `review_required`, `validated` and `twin_ready`. Any upload,
 dataset removal or approval moves the project back to `uploaded`.

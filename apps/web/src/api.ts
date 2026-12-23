@@ -299,6 +299,7 @@ export const projectApi = {
   update: (id: string, body: { name?: string; description?: string }) => api<ProjectDetail>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   duplicate: (id: string, body: { project_code?: string; name: string }) => post<ProjectDetail>(`/api/projects/${id}/duplicate`, body),
   archive: (id: string) => post<ProjectDetail>(`/api/projects/${id}/archive`),
+  remove: (id: string, code: string) => api<{ project_code: string; deleted: Record<string, number> }>(`/api/projects/${id}?confirm=${encodeURIComponent(code)}`, { method: 'DELETE' }),
   deleteDataset: (id: string, path: string) => api<null>(`/api/projects/${id}/datasets?path=${encodeURIComponent(path)}`, { method: 'DELETE' }),
   validate: (id: string) => post<ValidationReport>(`/api/projects/${id}/validate`),
   approve: (id: string, items: { parameter: string; value: unknown; unit?: string | null; justification: string }[]) => post<ProjectDetail>(`/api/projects/${id}/assumptions`, { items }),
