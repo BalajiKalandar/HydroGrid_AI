@@ -2,6 +2,9 @@ import { usePlantRatings } from '../api.ts';
 import { Gauge, Sun, Zap } from 'lucide-react';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
+import { PhaseWorkspace } from '../components/PhaseStage.tsx';
+import { GenerationMix, GenerationPath } from '../components/PhaseViz.tsx';
+import { Workflow, PieChart } from 'lucide-react';
 import { TimeChart } from '../components/Chart.tsx';
 import { Card, Stat, Status, type StatusKind } from '../components/ui.tsx';
 import { ENTITY, STATUS } from '../lib/palette.ts';
@@ -15,11 +18,11 @@ export function Generation() {
 const unitKind = (s: string): StatusKind => (s === 'running' ? 'ok' : s === 'faulted' ? 'alarm' : 'off');
 
 function Monitoring() {
-  const { run, series, current, step } = useRunData();
+  const { run, steps, series, current, step } = useRunData();
   const ratings = usePlantRatings();
-  if (!run || !series || !current) return null;
+  if (!run || !steps || !series || !current) return null;
   const e = run.summary.energy_wh as Record<string, number>;
-  return (
+  return <PhaseWorkspace phase={2} step={current} analytical={
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat accent={ENTITY.hydro} label="Hydro now" value={mw(current.hydro_power_w)} hint={`${current.hydro_flow_m3_s.toFixed(1)} m³/s turbine flow`} />
@@ -45,6 +48,14 @@ function Monitoring() {
           </div>
         </div>
       </Card>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <Card icon={Workflow} title="Generation path" subtitle="Water and sunlight to the plant bus at the selected hour; links animate only while the engine reports output">
+          <GenerationPath current={current} />
+        </Card>
+        <Card icon={PieChart} title="Hydro vs solar contribution" subtitle="Delivered, curtailed and inverter-clipped energy (engine dispatch)">
+          <GenerationMix steps={steps} current={current} />
+        </Card>
+      </div>
       <TwinCard kinds={['hydro', 'solar']} step={current} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card icon={Zap} title="Generation by unit" subtitle="Stacked MW; solar clipping dashed">
@@ -60,6 +71,5 @@ function Monitoring() {
             { name: 'Net head (running)', data: series.netHeadM, color: ENTITY.netHead }]} />
         </Card>
       </div>
-    </div>
-  );
+    </div>} />;
 }

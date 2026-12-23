@@ -183,5 +183,14 @@ These are logged during development and run after U11. During development, only 
   - Reduced motion shows the static card.
   - The intro hands over only after 4/4 loads.
   - Offline (network blocked except the app): the globe still renders from the bundled Natural Earth.
+- **UI-T14, phase workspaces:**
+  - For each phase, check the Analytical, Site block and Geographic views.
+  - Phase filter and the "all phases" toggle.
+  - Selecting an asset in the site block or map updates the AssetPanel and the SLD selection.
+  - P1 water balance: the in/out terms match the hourly CSV columns for 3 sampled hours.
+  - P2 contribution percentages match the KPIs.
+  - P3 power flow: sources equal sinks within the losses.
+  - P4: on a pump-trip or grid-outage run, the power-limited state shows and the flow dots stop.
+  - Light theme readability of the SVG diagrams; reduced motion stops the SVG animations.
   - A project at another location flies to that location.
   - A project without a version or DEM does not crash.

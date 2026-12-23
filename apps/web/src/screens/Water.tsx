@@ -2,6 +2,9 @@ import { Container, Droplet, Gauge, Table, Zap } from 'lucide-react';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { HydraulicVerification } from '../components/HydraulicVerification.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
+import { PhaseWorkspace } from '../components/PhaseStage.tsx';
+import { WaterEnergyLink } from '../components/PhaseViz.tsx';
+import { Cable } from 'lucide-react';
 import { TimeChart } from '../components/Chart.tsx';
 import { Card, Stat, TABLE } from '../components/ui.tsx';
 import { ENTITY } from '../lib/palette.ts';
@@ -26,7 +29,7 @@ function Monitoring() {
   const shortfall = w.shortfall as Record<string, number>;
   // DR-001 runs report pumping per system (water distribution vs irrigation); older runs only carry the total.
   const split = current.water_distribution_pumping_w !== undefined && current.irrigation_pumping_w !== undefined;
-  return (
+  return <PhaseWorkspace phase={4} step={current} analytical={
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat accent={ENTITY.lower} label="Lower storage" value={mcm(current.lower_storage_end_m3)} />
@@ -37,6 +40,9 @@ function Monitoring() {
         <Stat label="Distribution pumping" value={mw(current.distribution_pumping_w)}
           hint={split ? `water ${mw(current.water_distribution_pumping_w ?? 0)} · irrigation ${mw(current.irrigation_pumping_w ?? 0)} · dynamic lift` : 'run before DR-001: fixed surrogate lift'} />
       </div>
+      <Card icon={Cable} title="Water–energy dependency" subtitle="Pumping power needed vs served per category and per-zone pumping stages at the selected hour">
+        <WaterEnergyLink current={current} />
+      </Card>
       <TwinCard kinds={['pumping']} step={current} />
       <Card icon={Table} title="Supply by priority" subtitle="Selected hour and whole run">
         <table className={TABLE}>
@@ -86,8 +92,7 @@ function Monitoring() {
             { name: 'Distribution pumping', data: series.distributionPumpingMw, color: ENTITY.municipal, area: true }]} />
         </Card>
       </div>
-    </div>
-  );
+    </div>} />;
 }
 
 type TankHour = { start_m3: number; end_m3: number; release_m3: number; refill_m3: number; capacity_m3: number; reserve_m3: number };

@@ -138,3 +138,38 @@ creative direction.
 - **Not implemented:**
   - Lightning, thunder and wind effects. The engine has no wind field, and illustrative weather is not invented.
   - Waterfall particles at spillways.
+
+## U5: phase experiences (done)
+
+- **Workspace switcher** (`components/PhaseStage.tsx`) on every phase Monitoring tab: Analytical / Site block /
+  Geographic, all for the same selected hour.
+  - Site block and GIS show only that phase's assets by default; reservoirs and terrain always stay. A button shows all
+    phases.
+  - Asset selection is shared through the app store, so the AssetPanel, SLD, twins and other screens stay in sync.
+  - Site block gained a `focusPhase` filter for infrastructure and power lines.
+- **Phase analytics** (`components/PhaseViz.tsx`). Every value is an engine step field; the drawings are schematic and
+  labelled.
+  - **P1:**
+    - Flood and drought indicator chips: spill, the 90 MCM controlled-release and 20 MCM conservation thresholds, lower
+      overflow, supply shortfall, rain.
+    - Schematic reservoir cross-section: engine level and storage, run range bar, animated spill.
+    - Elevation–storage plot of the engine's own level/storage pairs (no client-side curve).
+    - Hourly water balance per reservoir from the engine ledger terms, with the engine residual shown.
+  - **P2:**
+    - Generation path from reservoir and sunlight to the plant bus. Links animate only when the engine reports output.
+    - Hydro vs solar contribution (hour and run), with curtailed and inverter-clipped energy hatched.
+    - The twins already state that rotation is a visual cue, not shaft speed.
+  - **P3:**
+    - Active-power flow: hydro, solar and import → bus → each served load, export and losses, with unserved load marked.
+    - Main and distribution transformer loading gauges. No temperatures.
+  - **P4:**
+    - Water–energy dependency: pumping power needed vs served for water distribution, irrigation and return pumping,
+      with power-limited marking.
+    - Per-zone DR-001 pumping stages: flow, lift, friction, power. Flow dots animate only when flow and power are both
+      > 0.
+    - Leakage remains labelled as simulated truth. Detector leak evidence stays in the Anomalies tab.
+- **SVG animations** are removed under reduced motion.
+- **Deferred:**
+  - P1 forecast overlay. The forecast lives in Operations; the timeline forecast boundary comes in U6.
+  - Substation walkthrough mode.
+  - Transparent-terrain toggle in GIS. The site block already has the underground mode.

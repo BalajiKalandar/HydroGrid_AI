@@ -1,4 +1,8 @@
-import { ArrowLeftRight, CloudRain, Database } from 'lucide-react';
+import { useMemo } from 'react';
+import { ArrowLeftRight, CloudRain, Database, Scale, Waves } from 'lucide-react';
+import { useAssets } from '../api.ts';
+import { PhaseWorkspace } from '../components/PhaseStage.tsx';
+import { IndicatorChips, LevelStorage, ReservoirSection, WaterBalance, hydroIndicators, reservoirStates } from '../components/PhaseViz.tsx';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
 import { TimeChart } from '../components/Chart.tsx';
@@ -12,11 +16,17 @@ export function Watershed() {
 }
 
 function Monitoring() {
-  const { series, current, step } = useRunData();
-  if (!series || !current) return null;
+  const { series, steps, current, step } = useRunData();
+  const assets = useAssets();
+  const capacities = useMemo(() => {
+    const cap = (slot: string) => Number(assets.data?.features.find(f => f.properties.asset_code.endsWith(slot))?.properties.design_parameters.capacity_m3 ?? 0) || undefined;
+    return { upper: cap('P1-RES001'), lower: cap('P1-RES002') };
+  }, [assets.data]);
+  if (!series || !current || !steps) return null;
   const spill = current.upper_spill_m3 + current.lower_spill_m3;
-  return (
+  return <PhaseWorkspace phase={1} step={current} analytical={
     <div className="space-y-4">
+      <IndicatorChips items={hydroIndicators(current, capacities.upper)} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat accent={ENTITY.upper} label="Upper storage" value={mcm(current.upper_storage_end_m3)} hint={`level ${current.upper_level_end_m.toFixed(2)} m`} />
         <Stat accent={ENTITY.lower} label="Lower storage" value={mcm(current.lower_storage_end_m3)} hint={`level ${current.lower_level_end_m.toFixed(2)} m`} />
@@ -25,6 +35,17 @@ function Monitoring() {
         <Stat label="Rainfall" value={`${current.rainfall_mm.toFixed(2)} mm`} hint="catchment, this hour" />
         <Stat label="Spill upper / lower" value={m3(current.upper_spill_m3)} hint={`lower overflow ${m3(current.lower_spill_m3)}`} tone={spill > 0 ? 'warn' : 'good'} />
       </div>
+      <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
+        <Card icon={Waves} title="Reservoir cross-section" subtitle="Schematic basins; water surface, level and storage from the engine at the selected hour; bar = run range">
+          <ReservoirSection states={reservoirStates(steps, current, capacities)} />
+        </Card>
+        <Card icon={Database} title="Elevation–storage" subtitle="Level/storage pairs the engine reported in this run (its approved stage–storage relationship)">
+          <LevelStorage steps={steps} step={step} />
+        </Card>
+      </div>
+      <Card icon={Scale} title="Water balance at selected hour" subtitle="Engine ledger terms per reservoir; arrivals lag one hour (turbine release and return pumping)">
+        <WaterBalance current={current} />
+      </Card>
       <TwinCard kinds={['hydro']} step={current} subtitle="Dam, intake, penstock and spillway with both reservoir levels" />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card icon={Database} title="Reservoir storage" subtitle="End of hour; upper thresholds 90 MCM controlled release, 20 MCM conservation">
@@ -45,6 +66,5 @@ function Monitoring() {
             { name: 'Lower overflow downstream', data: series.lowerSpillM3, color: ENTITY.overflow, dashed: true }]} />
         </Card>
       </div>
-    </div>
-  );
+    </div>} />;
 }

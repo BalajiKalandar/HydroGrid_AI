@@ -21,6 +21,8 @@ import { liveValues } from './AssetPanel.tsx';
 export interface SiteBlockProps {
   features: AssetFeature[]; step?: Step; terrain?: VersionTerrain; selectedId?: string; onSelect: (id?: string) => void;
   sourceIds: Record<string, string>; alarms: Set<string>; connections: { source: string; target: string; type: string }[]; height?: number;
+  /** U5: draw only this phase's infrastructure (terrain and reservoirs always stay). */
+  focusPhase?: number;
 }
 
 type CamPreset = 'iso' | 'top' | 'front' | 'side';
@@ -277,6 +279,7 @@ function Infrastructure(p: SceneProps) {
         const ring = sel ? '#22d3ee' : alarm ? '#f43f5e' : hov ? '#e2e8f0' : undefined;
         const handlers = { onClick: pick(f.id), onPointerOver: over(f.id), onPointerOut: out };
         if (pr.asset_type === 'catchment' || pr.asset_type === 'reservoir') return null;
+        if (p.focusPhase && pr.phase_id !== p.focusPhase) return null;
         if (g.type === 'LineString') return <Pipeline key={f.id} f={f} frame={frame} ground={ground} step={step} sel={sel || hov} reduced={p.reduced} handlers={handlers} underground={p.underground} S={S} />;
         if (g.type === 'Polygon') {
           const ring2 = g.coordinates[0] as Ring;
@@ -452,8 +455,8 @@ function Town({ ring, frame, ground, seed, isDay, sel, handlers, served, S }: { 
 }
 
 /** Overhead lines between registry assets joined by electrical connections; glow follows the simulated power flow. */
-function PowerLines({ frame, sample, features, connections, step, S = 1 }: SceneProps) {
-  const byCode = useMemo(() => new Map(features.map(f => [f.properties.asset_code, f])), [features]);
+function PowerLines({ frame, sample, features, connections, step, focusPhase, S = 1 }: SceneProps) {
+  const byCode = useMemo(() => new Map(features.filter(f => !focusPhase || f.properties.phase_id === focusPhase).map(f => [f.properties.asset_code, f])), [features, focusPhase]);
   const lines = useMemo(() => connections.filter(c => c.type === 'electrical_connects').flatMap(c => {
     const a = byCode.get(c.source), b = byCode.get(c.target);
     if (!a || !b || a.geometry.type !== 'Point' || b.geometry.type !== 'Point') return [];
