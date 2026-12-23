@@ -80,7 +80,10 @@ export function levels(t: number) {
     green: smooth(sup * 1.2),
     returnFlow: smooth(ret * 1.6),
     overview: smooth(ov),
-    /** Lightning flashes during the rain chapter (two strikes). */
-    flash: rain > 0 && rain < 1 ? Math.exp(-(((rain - 0.12) * 40) ** 2)) + 0.7 * Math.exp(-(((rain - 0.42) * 50) ** 2)) : 0,
+    /** Lightning: two heavy strikes inside the cloud deck, two more as the rain starts. */
+    flash: (cl > 0 && cl < 1 ? Math.exp(-(((cl - 0.35) * 30) ** 2)) + 0.85 * Math.exp(-(((cl - 0.8) * 35) ** 2)) : 0)
+      + (rain > 0 && rain < 1 ? Math.exp(-(((rain - 0.12) * 40) ** 2)) + 0.7 * Math.exp(-(((rain - 0.42) * 50) ** 2)) : 0),
+    /** Storm intensity for the distant thunder bed: full in the clouds, gone once runoff reaches the project area. */
+    storm: (1 - smooth(runoff * 2)) * (t > 0 ? 1 : 0),
   };
 }

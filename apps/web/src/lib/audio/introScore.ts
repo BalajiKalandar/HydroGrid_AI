@@ -1,26 +1,45 @@
 /**
  * Intro score (cinematic soundtrack for the 3D opening). Entirely procedural, in the app's single AudioContext:
- * an evolving pad and sub bass that move through one chord per chapter and resolve to D major at the end, wind,
- * rain with thunder on the lightning flashes, river rush, turbine spin-up, electrical shimmer and crackle, a "life"
- * arpeggio as water reaches the farms, a pump heartbeat on the return, chapter booms and risers before the reveals.
+ * a dark D-minor storm (wind, a distant thunder bed, heavy strikes on every lightning flash, rain) that turns to
+ * D major the moment runoff reaches the project area: a rising chime, then a warm piano-like melody with echo (one
+ * motif per chapter) over the pad and sub bass, a soft beat once the turbines run, river rush, turbine spin-up,
+ * electrical shimmer and crackle, a "life" arpeggio as water reaches the farms, a pump heartbeat on the return,
+ * chapter booms, risers into the reveals and a long final D.
  * It follows the story clock (`update(t, playing)`), so pause, chapter jumps and Skip stay in sync. Illustrative
  * sound design, not recordings or measurements.
  */
-import { CHAPTERS, STARTS, chapterAt, levels } from '../introStory.ts';
+import { CHAPTERS, STARTS, chapterAt, levels, progress } from '../introStory.ts';
 import type { NoiseBank } from './synth.ts';
 
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
-/** Pad voicing (5 voices) and bass per chapter, MIDI notes. D minor world that opens to D major at the overview. */
+/**
+ * Pad voicing (5 voices) and bass per chapter, MIDI notes. The storm is D minor (Dm, Bb); when the water reaches the
+ * project area the harmony turns to D major (Bb → D) and stays bright: D, A, Bm, G, A, D.
+ */
 const CHORDS: { pad: number[]; bass: number }[] = [
   { pad: [50, 57, 62, 64, 69], bass: 38 }, // clouds   Dm(add9)
   { pad: [50, 58, 62, 65, 70], bass: 34 }, // rain     Bb/D
-  { pad: [53, 57, 60, 65, 69], bass: 41 }, // runoff   F
-  { pad: [55, 60, 64, 67, 72], bass: 36 }, // generate C
-  { pad: [57, 60, 64, 69, 72], bass: 45 }, // transmit Am
-  { pad: [55, 58, 62, 67, 70], bass: 43 }, // supply   Gm
-  { pad: [58, 62, 65, 70, 74], bass: 46 }, // return   Bb
-  { pad: [57, 62, 66, 69, 74], bass: 38 }, // overview D major
+  { pad: [50, 57, 62, 66, 69], bass: 38 }, // runoff   D
+  { pad: [52, 57, 61, 64, 69], bass: 45 }, // generate A
+  { pad: [50, 54, 59, 62, 66], bass: 47 }, // transmit Bm
+  { pad: [50, 55, 59, 62, 67], bass: 43 }, // supply   G
+  { pad: [52, 57, 61, 64, 69], bass: 45 }, // return   A
+  { pad: [57, 62, 66, 69, 74], bass: 38 }, // overview D
 ];
+/** Melody, one 16-step (eighth-note) motif per chapter from runoff on; 0 = rest. D major, 96 BPM. */
+const EIGHTH = 60 / 96 / 2;
+const MELODY: (number[] | null)[] = [
+  null, null,
+  [69, 0, 74, 0, 78, 76, 74, 0, 81, 0, 78, 0, 76, 0, 74, 0],   // runoff: the theme
+  [76, 0, 81, 0, 85, 0, 83, 81, 76, 0, 81, 0, 83, 85, 81, 0],  // generate
+  [78, 0, 74, 0, 71, 0, 74, 78, 83, 0, 81, 0, 78, 0, 74, 0],   // transmit
+  [79, 0, 83, 0, 86, 0, 83, 81, 79, 0, 74, 0, 79, 81, 83, 0],  // supply
+  [69, 73, 76, 81, 0, 85, 0, 88, 76, 81, 85, 0, 83, 0, 81, 0], // return: climbing
+  [86, 0, 81, 0, 78, 0, 81, 0, 86, 0, 0, 0, 0, 0, 0, 0],       // overview: resolve on a long D
+];
+const RUNOFF = CHAPTERS.findIndex(c => c.id === 'runoff');
+const GENERATE = CHAPTERS.findIndex(c => c.id === 'generate');
+const OVERVIEW = CHAPTERS.findIndex(c => c.id === 'overview');
 const RISERS = ['generate', 'overview'].map(id => CHAPTERS.findIndex(c => c.id === id));
 
 function impulse(ctx: BaseAudioContext, seconds = 3.6, decay = 2.6) {
@@ -41,13 +60,15 @@ export class IntroScore {
   private padFilter: BiquadFilterNode;
   private padOsc: OscillatorNode[] = [];
   private bassOsc: OscillatorNode;
-  private layer: Record<'wind' | 'rain' | 'river' | 'hum' | 'shimmer' | 'pad' | 'bass', GainNode>;
+  private layer: Record<'wind' | 'rumble' | 'rain' | 'river' | 'hum' | 'shimmer' | 'pad' | 'bass', GainNode>;
+  private echo: DelayNode;
+  private seqStart = 0;
+  private seqStep = 0;
   private humOsc: OscillatorNode[] = [];
   private chapter = -1;
   private lastFlash = 0;
   private nextArp = 0;
   private arpStep = 0;
-  private nextPulse = 0;
   private risen = new Set<number>();
   private stopped = false;
 
@@ -59,7 +80,7 @@ export class IntroScore {
     this.reverb = ctx.createConvolver(); this.reverb.buffer = impulse(ctx);
     this.wet = this.gain(0.55); this.reverb.connect(this.wet).connect(this.out);
     const layer = (g: number, send = 0.3) => { const n = this.gain(g); n.connect(this.out); if (send) { const s = this.gain(send); n.connect(s).connect(this.reverb); } return n; };
-    this.layer = { wind: layer(0, 0.4), rain: layer(0, 0.15), river: layer(0, 0.2), hum: layer(0, 0.25), shimmer: layer(0, 0.6), pad: layer(0, 0.7), bass: layer(0, 0.2) };
+    this.layer = { wind: layer(0, 0.4), rumble: layer(0, 0.3), rain: layer(0, 0.15), river: layer(0, 0.2), hum: layer(0, 0.25), shimmer: layer(0, 0.6), pad: layer(0, 0.7), bass: layer(0, 0.2) };
 
     // Pad: five voices, two detuned oscillators each, through one lowpass and a slow breathing LFO.
     this.padFilter = this.filter('lowpass', 420, 0.9); this.padFilter.connect(this.layer.pad);
@@ -75,6 +96,14 @@ export class IntroScore {
     // Wind: band-passed pink noise with a slow sweep.
     const wind = this.filter('bandpass', 650, 0.8); this.loop(noise.pink).connect(wind).connect(this.layer.wind);
     const sweep = this.osc('sine', 0.07); const sweepDepth = this.gain(380); sweep.connect(sweepDepth).connect(wind.frequency);
+    // Distant thunder bed: very low brown noise with two slow, uneven swells.
+    const rumble = this.gain(0.7); this.loop(noise.brown).connect(this.filter('lowpass', 140)).connect(rumble).connect(this.layer.rumble);
+    [[0.13, 0.35], [0.31, 0.2]].forEach(([f, d]) => { const o = this.osc('sine', f); const g = this.gain(d); o.connect(g).connect(rumble.gain); });
+    // Melody echo: dotted-eighth feedback delay into the reverb.
+    this.echo = ctx.createDelay(1.5); this.echo.delayTime.value = EIGHTH * 1.5;
+    const fb = this.gain(0.32), echoOut = this.gain(0.45);
+    this.echo.connect(fb).connect(this.echo); this.echo.connect(this.filter('lowpass', 3200)).connect(echoOut);
+    echoOut.connect(this.out); const es = this.gain(0.5); echoOut.connect(es).connect(this.reverb);
     // Rain: pink hiss plus a white sparkle band.
     this.loop(noise.pink).connect(this.filter('highpass', 500)).connect(this.filter('lowpass', 5200)).connect(this.layer.rain);
     const sparkle = this.gain(0.25); this.loop(noise.white).connect(this.filter('bandpass', 7200, 0.9)).connect(sparkle).connect(this.layer.rain);
@@ -88,7 +117,7 @@ export class IntroScore {
     const trem = this.gain(0.5); [1760, 2217, 2637, 3520].forEach(f => this.osc('sine', f).connect(this.gain(0.2)).connect(trem));
     trem.connect(this.layer.shimmer); const tl = this.osc('sine', 9); const td = this.gain(0.45); tl.connect(td).connect(trem.gain);
 
-    this.nextArp = now + 0.5; this.nextPulse = now + 0.5;
+    this.nextArp = now + 0.5;
   }
 
   // ---------------------------------------------------------------- building blocks
@@ -115,15 +144,23 @@ export class IntroScore {
     n.connect(lp).connect(ng); this.shot(n, ng, at, 1.2, 0.8);
   }
 
-  /** Thunder: a crack, then a rolling low rumble that closes its filter. */
-  private thunder(at: number, size = 1) {
+  /** Thunder: a crack, then a rolling low rumble that closes its filter; heavy strikes add a sub-bass punch. */
+  private thunder(at: number, size = 1, heavy = false) {
+    if (heavy) {
+      const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(58, at); o.frequency.exponentialRampToValueAtTime(28, at + 2.2);
+      const g = this.gain(0); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.7 * size, at + 0.05); g.gain.exponentialRampToValueAtTime(0.001, at + 2.4);
+      o.connect(g); this.shot(o, g, at, 2.4, 0.4);
+    }
     const crack = this.ctx.createBufferSource(); crack.buffer = this.noise.white;
     const hp = this.filter('highpass', 1800); const cg = this.gain(0); cg.gain.setValueAtTime(0.35 * size, at); cg.gain.exponentialRampToValueAtTime(0.001, at + 0.18);
     crack.connect(hp).connect(cg); this.shot(crack, cg, at, 0.2, 0.9);
     const roll = this.ctx.createBufferSource(); roll.buffer = this.noise.brown; roll.loop = true;
-    const lp = this.filter('lowpass', 900); lp.frequency.setValueAtTime(900, at + 0.1); lp.frequency.exponentialRampToValueAtTime(110, at + 3.2);
-    const rg = this.gain(0); rg.gain.setValueAtTime(0.0001, at + 0.08); rg.gain.linearRampToValueAtTime(0.75 * size, at + 0.3); rg.gain.exponentialRampToValueAtTime(0.001, at + 3.6);
-    roll.connect(lp).connect(rg); this.shot(roll, rg, at + 0.08, 3.6, 0.7);
+    const len = heavy ? 5 : 3.6;
+    const lp = this.filter('lowpass', heavy ? 1300 : 900); lp.frequency.setValueAtTime(heavy ? 1300 : 900, at + 0.1); lp.frequency.exponentialRampToValueAtTime(90, at + len - 0.4);
+    const rg = this.gain(0); rg.gain.setValueAtTime(0.0001, at + 0.08); rg.gain.linearRampToValueAtTime(0.75 * size, at + 0.3);
+    if (heavy) { rg.gain.linearRampToValueAtTime(0.45 * size, at + 1.1); rg.gain.linearRampToValueAtTime(0.65 * size, at + 1.6); }
+    rg.gain.exponentialRampToValueAtTime(0.001, at + len);
+    roll.connect(lp).connect(rg); this.shot(roll, rg, at + 0.08, len, 0.7);
   }
 
   /** Riser into a reveal: noise sweeping up and a gliding saw, peaking at `end`. */
@@ -146,6 +183,41 @@ export class IntroScore {
       o.connect(g).connect(p); o.start(at); o.stop(at + decay + 0.1);
     });
     p.connect(this.out); const s = this.gain(0.7); p.connect(s).connect(this.reverb);
+  }
+
+  /** Lead voice: a warm felt-piano tone (soft partials) doubled an octave down, sent to the echo and reverb. */
+  private piano(at: number, midi: number, vel: number, decay = 1.5, pan = 0) {
+    const p = this.ctx.createStereoPanner(); p.pan.value = pan;
+    const lp = this.filter('lowpass', 4200); lp.connect(p);
+    [[1, 1], [2, 0.32], [3, 0.12], [4.02, 0.04]].forEach(([mult, amp]) => {
+      const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.value = hz(midi) * mult;
+      const g = this.gain(0); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(vel * amp, at + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, at + decay / Math.sqrt(mult));
+      o.connect(g).connect(lp); o.start(at); o.stop(at + decay + 0.1);
+    });
+    const low = this.ctx.createOscillator(); low.type = 'triangle'; low.frequency.value = hz(midi - 12);
+    const lg = this.gain(0); lg.gain.setValueAtTime(0.0001, at); lg.gain.linearRampToValueAtTime(vel * 0.3, at + 0.04); lg.gain.exponentialRampToValueAtTime(0.0001, at + decay * 0.8);
+    low.connect(lg).connect(lp); low.start(at); low.stop(at + decay);
+    p.connect(this.out); p.connect(this.echo); const s = this.gain(0.45); p.connect(s).connect(this.reverb);
+  }
+
+  /** Rising chime run: the moment the water reaches the project area. */
+  private chime(at: number) { [74, 78, 81, 86, 90, 93].forEach((m, k) => this.bell(at + k * 0.07, m, 0.06, 2.4, -0.5 + k * 0.2)); }
+
+  /** Soft beat: kick on beats, shaker on off-beats, a brushed snare on 2 and 4 later in the story. */
+  private kick(at: number, vel: number) {
+    const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(130, at); o.frequency.exponentialRampToValueAtTime(44, at + 0.14);
+    const g = this.gain(0); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.32 * vel, at + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
+    o.connect(g); this.shot(o, g, at, 0.32, 0.08);
+  }
+  private shaker(at: number, vel: number) {
+    const n = this.ctx.createBufferSource(); n.buffer = this.noise.white;
+    const g = this.gain(0); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.045 * vel, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.06);
+    n.connect(this.filter('highpass', 7000)).connect(g); this.shot(n, g, at, 0.08, 0.15);
+  }
+  private snare(at: number, vel: number) {
+    const n = this.ctx.createBufferSource(); n.buffer = this.noise.white;
+    const g = this.gain(0); g.gain.setValueAtTime(0.0001, at); g.gain.linearRampToValueAtTime(0.09 * vel, at + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.16);
+    n.connect(this.filter('bandpass', 1900, 0.8)).connect(g); this.shot(n, g, at, 0.18, 0.4);
   }
 
   /** Pump heartbeat: a low double thump. */
@@ -173,6 +245,9 @@ export class IntroScore {
       if (i < prev) this.risen = new Set([...this.risen].filter(r => r <= i));
       if (prev !== -1 && i > 0 && playing) this.boom(now + 0.01, CHAPTERS[i].id === 'overview' ? 1.2 : 0.75);
       if (CHAPTERS[i].id === 'overview' && playing) ch.pad.forEach((m, v) => this.bell(now + 0.15 + v * 0.11, m + 12, 0.07, 4.5, -0.6 + v * 0.3));
+      if (i === RUNOFF && prev < RUNOFF && playing) this.chime(now + 0.05);
+      // Each chapter's motif starts on its first beat.
+      this.seqStart = now + 0.08; this.seqStep = 0;
     }
     // Risers ending exactly on the reveal chapters.
     for (const r of RISERS) {
@@ -180,7 +255,10 @@ export class IntroScore {
       if (playing && lead > 0.2 && lead < 1.7 && !this.risen.has(r)) { this.risen.add(r); this.riser(now, now + lead); }
     }
     // Thunder on each lightning flash (rising edge), a beat later as sound travels.
-    if (playing && L.flash > 0.55 && this.lastFlash <= 0.55) this.thunder(now + 0.12, Math.min(1.2, L.flash));
+    if (playing && L.flash > 0.55 && this.lastFlash <= 0.55) {
+      const inClouds = CHAPTERS[i].id === 'clouds';
+      this.thunder(now + (inClouds ? 0.05 : 0.12), inClouds ? 1.35 : Math.min(1.2, L.flash), inClouds || L.flash > 0.9);
+    }
     this.lastFlash = L.flash;
 
     // Continuous layers.
@@ -188,6 +266,7 @@ export class IntroScore {
     this.level(this.layer.pad, (0.55 + 0.25 * L.day + 0.2 * L.overview) * story, 0.5);
     this.padFilter.frequency.setTargetAtTime(380 + 1900 * L.day + 1400 * L.overview, now, 0.6);
     this.level(this.layer.bass, (0.16 + 0.08 * L.turbine) * story, 0.5);
+    this.level(this.layer.rumble, L.storm * 0.55 * story, 0.6);
     this.level(this.layer.wind, Math.max(0, L.clouds - 0.35) * 0.55 * (1 - 0.7 * L.day) * story, 0.6);
     this.level(this.layer.rain, L.rain * 0.38 * story, 0.3);
     this.level(this.layer.river, (L.flow * 0.32 + L.turbine * 0.12 + L.returnFlow * 0.1) * story, 0.5);
@@ -203,7 +282,7 @@ export class IntroScore {
       n.connect(this.filter('highpass', 3000)).connect(g).connect(p); this.shot(n, p, now, 0.08, 0.3);
     }
     // "Life" arpeggio: water reaching people and farms, then the closed loop and the resolve.
-    const arp = Math.max(L.green * (1 - 0.4 * L.returnFlow), L.returnFlow * 0.7, L.overview);
+    const arp = 0.45 * Math.max(L.green * (1 - 0.4 * L.returnFlow), L.returnFlow * 0.7);
     if (playing && arp > 0.05) {
       while (this.nextArp < now + 0.12) {
         const notes = CHORDS[i].pad, m = notes[[0, 2, 4, 3, 1, 3, 2, 4][this.arpStep % 8]] + 12;
@@ -211,10 +290,24 @@ export class IntroScore {
         this.arpStep++; this.nextArp = Math.max(this.nextArp, now) + 0.19;
       }
     } else this.nextArp = now + 0.1;
-    // Return pumping heartbeat, rising in pitch as the water climbs.
-    if (playing && L.returnFlow > 0.05 && L.overview < 0.3) {
-      while (this.nextPulse < now + 0.12) { this.pulse(Math.max(this.nextPulse, now), L.returnFlow, 46 + 14 * L.returnFlow); this.nextPulse = Math.max(this.nextPulse, now) + 0.82; }
-    } else this.nextPulse = now + 0.1;
+    // Melody and beat on a shared eighth-note grid, restarted at each chapter (no catch-up burst after a pause).
+    const motif = MELODY[i];
+    if (playing && motif) {
+      if (this.seqStart + this.seqStep * EIGHTH < now - 0.1) this.seqStep = Math.ceil((now - this.seqStart) / EIGHTH);
+      while (this.seqStart + this.seqStep * EIGHTH < now + 0.15) {
+        const at = this.seqStart + this.seqStep * EIGHTH, k = this.seqStep % 16, note = motif[k];
+        const last = i === OVERVIEW && k === 8;
+        if (note) this.piano(at, note, (k % 4 === 0 ? 0.13 : 0.1) * (i === RUNOFF ? 0.6 + 0.4 * progress(t, 'runoff') : 1), last ? 4.5 : 1.5, Math.sin(this.seqStep * 0.7) * 0.25);
+        if (i >= GENERATE && i < OVERVIEW) {
+          const beat = 0.5 + 0.5 * L.turbine;
+          if (k % 2 === 0) this.kick(at, beat * (k % 8 === 0 ? 1 : 0.7)); else this.shaker(at, beat);
+          if (i >= GENERATE + 2 && (k === 4 || k === 12)) this.snare(at, beat);
+          // Return pumping heartbeat on the half-bar, rising in pitch as the water climbs.
+          if (CHAPTERS[i].id === 'return' && k % 4 === 0) this.pulse(at, Math.max(0.3, L.returnFlow), 46 + 14 * L.returnFlow);
+        }
+        this.seqStep++;
+      }
+    }
   }
 
   /** Hidden tabs are silent (audio guide); the story clock also stops while hidden. */

@@ -235,7 +235,7 @@ function cloudTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-function Clouds({ density }: { density: MutableRefObject<number> }) {
+function Clouds({ density, flash }: { density: MutableRefObject<number>; flash: MutableRefObject<number> }) {
   const tex = useMemo(cloudTexture, []);
   const clouds = useMemo(() => Array.from({ length: 46 }, (_, i) => {
     const r = (k: number) => { const v = Math.sin(i * 91.7 + k * 47.3) * 43758.5; return v - Math.floor(v); };
@@ -246,7 +246,8 @@ function Clouds({ density }: { density: MutableRefObject<number> }) {
   const clock = useClock();
   useFrame(() => {
     const d = density.current;
-    mats.current.forEach(m => { if (m) { m.opacity = 0.75 * d; m.color.setScalar(0.45 + 0.4 * (1 - d * 0.6)); } });
+    const f = Math.min(1, flash.current);
+    mats.current.forEach((m, i) => { if (m) { m.opacity = 0.75 * d; m.color.setScalar(0.45 + 0.4 * (1 - d * 0.6) + f * (i % 3 === 0 ? 1.6 : 0.8)); } });
     if (group.current) group.current.children.forEach((s, i) => { s.position.x = clouds[i].p[0] + Math.sin(clock.current * 0.15 + i) * 1.5 + clock.current * clouds[i].drift; });
   });
   return (
@@ -471,7 +472,7 @@ function World({ chapter, counts, particles, layer }: { chapter: number; counts:
       <hemisphereLight ref={hemi} args={['#c6d4ff', '#2a2116', 0.35]} />
       <directionalLight ref={sunLight} position={[30, 40, 18]} color="#ffe2b8" intensity={0.4} />
       <Terrain catchment={s.catchment} />
-      <Clouds density={s.clouds} />
+      <Clouds density={s.clouds} flash={s.flash} />
       <Rain intensity={s.rain} count={Math.round(1500 * particles)} />
 
       {/* Phase 1: catchment rivers and the upper reservoir behind its dam */}

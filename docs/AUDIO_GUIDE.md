@@ -27,11 +27,13 @@ The full rules are in [specifications/INTELLIGENT_AUDIO_SPECIFICATION.md](specif
 
 **Intro soundtrack.** The 3D intro opens on a title card. **Begin with sound** enables audio (that click is the
 gesture browsers require) and plays an original generated score, `lib/audio/introScore.ts`:
-- an evolving pad and sub bass, one chord per chapter, resolving to D major at the end;
-- wind, rain with thunder on the lightning flashes, river and penstock rush;
-- turbine spin-up and electrical shimmer and crackle;
-- a "life" arpeggio as water reaches the farms and town, and a pump heartbeat on the return;
-- booms between chapters and risers into the reveals.
+- the storm: a dark D-minor pad, wind, a distant thunder bed, heavy strikes (with a sub-bass punch) on each lightning
+  flash in the clouds, then rain with thunder;
+- when runoff reaches the project area the harmony turns to D major with a rising chime, and a warm piano-like melody
+  with echo plays one motif per chapter (D, A, Bm, G, A, D), joined by a soft beat once the turbines run;
+- river and penstock rush, turbine spin-up, electrical shimmer and crackle;
+- a "life" arpeggio as water reaches the farms and town, and a pump heartbeat on the beat during the return;
+- booms between chapters, risers into the reveals and a long final D.
 
 It follows the story clock, so pause, chapter jumps and Skip stay in sync. *Begin silently* or doing nothing keeps the
 intro silent; the **Sound** button turns the score on or off at any time. Audio stays enabled after the intro, as with
