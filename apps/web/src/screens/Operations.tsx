@@ -39,10 +39,10 @@ export function Operations() {
   return (
     <div className="space-y-4">
       <PageHeader eyebrow="Operations" title="Simulation laboratory"><Badge tone="amber">synthetic · simulated</Badge><Badge tone="slate">advisory only · no actuation</Badge></PageHeader>
-      <nav className="flex flex-wrap gap-1 border-b border-line" role="tablist" aria-label="Operations sections">
+      <nav className="flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]" role="tablist" aria-label="Operations sections">
         {LAB_TABS.map(({ id, label, icon: Icon, hint }) => (
           <button key={id} role="tab" aria-selected={tab === id} title={hint} onClick={() => setTab(id)}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition-colors ${tab === id ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink-2'}`}>
+            className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-medium transition-colors ${tab === id ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink-2'}`}>
             <Icon size={14} aria-hidden />{label}
           </button>
         ))}

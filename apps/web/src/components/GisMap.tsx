@@ -17,7 +17,7 @@ import { syntheticTerrainProvider } from '../lib/terrainProvider.ts';
 import { sampleHeight, type VersionTerrain } from '../lib/terrain.ts';
 import { BASEMAPS, basemapById } from '../lib/basemaps.ts';
 import { hillshadeDataUrl, profile } from '../lib/demImagery.ts';
-import { usePrefs } from '../lib/preferences.ts';
+import { renderBudget, usePrefs } from '../lib/preferences.ts';
 import { useApp } from '../store.ts';
 import { liveValues } from './AssetPanel.tsx';
 
@@ -142,6 +142,17 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   }, []);
 
   // Render only while the map is on screen and the tab is visible. With reduced motion the flow pulses stand still and
+  // U10 quality preset: render resolution, FXAA and frame-rate cap follow the shared render budget.
+  const quality = usePrefs(p => p.quality);
+  useEffect(() => {
+    const v = viewer.current;
+    if (!v) return;
+    const b = renderBudget(quality);
+    v.resolutionScale = Math.min(1, b.dpr / (window.devicePixelRatio || 1)) * (quality === 'low' ? 0.85 : 1);
+    v.scene.postProcessStages.fxaa.enabled = b.antialias;
+    v.targetFrameRate = quality === 'low' ? 20 : quality === 'ultra' ? 60 : 30;
+    v.scene.requestRender();
+  }, [quality]);
   // Cesium renders on demand (camera moves, entity changes) instead of 30 frames per second.
   const onScreen = useOnScreen(container);
   const reducedMotion = useReducedMotion();

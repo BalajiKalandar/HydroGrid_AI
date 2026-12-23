@@ -24,10 +24,10 @@ export function PhaseTabs({ phase, title, monitoring, badges }: { phase: PhaseId
   return (
     <div className="space-y-4">
       <PageHeader eyebrow={eyebrow} title={name ?? title} accent={PHASE_COLOR[phase]}>{badges}</PageHeader>
-      <nav className="flex gap-1 border-b border-line" role="tablist">
+      <nav className="flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]" role="tablist">
         {TABS.map(({ id, icon: Icon }) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition-colors ${tab === id ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink-2'}`}>
+            className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-medium transition-colors ${tab === id ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink-2'}`}>
             <Icon size={14} aria-hidden />{id}
             {id === 'Anomalies' && active > 0 && <span className="hg-pulse ml-1 rounded-full bg-crit px-1.5 text-[10px] font-bold text-white" aria-label={`${active} active`}>{active}</span>}
           </button>

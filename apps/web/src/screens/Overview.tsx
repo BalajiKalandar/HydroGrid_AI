@@ -4,6 +4,7 @@ import { useAnomalies, useAssets, usePlantRatings, useRegistryGraph, useSourceId
 import { activeAt, CATEGORY_LABEL } from '../lib/health.ts';
 import { useApp } from '../store.ts';
 import { AssetPanel } from '../components/AssetPanel.tsx';
+import { GLBoundary } from '../components/GLBoundary.tsx';
 import { TimeChart } from '../components/Chart.tsx';
 import { Button, Card, Empty, PageHeader, Stat, Status } from '../components/ui.tsx';
 import { ENTITY } from '../lib/palette.ts';
@@ -81,11 +82,11 @@ export function Overview() {
               {full ? <Shrink size={13} /> : <Expand size={13} />}</button>
           </div>
           {assets.data ? (
-            <Suspense fallback={<div className="skeleton grid h-[640px] place-items-center text-xs text-ink-3" role="status">Loading {stage === 'site' ? '3D site block' : 'map'}…</div>}>
+            <GLBoundary key={stage} height={640} what={stage === 'site' ? 'Site block' : 'GIS map'}><Suspense fallback={<div className="skeleton grid h-[640px] place-items-center text-xs text-ink-3" role="status">Loading {stage === 'site' ? '3D site block' : 'map'}…</div>}>
               {stage === 'site'
                 ? <SiteBlock features={assets.data.features} step={current} terrain={terrain.data} selectedId={assetId} onSelect={setAsset} sourceIds={ids} alarms={alarmCodes} connections={connections} height={full ? window.innerHeight : 640} />
                 : <GisMap features={assets.data.features} step={current} selectedId={assetId} onSelect={setAsset} alarms={alarms} height={full ? window.innerHeight : 640} />}
-            </Suspense>)
+            </Suspense></GLBoundary>)
             : <Empty>{assets.isError ? 'Asset registry unavailable — is the API running?' : 'Loading registry…'}</Empty>}
           {current && <FloatingPanel title="This hour" initial={{ x: 12, y: 56 }}>
             <div className="font-mono text-[10.5px] text-ink-3">{istLabel(current.timestamp_utc)}</div>

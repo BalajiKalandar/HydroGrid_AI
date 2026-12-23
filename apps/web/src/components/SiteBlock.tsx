@@ -72,7 +72,7 @@ export default function SiteBlock(props: SiteBlockProps) {
       </Canvas>
 
       {/* View controls */}
-      <div className="absolute right-3 top-3 flex flex-col items-end gap-1.5">
+      <div className="absolute right-3 top-14 flex flex-col items-end gap-1.5 md:top-3">
         <div className="flex gap-1.5">
           {(['iso', 'top', 'front', 'side'] as CamPreset[]).map(p => (
             <button key={p} className={`${tool(preset === p)} w-auto px-2 text-[11px] font-medium capitalize`} onClick={() => setPreset(p)} aria-pressed={preset === p} title={`${p} view`}>{p === 'iso' ? 'Iso' : p}</button>

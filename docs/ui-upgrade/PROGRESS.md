@@ -283,3 +283,40 @@ creative direction.
   prepare the demo or run SCN-010.
 - **Automatic tour:** plays each chapter's run from its hour for 20 s, then advances.
 - **Narration hook:** `presentation.chapter` audio event. No narration plays.
+
+## U10: responsive, accessibility, quality, performance (done)
+
+- **WebGL fallback** (`components/GLBoundary.tsx`):
+  - Checks capability once and catches errors around the Overview stage, the phase site block and GIS views, and the
+    asset viewer. The twins keep their own boundary.
+  - The fallback explains that every value remains on the analytical panels.
+- **Quality presets reach Cesium:** `resolutionScale` from the render budget (×0.85 on Low), FXAA on or off, and a
+  frame cap of 20/30/60 fps for Low/default/Ultra. The site block and asset viewer already used `renderBudget`: DPR,
+  bloom, shadows, particle share, antialias.
+- **Performance meter:** Settings → Rendering quality → "Show performance meter", or the palette. It shows the frames
+  the browser actually presented per second, the worst frame time, the DPR and the preset.
+- **Measured (2026-12-23):**
+  - Environment: headless Chrome via DevTools, Windows 11, 14 cores, ANGLE Intel(R) Graphics (D3D11), 1600×1000,
+    DPR 1.
+  - Overview site block (HG-001, SCN-002 run): **60 fps** at Ultra, High, Balanced and Low, measured over 5 s each.
+    60 is the browser's frame cap, so this shows no headroom. Modest-hardware numbers still need a manual run with the
+    meter (HEAVY_TESTS UI-T19).
+- **Production bundle** (`vite build`, written to a temp directory):
+
+  | Chunk | Size | Gzipped | Loaded |
+  |---|---|---|---|
+  | Main `index` | 425 kB | 130 kB | always |
+  | ECharts | 525 kB | 176 kB | always |
+  | three / drei (`OrbitControls` chunk) | 893 kB | 241 kB | lazy |
+  | SiteBlock | 157 kB | 54 kB | lazy |
+  | Cesium (`widgets`) | 4.26 MB | 1.15 MB | lazy, only when a GIS view or the intro opens |
+
+  Every screen is its own lazy chunk.
+- **Mobile (390×844):**
+  - No horizontal page overflow on Overview, Watershed, Asset Explorer, Central AI or Operations.
+  - Phase and Operations tab bars scroll horizontally.
+  - Explorer and phase-stage grids use `minmax(0,1fr)` and `min-w-0`.
+  - The site-block camera toolbar drops below the stage switcher on small screens.
+  - Bottom navigation, the compact timeline and the "More" palette are unchanged from U1.
+- **PWA:** evaluated, not added. A useful offline PWA needs a cache strategy for the 4 MB Cesium chunk and the API, and
+  a stale-cache policy for engineering data. Recorded as a follow-up.

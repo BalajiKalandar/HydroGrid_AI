@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useMemo, useState, type ComponentType } from 'react';
 import { useAudioBridge } from './lib/audioBridge.ts';
 import { PresentationMode, usePresentation } from './components/Presentation.tsx';
+import { FpsMeter } from './components/FpsMeter.tsx';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Bot, Box, ChevronDown, ChevronsLeft, ChevronsRight, Droplets, FolderKanban, Globe, LifeBuoy, ListChecks, Network, Scale, Settings2, ShieldCheck, Upload, Waves, Zap, type LucideIcon } from 'lucide-react';
@@ -168,6 +169,7 @@ function App() {
       <CommandPalette screens={SCREENS} />
       <SettingsDrawer />
       <PresentationMode />
+      <FpsMeter />
       {showIntro && <Suspense fallback={null}><Intro onDone={() => { setIntro(false); setPrefs({ introSeen: true }); }} /></Suspense>}
     </div>
   );

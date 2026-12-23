@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { audioAvailable } from '../lib/audioEvents.ts';
 import { usePresentation } from './Presentation.tsx';
+import { useFps } from './FpsMeter.tsx';
 import { Presentation as PresentIcon, Clock, Command, CornerDownLeft, Expand, FolderKanban, Gauge, Hash, Keyboard, Moon, Pause, Play, Search, Settings, Shrink, SlidersHorizontal, Sun, Volume2, VolumeX, Zap, type LucideIcon } from 'lucide-react';
 import { useAnomalies, useAssets, useProjects, useReady, useRuns, useSteps } from '../api.ts';
 import { useApp, type ScreenId } from '../store.ts';
@@ -135,6 +136,7 @@ export function CommandPalette({ screens }: { screens: NavScreen[] }) {
       ...THEMES.filter(t => t.id !== prefs.theme).map(t => ({ id: `theme:${t.id}`, group: 'Commands', label: `Theme: ${t.label}`, hint: t.hint, icon: t.id === 'light' ? Sun : t.id === 'contrast' ? Gauge : Moon, run: () => prefs.set({ theme: t.id }), keywords: 'appearance dark light contrast' })),
       { id: 'cmd:motion', group: 'Commands', label: prefs.motion === 'reduced' ? 'Allow motion' : 'Reduce motion', icon: Zap, run: () => prefs.set({ motion: prefs.motion === 'reduced' ? 'system' : 'reduced' }), keywords: 'animation accessibility' },
       { id: 'cmd:present', group: 'Commands', label: 'Start presentation mode', icon: PresentIcon, run: () => usePresentation.getState().set(true), keywords: 'jury demo tour guided' },
+      { id: 'cmd:fps', group: 'Commands', label: 'Toggle performance meter (FPS)', icon: Gauge, run: () => useFps.getState().toggle(), keywords: 'fps frame rate performance' },
       { id: 'cmd:intro', group: 'Commands', label: 'Replay cinematic intro', icon: Play, run: () => useShell.getState().setIntro(true), keywords: 'introduction globe tour' },
       { id: 'cmd:settings', group: 'Commands', label: 'Settings, quality and help', icon: SlidersHorizontal, run: () => setSettings(true), keywords: 'preferences keyboard shortcuts' },
       { id: 'cmd:nav', group: 'Commands', label: app.navCollapsed ? 'Expand navigation' : 'Collapse navigation', icon: Command, run: () => app.toggleNav() },
@@ -198,6 +200,11 @@ export function CommandPalette({ screens }: { screens: NavScreen[] }) {
 const SHORTCUTS: [string, string][] = [['Ctrl / ⌘ + K', 'Search and commands'], ['Space', 'Play / pause the timeline'], ['← →', 'Previous / next simulated hour'],
   ['Home / End', 'First / last hour'], ['?', 'This panel'], ['Esc', 'Close dialogs']];
 
+function PerfToggle() {
+  const { on, toggle } = useFps();
+  return <label className="mt-2 flex items-center gap-2 text-xs text-ink-2"><input type="checkbox" checked={on} onChange={toggle} />Show performance meter (measured frames per second)</label>;
+}
+
 const AUDIO_CATEGORIES = ['Alarms (by severity)', 'Voice announcements', 'AI read-aloud', 'Rain and wind ambience', 'Water and spillway', 'Turbines and generators', 'Transformers', 'Pumps'];
 
 /**
@@ -237,7 +244,8 @@ export function SettingsDrawer() {
           options={[{ id: 'system', label: 'Follow system' }, { id: 'reduced', label: 'Reduced' }, { id: 'full', label: 'Full' }]} />
           <p className="mt-1.5 text-xs text-ink-3">Reduced motion stops decorative animation, camera flights and particles. Simulation playback still steps hour by hour.</p></Section>
         <Section title="Rendering quality"><Segmented label="Rendering quality" value={prefs.quality} options={QUALITIES} onChange={q => prefs.set({ quality: q, ...(q === 'offline' ? { externalMaps: false } : {}) })} />
-          <p className="mt-1.5 text-xs text-ink-3">{QUALITIES.find(q => q.id === prefs.quality)?.hint}.</p></Section>
+          <p className="mt-1.5 text-xs text-ink-3">{QUALITIES.find(q => q.id === prefs.quality)?.hint}.</p>
+          <PerfToggle /></Section>
         <Section title="Introduction">
           <button className="rounded-lg border border-line-strong px-3 py-1.5 text-xs text-ink-2 hover:border-accent hover:text-ink" onClick={() => { close(); useShell.getState().setIntro(true); }}>Replay cinematic intro</button>
           <p className="mt-1.5 text-xs text-ink-3">Shown once on first visit; it never blocks the workspace (Skip, Esc or Enter).</p>

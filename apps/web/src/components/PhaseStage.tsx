@@ -6,6 +6,7 @@ import { useApp } from '../store.ts';
 import type { Step } from '../lib/types.ts';
 import { AssetPanel } from './AssetPanel.tsx';
 import { Skeleton } from './ui.tsx';
+import { GLBoundary } from './GLBoundary.tsx';
 
 const loadMap = () => import('./GisMap.tsx');
 const GisMap = lazy(() => loadMap().then(m => ({ default: m.GisMap })));
@@ -61,13 +62,13 @@ function PhaseStage({ phase, step, view, height, all }: { phase: number; step?: 
   const mapFeatures = useMemo(() => (assets.data?.features ?? []).filter(f => all || f.properties.phase_id === phase || f.properties.asset_type === 'reservoir'), [assets.data, all, phase]);
   if (!assets.data) return <div style={{ height }}><Skeleton className="h-full w-full" /></div>;
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] [&>*]:min-w-0">
       <div className="relative">
-        <Suspense fallback={<div style={{ height }}><Skeleton className="h-full w-full" /></div>}>
+        <GLBoundary key={view} height={height} what={view === 'site' ? 'Site block' : 'GIS map'}><Suspense fallback={<div style={{ height }}><Skeleton className="h-full w-full" /></div>}>
           {view === 'site'
             ? <SiteBlock features={assets.data.features} focusPhase={all ? undefined : phase} step={step} terrain={terrain.data} selectedId={assetId} onSelect={setAsset} sourceIds={ids} alarms={alarmCodes} connections={connections} height={height} />
             : <GisMap features={mapFeatures} step={step} selectedId={assetId} onSelect={setAsset} alarms={alarms} height={height} />}
-        </Suspense>
+        </Suspense></GLBoundary>
       </div>
       <AssetPanel step={step} />
     </div>

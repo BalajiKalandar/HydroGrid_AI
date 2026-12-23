@@ -240,3 +240,13 @@ These are logged during development and run after U11. During development, only 
   - Esc restores the navigation and exits fullscreen.
   - A project without demo runs shows the missing messages for every chapter.
   - Prepare SCN-010 (and SCN-006) runs on a disposable DB to see chapter 5 with data.
+- **UI-T19, performance and responsiveness:**
+  - FPS meter readings on a modest laptop (integrated GPU, DPR 1.25–2) for Overview site block, GIS 3D,
+    Explorer and the intro, at every preset. Record the device.
+  - Confirm no two render loops run when the site block is scrolled off-screen or the tab is hidden: `data-frameloop`
+    and Cesium `useDefaultRenderLoop`.
+  - WebGL disabled (`--disable-webgl`) shows the GLBoundary fallback everywhere.
+  - Tablet 820×1180 and mobile 390×844 pass of every screen, including the presentation overlay and drawers.
+  - Keyboard-only pass: tabs, palette, timeline slider, drawers, explorer tree.
+  - axe-core scan of every screen in all three themes.
+  - Production build: check that the dev-only drei `unmount` warnings and the `removeChild NotFoundError` are gone.

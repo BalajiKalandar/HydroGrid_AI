@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Columns2, Search, StickyNote, X } from 'lucide-react';
 import { useAssets, useRegistryGraph, useSourceIds } from '../api.ts';
 import { AssetPanel } from '../components/AssetPanel.tsx';
+import { GLBoundary } from '../components/GLBoundary.tsx';
 import { Badge, Card, Empty, PageHeader, Skeleton } from '../components/ui.tsx';
 import { PHASE_NAME } from '../lib/gisStyle.ts';
 import { PHASE_COLOR } from '../lib/palette.ts';
@@ -61,7 +62,7 @@ export function AssetExplorer() {
     <div className="space-y-4">
       <PageHeader eyebrow="Engineering" title="Asset explorer"><RunBadges /></PageHeader>
       {assets.isLoading ? <Skeleton className="h-[520px]" /> : !selected ? <Empty>No registry assets in this version.</Empty> : (
-        <div className="grid gap-4 xl:grid-cols-[260px_1fr_340px]">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[260px_minmax(0,1fr)_340px] [&>*]:min-w-0">
           <Card title="Hierarchy" subtitle={`${features.length} registry assets`}>
             <label className="relative block"><Search size={13} className="absolute left-2 top-2.5 text-ink-3" aria-hidden />
               <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter by ID, name or type" aria-label="Filter assets" className="w-full rounded-md border border-line bg-panel-2 py-1.5 pl-7 pr-2 text-xs text-ink" /></label>
@@ -90,10 +91,10 @@ export function AssetExplorer() {
               ))}
             </div>
           </Card>
-          <div className="space-y-4">
-            <Suspense fallback={<Skeleton className="h-[520px]" />}>
+          <div className="min-w-0 space-y-4">
+            <GLBoundary height={520} what="Asset viewer"><Suspense fallback={<Skeleton className="h-[520px]" />}>
               <AssetViewer asset={selected} neighbours={neighbours} step={current} sourceIds={ids} onSelect={pick} />
-            </Suspense>
+            </Suspense></GLBoundary>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => setComparing(!comparing)} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium ${comparing ? 'border-accent text-accent' : 'border-line-strong text-ink-2 hover:text-ink'}`}>
                 <Columns2 size={13} />{comparing ? 'Cancel compare' : 'Compare with…'}</button>
