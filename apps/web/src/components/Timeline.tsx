@@ -34,7 +34,7 @@ export function Timeline() {
     const timer = setInterval(() => {
       const cur = useApp.getState().step;
       const [lo, hi] = range ?? [0, count - 1];
-      if (cur >= hi) { if (range) setStep(lo); else setPlaying(false); } else setStep(Math.max(lo, cur + 1));
+      if (cur >= hi) { if (range) setStep(lo, 'loop'); else setPlaying(false); } else setStep(Math.max(lo, cur + 1), cur + 1 >= lo ? 'playback' : 'seek');
     }, 600 / speed);
     return () => clearInterval(timer);
   }, [playing, count, setStep, setPlaying, speed, range]);
@@ -94,9 +94,9 @@ export function Timeline() {
     <div className="glass-strong z-20 shrink-0 border-t border-line px-3 py-2 md:px-4">
       <div className="flex items-center gap-2 md:gap-3">
         <div className="flex items-center gap-0.5">
-          <IconButton label="Restart from hour 1" icon={RotateCcw} size={14} onClick={() => setStep(range?.[0] ?? 0)} />
+          <IconButton label="Restart from hour 1" icon={RotateCcw} size={14} onClick={() => setStep(range?.[0] ?? 0, 'replay')} />
           <IconButton label="Previous hour" icon={ChevronLeft} onClick={() => setStep(Math.max(0, at - 1))} />
-          <button aria-label={playing ? 'Pause' : 'Play'} onClick={() => { if (at >= (range?.[1] ?? count - 1)) setStep(range?.[0] ?? 0); setPlaying(!playing); }}
+          <button aria-label={playing ? 'Pause' : 'Play'} onClick={() => { if (at >= (range?.[1] ?? count - 1)) setStep(range?.[0] ?? 0, 'replay'); setPlaying(!playing); }}
             className={`mx-0.5 grid h-9 w-9 place-items-center rounded-full bg-gradient-to-b from-accent to-accent-strong text-white shadow-[0_0_18px_-4px_var(--glow)] transition-transform hover:scale-105 ${playing ? 'hg-ring-accent' : ''}`}>
             {playing ? <Pause size={15} /> : <Play size={15} className="ml-0.5" />}
           </button>

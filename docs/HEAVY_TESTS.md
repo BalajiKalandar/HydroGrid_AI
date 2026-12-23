@@ -205,7 +205,8 @@ These are logged during development and run after U11. During development, only 
     - unavailable when the readiness check fails;
     - answered, then idle.
   - Copy and Export produce the answer with its E and D references.
-  - Read aloud stays disabled.
+  - Read aloud works when a speech voice exists: stop, pause and resume, orb *speaking*. It is disabled with a reason
+    when no permitted voice exists. (Updated for A5.)
   - Evidence "hour N" and "open asset" links navigate.
   - Investigate the dev-mode `removeChild NotFoundError` seen once while switching Operations → Central AI. Check the
     production build.
@@ -217,12 +218,11 @@ These are logged during development and run after U11. During development, only 
   - Lifecycle ring and stepper match the table columns; the stepper navigates.
   - Gallery/Table switch keeps duplicate, archive and open working.
   - Switching project clears run, hour, asset, comparison, AI pending question and forecast mark.
-  - Audio controls are disabled with the explanation, and no audio element or AudioContext is created (check in
-    DevTools).
-  - Unit-test `useAudioBridge` with a fake sink:
-    - no `alarm.raised` on scrub or jump;
-    - one event per alarm during playback;
-    - `scope.change` on switching.
+  - Audio starts muted, and no AudioContext is created until Enable (updated for A1; covered by the audio smoke test).
+  - Alarm policy unit tests cover:
+    - no alarm on scrub or jump;
+    - one alarm per id per session;
+    - a new scope or session (A2, `audio.test.ts`).
 - **UI-T17, asset explorer:**
   - Hierarchy filter, and layer toggles hide neighbours.
   - Clicking a neighbour in 3D re-centres on it; the inspector and the other screens follow.
@@ -256,3 +256,70 @@ These are logged during development and run after U11. During development, only 
     `check-hydraulics`, `check-intelligence`, `perf-measure`) against the new UI. They now use the
     `[role="slider"]` hour control and the full nav labels; fix any other selector drift they reveal.
   - Compare `docs/ui-upgrade/screenshots/after/` with `before/` for regressions in content (not style).
+
+## Intelligent Audio heavy tests (A0–A7, pending)
+
+Done during development:
+- `pnpm exec tsc -b`.
+- 12 audio unit tests.
+- One real-browser smoke run (11/11 pass, headless Chrome, HG-001 SCN-009).
+
+Still to run:
+
+- **AUD-T1, listening pass on real speakers or headphones:**
+  - Every category preview.
+  - Each severity pattern, escalation and recovery.
+  - Loop seams (no clicks).
+  - Balance at the default volumes.
+  - No clipping at master 100 % with a critical alarm over full ambience.
+- **AUD-T2, scenario matrix SCN-001…SCN-010 on HG-001 and HG-003** (and HG-002 equivalence). For each scenario, play
+  through the key hours and record which loops and alarms sounded (`diagnostics()` plus the event log), against
+  specification §2.
+  - Monsoon: rain and spill only with data.
+  - Solar: no return pump without flow.
+  - Leak: detection hour only.
+  - Outage: transformers silent, tank-fed delivery continues.
+  - What-if events.
+  - 1–4 unit topologies.
+- **AUD-T3, timeline semantics:**
+  - Speeds 0.5×–8×.
+  - Chart, heatmap and evidence jumps.
+  - Backward seek.
+  - Range loop (no replay).
+  - Explicit restart (replays).
+  - End of run.
+  - Pause and resume of a critical repeat.
+  - Acknowledge success and failure (API stopped).
+- **AUD-T4, scope and lifecycle:**
+  - Project, version and run switch.
+  - Logout.
+  - Session expiry.
+  - Hidden tab and return.
+  - HMR.
+  - 20 navigation cycles with no growth in loops or contexts.
+- **AUD-T5, voice:**
+  - A browser with local voices.
+  - A browser with only network voices (consent flow).
+  - Offline quality.
+  - Read aloud stop, pause and resume.
+  - The answer changes or the project switches mid-speech.
+  - A critical alarm preempts speech.
+  - Presentation narration on, with chapter skip and Esc.
+- **AUD-T6, spatial:**
+  - GIS 2D and 3D, fly-to and fullscreen.
+  - Twin camera presets and orbit.
+  - Site block presets.
+  - Twin over site block priority.
+  - WebGL context loss.
+  - Spatial off.
+- **AUD-T7, performance:**
+  - Bundle size before and after.
+  - CPU, memory and FPS on the same hardware and preset, idle and playing with 8 loops.
+  - Low, offline and software WebGL.
+- **AUD-T8, accessibility and other browsers:**
+  - Keyboard-only popover and settings.
+  - Screen reader labels.
+  - All three themes.
+  - Mobile width.
+  - Firefox or Edge in addition to Chrome.
+  - Record Safari, iOS and Android as untested if unavailable.

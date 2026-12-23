@@ -7,6 +7,7 @@ import { istLabel, istShort, pct } from '../lib/format.ts';
 import type { PhaseId } from '../lib/reasons.ts';
 import { TimeChart } from './Chart.tsx';
 import { Badge, Card, Empty } from './ui.tsx';
+import { alarmAcknowledged } from '../lib/audioBridge.ts';
 
 const SEVERITY_TONE = { minor: 'amber', moderate: 'amber', major: 'red', critical: 'red' } as const;
 const BAND_TONE = { healthy: 'green', attention: 'amber', degraded: 'red', critical: 'red' } as const;
@@ -82,7 +83,7 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
                   return canAck ? <button className="text-accent hover:underline" title="Record that an operator has seen this alarm (no actuation)" onClick={() => {
                     const note = window.prompt(`Acknowledge ${CATEGORY_LABEL[a.category]} on ${a.asset_code}. Optional note:`, '');
                     if (note === null) return;
-                    acknowledge.mutate({ id: a.anomaly_id, note }, { onError: err => window.alert(errorText(err)) });
+                    acknowledge.mutate({ id: a.anomaly_id, note }, { onSuccess: () => alarmAcknowledged(a.anomaly_id), onError: err => window.alert(errorText(err)) });
                   }}>Acknowledge</button> : <span className="text-ink-3">—</span>;
                 })()}</td>
                 <td><button className="text-xs text-accent hover:underline" title="Open Central AI with this alarm as context" onClick={e => {

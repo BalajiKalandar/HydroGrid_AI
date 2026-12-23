@@ -3,21 +3,21 @@ import { emitAudio, type AiState } from '../lib/audioEvents.ts';
 import { useReducedMotion } from '../lib/visibility.ts';
 
 const LABEL: Record<AiState, string> = {
-  idle: 'Ready', processing: 'Gathering evidence…', answered: 'Answer received', error: 'Request failed', unavailable: 'Assistant unavailable',
+  idle: 'Ready', processing: 'Gathering evidence…', answered: 'Answer received', speaking: 'Reading answer aloud', error: 'Request failed', unavailable: 'Assistant unavailable',
 };
 const HUE: Record<AiState, [string, string]> = {
-  idle: ['#22d3ee', '#6366f1'], processing: ['#38bdf8', '#a855f7'], answered: ['#34d399', '#22d3ee'], error: ['#f43f5e', '#f59e0b'], unavailable: ['#64748b', '#334155'],
+  idle: ['#22d3ee', '#6366f1'], processing: ['#38bdf8', '#a855f7'], speaking: ['#8ea2ff', '#d38cf5'], answered: ['#34d399', '#22d3ee'], error: ['#f43f5e', '#f59e0b'], unavailable: ['#64748b', '#334155'],
 };
 
 /**
  * Central AI orb. It shows only states the client actually observes: idle, a request in flight, an answer just returned,
- * a failed request, or the assistant service not ready. There is no speaking state (reserved for the audio milestones).
+ * a failed request, the assistant service not ready, or speaking (only while the speech engine reports an utterance in progress).
  */
 export function AiOrb({ state, size = 96 }: { state: AiState; size?: number }) {
   const reduced = useReducedMotion();
   useEffect(() => { emitAudio({ type: 'ai.state', state }); }, [state]);
   const [a, b] = HUE[state];
-  const anim = reduced ? '' : state === 'processing' ? 'animate-[spin_2.4s_linear_infinite]' : state === 'idle' ? 'hg-orb-breathe' : '';
+  const anim = reduced ? '' : state === 'processing' ? 'animate-[spin_2.4s_linear_infinite]' : state === 'idle' || state === 'speaking' ? 'hg-orb-breathe' : '';
   return (
     <div className="flex items-center gap-4" role="status" aria-live="polite" aria-label={`Assistant state: ${LABEL[state]}`}>
       <div className="relative shrink-0" style={{ width: size, height: size }}>
@@ -28,7 +28,7 @@ export function AiOrb({ state, size = 96 }: { state: AiState; size?: number }) {
       </div>
       <div>
         <div className="font-display text-sm font-semibold text-ink">{LABEL[state]}</div>
-        <div className="text-[11px] text-ink-3">{state === 'processing' ? 'Waiting for the server; stages are listed with the answer' : 'Orb reflects request state only, not confidence'}</div>
+        <div className="text-[11px] text-ink-3">{state === 'processing' ? 'Waiting for the server; stages are listed with the answer' : state === 'speaking' ? 'Speech from the browser voice; stop it from the answer or the audio menu' : 'Orb reflects request state only, not confidence'}</div>
       </div>
     </div>
   );

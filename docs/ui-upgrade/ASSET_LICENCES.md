@@ -19,7 +19,8 @@ sends project data to a third party. Versions are the ranges in `apps/web/packag
 | lucide-react | Icons | ISC | |
 | Project engineering terrain (DEM) | Terrain, hillshade, thumbnails | Project data | Comes from the project's own upload; never sent outside |
 
-No images, 3D models, sounds or video were added to the repository. Site-block and asset-viewer geometry is generated
+No images, 3D models, sound files or video were added to the repository. Intelligent Audio (A0–A7) generates every
+sound in the browser with original code; the per-sound provenance is in `apps/web/public/audio/ASSET_LICENSES.json`. Site-block and asset-viewer geometry is generated
 in code and labelled illustrative.
 
 ## Optional external basemaps (opt-in, consent required, off in Offline mode)

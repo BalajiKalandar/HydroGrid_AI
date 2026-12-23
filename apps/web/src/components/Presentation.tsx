@@ -90,13 +90,14 @@ export function PresentationMode() {
       if (e.key === 'PageUp' || (e.key === 'ArrowLeft' && e.altKey)) setIdx(i => Math.max(0, i - 1));
     };
     window.addEventListener('keydown', key);
-    return () => { window.removeEventListener('keydown', key); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); setAuto(false); };
+    return () => { window.removeEventListener('keydown', key); emitAudio({ type: 'presentation.exit' }); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); setAuto(false); };
   }, [on, set]);
 
   // Load the chapter: real run, its steps and detector anomalies, then the hour from that data.
   useEffect(() => {
     if (!on || !runs.data) return;
     const t = ++token.current;
+    // Audio: cancel the previous chapter's narration now; narrate only after this chapter's real data has loaded.
     emitAudio({ type: 'presentation.chapter', chapter: ch.id, title: ch.title });
     setPlaying(false);
     if (ch.id === 'compare') {
@@ -104,6 +105,7 @@ export function PresentationMode() {
       if (c) setComparison(c.comparison_id);
       setScreen('operations');
       setCtx({ chapter: ch.id, missing: c ? undefined : 'No saved comparison in this project. Prepare the demo set in Operations → Demo, data and admin.' });
+      if (c) emitAudio({ type: 'presentation.chapter', chapter: ch.id, title: ch.title, narration: `${ch.title}. ${ch.intro}` });
       return;
     }
     const run = pickRun(runs.data, ch);
@@ -118,8 +120,12 @@ export function PresentationMode() {
       setRun(run.simulation_run_id);
       setScreen(ch.screen);
       // setRun resets the hour; apply the chapter hour afterwards.
-      setTimeout(() => { if (t === token.current) setStep(hour ?? 0); }, 0);
+      setTimeout(() => { if (t === token.current) setStep(hour ?? 0, 'presentation'); }, 0);
       setCtx({ chapter: ch.id, run, steps, anomalies, hour });
+      // Narration from the same computed facts the caption shows (no invented outcome; nothing when evidence is absent).
+      const at = steps[Math.min(hour ?? 0, steps.length - 1)];
+      if (at) emitAudio({ type: 'presentation.chapter', chapter: ch.id, title: ch.title,
+        narration: `${ch.title}. ${ch.intro} Hour ${(hour ?? 0) + 1}. ${ch.facts(at, { steps, anomalies, ids }).join('. ')}.` });
     })();
   }, [on, idx, runs.data]); // eslint-disable-line react-hooks/exhaustive-deps
 

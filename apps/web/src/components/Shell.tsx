@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
-import { audioAvailable } from '../lib/audioEvents.ts';
+import { AudioMenu, AudioSettings, toggleAudio } from './AudioControls.tsx';
 import { usePresentation } from './Presentation.tsx';
 import { useFps } from './FpsMeter.tsx';
-import { Presentation as PresentIcon, Clock, Command, CornerDownLeft, Expand, FolderKanban, Gauge, Hash, Keyboard, Moon, Pause, Play, Search, Settings, Shrink, SlidersHorizontal, Sun, Volume2, VolumeX, Zap, type LucideIcon } from 'lucide-react';
+import { Presentation as PresentIcon, Clock, Command, CornerDownLeft, Expand, FolderKanban, Gauge, Hash, Keyboard, Moon, Pause, Play, Search, Settings, Shrink, SlidersHorizontal, Sun, Volume2, Zap, type LucideIcon } from 'lucide-react';
 import { useAnomalies, useAssets, useProjects, useReady, useRuns, useSteps } from '../api.ts';
 import { useApp, type ScreenId } from '../store.ts';
 import { activeAt } from '../lib/health.ts';
@@ -29,9 +29,10 @@ export function useGlobalKeys(stepCount: number) {
       const shell = useShell.getState();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); shell.setPalette(!shell.palette); return; }
       if (e.defaultPrevented || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || shell.palette || shell.settings) return;
+      if ((e.key === 'm' || e.key === 'M') && !e.repeat) { void toggleAudio(); return; }
       const app = useApp.getState();
       if (!stepCount) return;
-      if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (app.step >= stepCount - 1) app.setStep(0); app.setPlaying(!app.playing); }
+      if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (app.step >= stepCount - 1) app.setStep(0, 'replay'); app.setPlaying(!app.playing); }
       else if (e.key === 'ArrowRight' && !(e.target instanceof HTMLInputElement)) app.setStep(Math.min(stepCount - 1, app.step + 1));
       else if (e.key === 'ArrowLeft' && !(e.target instanceof HTMLInputElement)) app.setStep(Math.max(0, app.step - 1));
       else if (e.key === 'Home') app.setStep(0);
@@ -93,7 +94,7 @@ export function HeaderTools() {
         <Search size={14} /> <span className="hidden lg:inline">Search</span> <Kbd>Ctrl K</Kbd>
       </button>
       <IconButton className="md:hidden" label="Search and commands" icon={Search} onClick={() => setPalette(true)} />
-      <IconButton label="Audio: not available yet (Intelligent Audio A0–A7 is a separate release)" icon={VolumeX} disabled />
+      <AudioMenu />
       <IconButton label={`Theme: ${THEMES.find(t => t.id === theme)?.label}. Switch to ${THEMES.find(t => t.id === nextTheme[theme])?.label}`}
         icon={theme === 'light' ? Sun : theme === 'contrast' ? Gauge : Moon} onClick={() => set({ theme: nextTheme[theme] })} />
       <IconButton label="Presentation mode: guided tour over real runs" icon={PresentIcon} onClick={() => usePresentation.getState().set(true)} />
@@ -132,7 +133,8 @@ export function CommandPalette({ screens }: { screens: NavScreen[] }) {
     }
     out.push(
       { id: 'cmd:play', group: 'Commands', label: app.playing ? 'Pause playback' : 'Play simulation', icon: app.playing ? Pause : Play, run: () => app.setPlaying(!app.playing), keywords: 'timeline start stop' },
-      { id: 'cmd:first', group: 'Commands', label: 'Restart timeline from hour 1', icon: Clock, run: () => app.setStep(0) },
+      { id: 'cmd:first', group: 'Commands', label: 'Restart timeline from hour 1', icon: Clock, run: () => app.setStep(0, 'replay') },
+      { id: 'cmd:audio', group: 'Commands', label: 'Enable or mute audio', hint: 'M', icon: Volume2, run: () => void toggleAudio() },
       ...THEMES.filter(t => t.id !== prefs.theme).map(t => ({ id: `theme:${t.id}`, group: 'Commands', label: `Theme: ${t.label}`, hint: t.hint, icon: t.id === 'light' ? Sun : t.id === 'contrast' ? Gauge : Moon, run: () => prefs.set({ theme: t.id }), keywords: 'appearance dark light contrast' })),
       { id: 'cmd:motion', group: 'Commands', label: prefs.motion === 'reduced' ? 'Allow motion' : 'Reduce motion', icon: Zap, run: () => prefs.set({ motion: prefs.motion === 'reduced' ? 'system' : 'reduced' }), keywords: 'animation accessibility' },
       { id: 'cmd:present', group: 'Commands', label: 'Start presentation mode', icon: PresentIcon, run: () => usePresentation.getState().set(true), keywords: 'jury demo tour guided' },
@@ -198,39 +200,14 @@ export function CommandPalette({ screens }: { screens: NavScreen[] }) {
 }
 
 const SHORTCUTS: [string, string][] = [['Ctrl / ⌘ + K', 'Search and commands'], ['Space', 'Play / pause the timeline'], ['← →', 'Previous / next simulated hour'],
-  ['Home / End', 'First / last hour'], ['?', 'This panel'], ['Esc', 'Close dialogs']];
+  ['Home / End', 'First / last hour'], ['M', 'Enable or mute audio'], ['?', 'This panel'], ['Esc', 'Close dialogs']];
 
 function PerfToggle() {
   const { on, toggle } = useFps();
   return <label className="mt-2 flex items-center gap-2 text-xs text-ink-2"><input type="checkbox" checked={on} onChange={toggle} />Show performance meter (measured frames per second)</label>;
 }
 
-const AUDIO_CATEGORIES = ['Alarms (by severity)', 'Voice announcements', 'AI read-aloud', 'Rain and wind ambience', 'Water and spillway', 'Turbines and generators', 'Transformers', 'Pumps'];
-
-/**
- * Audio control layout for the A0–A7 release. Every control is disabled while no audio engine is registered, and the
- * reason is stated; audio stays muted until a future engine exists and the user explicitly enables it.
- */
-function AudioControls() {
-  const available = audioAvailable();
-  return (
-    <div className="space-y-2">
-      <div className="flex items-start gap-2.5 rounded-lg border border-dashed border-line-strong p-3 text-xs text-ink-3">
-        <Volume2 size={15} className="mt-0.5 shrink-0" aria-hidden />
-        <span>{available ? 'Audio engine connected.' : 'Not available yet: Intelligent Audio (A0–A7) is a separate release. These controls show the planned layout and are disabled; no sound is played and nothing is recorded.'}</span>
-      </div>
-      <fieldset disabled={!available} className="space-y-1.5 opacity-60" aria-label="Audio settings (unavailable)">
-        <label className="flex items-center justify-between text-xs text-ink-2"><span className="font-medium">Master audio</span><input type="checkbox" checked={false} readOnly aria-label="Master audio (muted)" /></label>
-        <label className="flex items-center gap-2 text-xs text-ink-2"><span className="w-24">Master volume</span><input type="range" min={0} max={100} value={0} readOnly className="flex-1" aria-label="Master volume" /></label>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1">
-          {AUDIO_CATEGORIES.map(c => <label key={c} className="flex items-center gap-1.5 text-[11px] text-ink-3"><input type="checkbox" checked={false} readOnly />{c}</label>)}
-        </div>
-      </fieldset>
-    </div>
-  );
-}
-
-/** Settings and help: theme, motion, rendering quality, external basemap consent, audio placeholder, shortcuts, data honesty notes. */
+/** Settings and help: theme, motion, rendering quality, external basemap consent, audio, shortcuts, data honesty notes. */
 export function SettingsDrawer() {
   const { settings, setSettings } = useShell();
   const prefs = usePrefs();
@@ -258,7 +235,7 @@ export function SettingsDrawer() {
           </label>
         </Section>
         <Section title="Audio">
-          <AudioControls />
+          <AudioSettings />
         </Section>
         <Section title="Keyboard shortcuts">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">{SHORTCUTS.map(([k, v]) => [<dt key={k}><Kbd>{k}</Kbd></dt>, <dd key={`${k}d`} className="text-ink-2">{v}</dd>])}</dl>

@@ -16,7 +16,17 @@ pgvector.
 - **Presentation chapters without data.** HG-001 has no SCN-006 or SCN-010 runs, so the chapters that need them show a
   "no run" message instead of invented values. Create those runs to fill them.
 - **Not implemented:** GLB/glTF equipment models (the asset viewer uses illustrative procedural geometry, labelled),
-  area measurement on the map (distance and elevation only), WebXR, PWA/offline caching, audio playback (A0–A7).
+  area measurement on the map (distance and elevation only), WebXR, PWA/offline caching.
+- **Audio (A0–A7) limits:**
+  - All sounds are procedural textures, not recordings.
+  - There is no wind data, so wind is silent.
+  - There are no breaker-transition sounds: the engine models no switching.
+  - Background tabs are silent.
+  - Twin spatial positions cover the 2-unit representative scenes.
+  - Speech voices depend on the browser.
+  - Sound quality has not been verified by ear in automated tests.
+
+  See [specifications/INTELLIGENT_AUDIO_SPECIFICATION.md](specifications/INTELLIGENT_AUDIO_SPECIFICATION.md) §6.
 - **Geometry is illustrative.** Site-block and asset-viewer shapes are schematic; positions come from the registry and
   terrain, values from the selected run.
 - **External basemaps** need user consent, are disabled offline, and carry their providers' terms; EOX s2cloudless is

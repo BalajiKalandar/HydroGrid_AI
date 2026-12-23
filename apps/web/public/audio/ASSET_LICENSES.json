@@ -1,0 +1,27 @@
+{
+  "schema": "hydrogrid-audio-assets/1",
+  "summary": "HydroGrid AI ships no audio recordings. Every sound is generated at runtime in the browser with the Web Audio API by original code in apps/web/src/lib/audio/synth.ts and patterns.ts. No downloads, CDN or remote runtime requests.",
+  "licence": "Same as the HydroGrid AI repository (original work)",
+  "assets": [
+    { "id": "noise.white|pink|brown", "category": "environment/equipment (source)", "kind": "procedural", "file": null, "duration_s": 2, "channels": 1, "provenance": "Generated per AudioContext from Math.random (pink: Paul Kellet filter; brown: leaky integrator); loop ends cross-faded over 50 ms", "modifications": "n/a" },
+    { "id": "loop.rain", "category": "environment", "kind": "procedural", "file": null, "provenance": "Pink noise, high-pass 450 Hz, level-driven low-pass 2.2–8.2 kHz, plus a white-noise 6.5 kHz hiss layer" },
+    { "id": "loop.river", "category": "environment", "kind": "procedural", "file": null, "provenance": "Brown noise low-pass 450–1150 Hz with a 0.11 Hz swell, pink-noise ripple band" },
+    { "id": "loop.spill", "category": "environment", "kind": "procedural", "file": null, "provenance": "Brown + band-passed pink noise, level-driven low-pass 1.2–4.4 kHz" },
+    { "id": "loop.reservoir", "category": "environment", "kind": "procedural", "file": null, "provenance": "Brown noise low-pass 320 Hz with a 0.07 Hz lapping swell" },
+    { "id": "loop.penstock", "category": "environment", "kind": "procedural", "file": null, "provenance": "Band-passed brown noise, level-driven low-pass" },
+    { "id": "loop.delivery", "category": "environment", "kind": "procedural", "file": null, "provenance": "Pink noise band-pass 750 Hz with a slow swell (delivered water, independent of pumps)" },
+    { "id": "loop.tank", "category": "environment", "kind": "procedural", "file": null, "provenance": "Brown noise band-pass 480 Hz with a 0.55 Hz gurgle (DR-002 tank release)" },
+    { "id": "loop.turbine", "category": "equipment", "kind": "procedural", "file": null, "provenance": "Brown-noise rumble, 50 Hz sawtooth hum, 100 Hz sine, load-driven whine 200–460 Hz (representative, not RPM)" },
+    { "id": "loop.inverter", "category": "equipment", "kind": "procedural", "file": null, "provenance": "Faint 3.15 kHz sine, 100 Hz triangle and narrow-band pink noise" },
+    { "id": "loop.transformer", "category": "equipment", "kind": "procedural", "file": null, "provenance": "Sines at 100/200/300/400 Hz (twice the 50 Hz grid frequency and harmonics); loading raises the upper harmonics" },
+    { "id": "loop.pump", "category": "equipment", "kind": "procedural", "file": null, "provenance": "24.5 Hz sawtooth ripple through a level-driven low-pass, 100 Hz sine, band-passed pink-noise flow" },
+    { "id": "oneshot.thunder", "category": "environment", "kind": "procedural", "file": null, "provenance": "Brown noise low-pass 140 Hz with a 0.25 s attack and long decay; illustrative only, off by default" },
+    { "id": "tones.alarm.minor|moderate|major|critical", "category": "alarms", "kind": "procedural", "file": null, "provenance": "Original oscillator patterns with soft envelopes (patterns.ts ALARM); bounded length < 1.5 s; no siren recordings" },
+    { "id": "tones.signature.leak|electrical|equipment", "category": "alarms", "kind": "procedural", "file": null, "provenance": "Short supplementary cues after the severity pattern (patterns.ts SIGNATURE)" },
+    { "id": "tones.escalation|recovery", "category": "alarms", "kind": "procedural", "file": null, "provenance": "Three rising triangle notes; two ascending sine tones (recovery)" },
+    { "id": "tones.notify.success|failure|neutral", "category": "notifications", "kind": "procedural", "file": null, "provenance": "Two-note and one-note sine/triangle cues" },
+    { "id": "tones.intro.*", "category": "notifications", "kind": "procedural", "file": null, "provenance": "One soft note per closed-loop stage, rising P1→P4, final three-note chord" },
+    { "id": "tones.preview.tick", "category": "all", "kind": "procedural", "file": null, "provenance": "Double 2 kHz tick that precedes every preview so it is never mistaken for a real alarm" },
+    { "id": "speech", "category": "voice", "kind": "browser Web Speech API", "file": null, "provenance": "Voices belong to the user's browser/OS; local voices preferred; network voices only with explicit consent and never in Offline quality" }
+  ]
+}

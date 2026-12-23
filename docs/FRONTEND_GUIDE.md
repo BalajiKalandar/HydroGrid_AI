@@ -122,9 +122,15 @@ Notes on the checks:
   graphite cut faces, indigo cut line, 1 km floor grid); sections are drawing-office style (hatching, ▽ level, dashed
   limits). The intro is the closed water–energy loop (`components/Intro.tsx`), not a globe fly-in. Keep new screens in
   this language rather than copying third-party demos.
-- **Audio is an interface only.** `lib/audioEvents.ts` defines typed events and `registerAudioSink`; `lib/audioBridge.ts`
-  emits them. No sink, sound files or audio dependency exist yet (A0–A7 not authorised), so the audio settings are
-  disabled with an explanation.
+- **Intelligent Audio (A0–A7).** The rules are in [AUDIO_GUIDE.md](AUDIO_GUIDE.md) and the
+  [specification](specifications/INTELLIGENT_AUDIO_SPECIFICATION.md).
+  - Producers emit typed events through `lib/audioEvents.ts`; `lib/audioBridge.ts` feeds the single engine in
+    `lib/audio/manager.ts`.
+  - Audio is muted on every load until an explicit gesture (header speaker, Settings → Audio or **M**).
+  - Notify only on confirmed results.
+  - Only timeline playback (`setStep(n, 'playback')`) may sound alarms; use `'replay'` for explicit restarts.
+  - Selector: the header button carries `data-audio-status`.
+  - (Superseded: until 2026-12-23 audio was an interface only with disabled controls.)
 
 ## 5. Common tasks
 

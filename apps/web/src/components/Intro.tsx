@@ -6,6 +6,7 @@ import { PHASE_COLOR } from '../lib/gisStyle.ts';
 import { ENTITY } from '../lib/palette.ts';
 import { reducedMotion } from '../lib/preferences.ts';
 import { LogoMark } from './Logo.tsx';
+import { emitAudio } from '../lib/audioEvents.ts';
 
 /**
  * Opening sequence: the HydroGrid closed loop is drawn link by link — water stored (P1) falls through the turbines (P2),
@@ -31,6 +32,8 @@ const R = 46;
 export default function Intro({ onDone }: { onDone: () => void }) {
   const reduced = reducedMotion();
   const [stage, setStage] = useState(reduced ? 5 : 0);
+  // Audio cue per loop stage (silent unless the user has enabled audio; reduced motion shows the static diagram silently).
+  useEffect(() => { if (!reduced && stage > 0) emitAudio({ type: 'intro.stage', stage: ['store', 'generate', 'transmit', 'supply', 'ready'][stage - 1] }); }, [stage, reduced]);
   const assets = useAssets();
   const terrain = useTerrain();
   const runs = useRuns();

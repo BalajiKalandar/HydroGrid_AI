@@ -8,6 +8,7 @@ import {
 import { BUILTIN_PROJECT, useApp } from '../store.ts';
 import { Badge, Button, Card, Empty, KeyValues, PageHeader, Segmented, TABLE, type BadgeTone } from '../components/ui.tsx';
 import { LifecycleRing, ProjectThumb, StudioStepper, stagesFor } from '../components/StudioViz.tsx';
+import { emitAudio } from '../lib/audioEvents.ts';
 
 const LAYERS: [string, string][] = [['L1', 'File'], ['L2', 'Schema'], ['L3', 'Quality'], ['L4', 'Spatial'], ['L5', 'Engineering'], ['L6', 'Readiness']];
 const STATUS_TONE: Record<string, BadgeTone> = { twin_ready: 'green', validated: 'cyan', review_required: 'amber', uploaded: 'blue', draft: 'slate', archived: 'slate' };
@@ -118,7 +119,8 @@ export function Projects() {
   const refresh = () => client.invalidateQueries({ queryKey: ['projects'] });
   async function act(key: string, fn: () => Promise<unknown>) {
     setBusy(key); setError(undefined);
-    try { await fn(); await refresh(); } catch (e) { setError(e); } finally { setBusy(undefined); }
+    try { await fn(); await refresh(); emitAudio({ type: 'project.action', action: key, outcome: 'success' }); }
+    catch (e) { setError(e); emitAudio({ type: 'project.action', action: key, outcome: 'failure' }); } finally { setBusy(undefined); }
   }
   return (
     <div className="space-y-4">
@@ -247,7 +249,8 @@ export function DataWorkspace() {
         const r = await uploadProjectFile(p.project_id, file, f => update({ progress: f, status: f >= 1 ? 'parsing' : 'uploading' }));
         const errors = r.datasets.reduce((n, d) => n + d.errors, 0), warnings = r.datasets.reduce((n, d) => n + d.warnings, 0);
         update({ progress: 1, status: r.status, detail: r.status === 'rejected' ? r.rejection ?? 'rejected' : `${r.datasets.length} datasets · ${errors} errors · ${warnings} warnings` });
-      } catch (e) { update({ status: 'failed', detail: errorText(e) }); }
+        emitAudio({ type: 'project.action', action: 'upload', outcome: r.status === 'rejected' ? 'rejected' : 'success' });
+      } catch (e) { update({ status: 'failed', detail: errorText(e) }); emitAudio({ type: 'project.action', action: 'upload', outcome: 'failure' }); }
     }
     await client.invalidateQueries({ queryKey: ['project', p.project_id] });
     await client.invalidateQueries({ queryKey: ['projects'] });
@@ -385,7 +388,8 @@ export function DataValidation() {
   const refresh = () => Promise.all([client.invalidateQueries({ queryKey: ['project', p?.project_id] }), client.invalidateQueries({ queryKey: ['projects'] })]);
   async function act(key: string, fn: () => Promise<unknown>) {
     setBusy(key); setError(undefined);
-    try { await fn(); await refresh(); } catch (e) { setError(e); } finally { setBusy(undefined); }
+    try { await fn(); await refresh(); emitAudio({ type: 'project.action', action: key, outcome: 'success' }); }
+    catch (e) { setError(e); emitAudio({ type: 'project.action', action: key, outcome: 'failure' }); } finally { setBusy(undefined); }
   }
   const findings = (report?.findings ?? []).filter(f => !layer || f.layer === layer);
   const pending = report?.required_assumptions ?? [];

@@ -444,4 +444,41 @@ Pending heavy tests: UI-T1…UI-T20 in [HEAVY_TESTS.md](HEAVY_TESTS.md).
   they have not been re-run yet (UI-T20).
 - **New screens:** Asset Explorer (`screens/AssetExplorer.tsx`); phase workspaces on P1–P4; Operations tabs (Simulation
   lab / Look-ahead forecast / Demo, data and admin); presentation overlay.
-- **Audio:** typed event interface and a disabled settings panel only; no playback (A0–A7 not authorised).
+- **Audio:** typed event interface and a disabled settings panel only; no playback (A0–A7 not authorised). *Superseded on
+  2026-12-23: Intelligent Audio A0–A7 implemented (see the section below and docs/AUDIO_GUIDE.md).*
+
+## Intelligent Audio A0–A7 (2026-12-23)
+
+Implemented on `main` from the owner-approved master prompt. See [AUDIO_GUIDE.md](AUDIO_GUIDE.md) and the
+[specification](specifications/INTELLIGENT_AUDIO_SPECIFICATION.md).
+
+- **A0, contract:**
+  - The step origin and playback session are in the store.
+  - The bus is extended with alarm ids, escalation, recovery, snapshots, jobs, project actions, speech stop,
+    presentation exit and session end.
+  - The bus has a reactive availability hook.
+- **A1, engine and controls:**
+  - A single lazy AudioContext, category buses, ducking, a limiter, profiles and validated preferences
+    (`hydrogrid.audio`).
+  - The header popover, Settings → Audio, the M shortcut and a palette command.
+- **A2, alarms:**
+  - Detection-only, once per session, coalesced skips, escalation, evidence-based recovery, bounded critical repeat
+    and ducking.
+  - Acknowledgement is taken only after API success.
+- **A3 and A4, ambience and equipment:**
+  - Rain bands, river, spill, reservoir, turbines, penstock, inverter, transformers, return and distribution pumps,
+    delivery water and tank release (DR-001 and DR-002 respected).
+  - Job and Project Studio notifications.
+- **A5, voice:**
+  - Local-first Web Speech with consent for network voices.
+  - Announcement templates, Central AI read-aloud (stop, pause, resume), the orb speaking state and presentation
+    narration.
+- **A6, spatial:**
+  - A Cesium camera adapter in ECEF metres; R3F probes for the twins and the site block, with owner priority.
+  - The Asset Explorer audition.
+- **A7, tests and docs:**
+  - 12 pure unit tests (`src/lib/audio/audio.test.ts`).
+  - An 11-point real-browser smoke test (scratch script): muted load with no context, one context after the gesture,
+    seek silent, loops while playing, the leak alarm once at the detection hour, pause and M stop everything, no
+    console errors.
+  - The heavy audio tests are listed in HEAVY_TESTS (AUD-T1…T8).

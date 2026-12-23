@@ -19,6 +19,16 @@ import { HydroScene } from './HydroScene.tsx';
 import { SolarScene } from './SolarScene.tsx';
 import { SubstationScene } from './SubstationScene.tsx';
 import { PumpingScene } from './PumpingScene.tsx';
+import { SpatialAudio } from '../SpatialAudio.tsx';
+
+/** Representative positions of audible equipment in each twin scene (scene units, not metres) for spatial audio. */
+const AUDIO_SOURCES: Record<TwinKind, { code: string; position: [number, number, number] }[]> = {
+  hydro: [{ code: 'HG001-P2-TRB001', position: [-3.8, 1, 0] }, { code: 'HG001-P2-TRB002', position: [3.8, 1, 0] }, { code: 'HG001-P1-SPW001', position: [0, 8, -3] },
+    { code: 'HG001-P1-PST001', position: [-8, 5, 1.6] }, { code: 'HG001-P1-RES001', position: [6, 10, -10] }],
+  solar: [{ code: 'HG001-P2-SPP001', position: [3, 0.8, 15.2] }],
+  substation: [{ code: 'HG001-P3-TRF001', position: [-1, 2, 8.6] }, { code: 'HG001-P3-TRF002', position: [6, 2, 8.8] }, { code: 'HG001-P3-TRF003', position: [12, 2, 8.8] }],
+  pumping: [{ code: 'HG001-P4-PMP001', position: [0, 1, -3] }, { code: 'HG001-P4-PMP002', position: [0, 1, 3] }, { code: 'HG001-P4-RPL001', position: [18, 9.8, -3] }],
+};
 
 const CAMERA: Record<TwinKind, { position: [number, number, number]; target: [number, number, number] }> = {
   hydro: { position: [30, 19, 34], target: [0, 3, 4] },
@@ -108,7 +118,9 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
           <directionalLight position={[-20, 10, -18]} intensity={0.6} color="#8ea2ff" />
           {budget.env && <Studio />}
           <TwinContext.Provider value={ctx}>
-            <Suspense fallback={null}>{scene}</Suspense>
+            <SpatialAudio owner="twin" sources={AUDIO_SOURCES[kind]} refDistance={12} maxDistance={90}>
+              <Suspense fallback={null}>{scene}</Suspense>
+            </SpatialAudio>
           </TwinContext.Provider>
           {budget.env && <ContactShadows position={[0, 0.02, 3]} scale={70} opacity={0.45} blur={2.2} far={14} resolution={512} frames={1} color="#000000" />}
           <OrbitControls ref={controls} target={cam.target} enableDamping maxPolarAngle={Math.PI / 2.1} minDistance={8} maxDistance={90} makeDefault autoRotate={orbit && !reducedMotion} autoRotateSpeed={0.45} />

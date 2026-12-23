@@ -20,6 +20,52 @@ import { hillshadeDataUrl, profile } from '../lib/demImagery.ts';
 import { renderBudget, usePrefs } from '../lib/preferences.ts';
 import { useApp } from '../store.ts';
 import { liveValues } from './AssetPanel.tsx';
+import { getAudioManager } from '../lib/audio/manager.ts';
+import { audioPrefs, useAudioRuntime } from '../lib/audio/runtime.ts';
+import { panGain, strongest, type Vec3 } from '../lib/audio/spatial.ts';
+
+/** Representative point of an asset geometry (point, first vertex average of a line, polygon ring centroid). */
+function audioAnchor(g: AssetFeature['geometry']): [number, number] | null {
+  const pts: number[][] = g.type === 'Point' ? [g.coordinates as number[]] : g.type === 'LineString' ? (g.coordinates as number[][])
+    : g.type === 'Polygon' ? (g.coordinates as number[][][])[0] : [];
+  if (!pts.length) return null;
+  return [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+}
+
+/**
+ * A6 GIS spatial audio: asset anchors converted to Earth-centred metres (Cesium Cartesian3), listener = the real
+ * camera position and right vector, updated at most 8 times a second after a rendered frame. Only while the map is
+ * on screen; global alarms and voice are never spatialised.
+ */
+function useGisSpatialAudio(viewer: { current: Cesium.Viewer | null }, features: AssetFeature[], active: boolean) {
+  useEffect(() => {
+    const v = viewer.current;
+    if (!v || !active) return;
+    const m = getAudioManager();
+    const pts = new Map<string, Vec3>();
+    for (const f of features) {
+      const a = audioAnchor(f.geometry);
+      if (!a) continue;
+      const c = Cesium.Cartesian3.fromDegrees(a[0], a[1], Number(f.properties.elevation_m) || 0);
+      pts.set(f.properties.asset_code, [c.x, c.y, c.z]);
+    }
+    let last = 0;
+    const update = () => {
+      const now = performance.now();
+      if (now - last < 125) return;
+      last = now;
+      if (!audioPrefs().spatial || useAudioRuntime.getState().status !== 'enabled' || !pts.size) return;
+      const cam = v.camera;
+      const p = cam.positionWC, r = cam.rightWC;
+      const h = Math.max(50, v.scene.globe.ellipsoid.cartesianToCartographic(p)?.height ?? 5000);
+      const ref = Math.max(400, h * 0.5), max = ref * 10;
+      const entries = [...pts].map(([code, x]) => [code, panGain({ position: [p.x, p.y, p.z], right: [r.x, r.y, r.z] }, x, ref, max)] as [string, { pan: number; gain: number }]);
+      m.setSpatial('gis', strongest(entries, 16));
+    };
+    const remove = v.scene.postRender.addEventListener(update);
+    return () => { remove(); m.clearSpatial('gis'); };
+  }, [viewer, features, active]);
+}
 
 // Registry GeoJSON drawn over the version's own DEM. External basemaps are opt-in (lib/basemaps.ts); the engineering basemap is local.
 const LAYER_OFFSET: Record<string, number> = { catchment: 0, consumer: 5, reservoir: 10, solar: 15 };
@@ -156,6 +202,7 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   // Cesium renders on demand (camera moves, entity changes) instead of 30 frames per second.
   const onScreen = useOnScreen(container);
   const reducedMotion = useReducedMotion();
+  useGisSpatialAudio(viewer, features, onScreen);
   useEffect(() => {
     const v = viewer.current;
     if (!v) return;

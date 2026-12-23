@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { AiOrb } from '../components/AiOrb.tsx';
-import { emitAudio, audioAvailable, type AiState } from '../lib/audioEvents.ts';
+import { emitAudio, useAudioAvailable, type AiState } from '../lib/audioEvents.ts';
+import { getAudioManager } from '../lib/audio/manager.ts';
+import { useAudioPrefs, useAudioRuntime } from '../lib/audio/runtime.ts';
 import type { ScreenId } from '../store.ts';
 import type { v1 } from '@hydrogrid/contracts';
 import { errorText, useSourceIds, useAsk, useAssess, useAssessments, useAssets, useConversation, useKnowledgeSearch, useReady } from '../api.ts';
 import { useApp } from '../store.ts';
 import { Badge, Card, Empty, PageHeader } from '../components/ui.tsx';
-import { BookOpen, Check, Clock, Copy, Download, History as HistoryIcon, Library, MapPin, MessageSquareText, RotateCcw, Search, ShieldCheck, Volume2, Wrench } from 'lucide-react';
+import { BookOpen, Check, Clock, Copy, Download, History as HistoryIcon, Library, MapPin, MessageSquareText, Pause, Play, RotateCcw, Search, ShieldCheck, Square, Volume2, Wrench } from 'lucide-react';
+const useAudioPrefsSnapshot = () => useAudioPrefs.getState();
 import { istLabel } from '../lib/format.ts';
 import { authorship } from '../lib/assistant.ts';
 import { answerAuthorship, KIND_BADGE, knowledgeStatusNote, splitRefs } from '../lib/centralAssistant.ts';
@@ -85,7 +88,8 @@ function Conversation() {
   const ready = useReady();
   const [justAnswered, setJustAnswered] = useState(false);
   useEffect(() => { if (!ask.isSuccess) return; setJustAnswered(true); const t = setTimeout(() => setJustAnswered(false), 2500); return () => clearTimeout(t); }, [ask.isSuccess, ask.data]);
-  const orb: AiState = ask.isPending ? 'processing' : ask.isError ? 'error' : ready.isError ? 'unavailable' : justAnswered ? 'answered' : 'idle';
+  const reading = useAudioRuntime(s => s.speaking?.kind === 'answer');
+  const orb: AiState = ask.isPending ? 'processing' : ask.isError ? 'error' : ready.isError ? 'unavailable' : reading ? 'speaking' : justAnswered ? 'answered' : 'idle';
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
       <div className="space-y-4">
@@ -144,13 +148,26 @@ function AnswerTools({ a }: { a: v1.CentralAnswer }) {
     Object.assign(document.createElement('a'), { href: url, download: `hydrogrid-answer-${a.answer_id.slice(0, 8)}.md` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const speak = audioAvailable();
+  const engine = useAudioAvailable();
+  const rt = useAudioRuntime();
+  const speechOk = engine && rt.speech !== 'none' && rt.status !== 'unsupported';
+  const mine = rt.speaking?.kind === 'answer' && rt.speaking.id === a.answer_id ? rt.speaking : null;
+  // Reading aloud is an explicit request: it enables audio from this click if it was muted.
+  const read = async () => {
+    if (mine) { emitAudio({ type: 'speech.stop' }); return; }
+    if (rt.status !== 'enabled' && !(await getAudioManager().enable())) return;
+    emitAudio({ type: 'speech.request', answer_id: a.answer_id, text: a.answer });
+  };
+  const pauseResume = () => { const m = getAudioManager(); if (mine?.paused) m.speech.resume(); else m.speech.pause(); };
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
       <button className={btn} onClick={copy}>{copied ? <Check size={11} /> : <Copy size={11} />}{copied ? 'Copied' : 'Copy'}</button>
       <button className={btn} onClick={save}><Download size={11} />Export .md</button>
-      <button className={btn} disabled={!speak} onClick={() => emitAudio({ type: 'speech.request', answer_id: a.answer_id, text: a.answer })}
-        title={speak ? 'Read aloud' : 'Read-aloud arrives with the audio milestones (A0–A7); not available yet'}><Volume2 size={11} />Read aloud</button>
+      <button className={btn} disabled={!speechOk} onClick={() => void read()} aria-pressed={!!mine}
+        title={!speechOk ? 'Read-aloud needs a browser speech voice; none is available here' : mine ? 'Stop reading' : rt.speech === 'remote-only' && !useAudioPrefsSnapshot().remoteVoices ? 'Only network voices exist: allow them in Settings → Audio → Voice' : 'Read this answer aloud (browser voice; enables audio)'}>
+        {mine ? <Square size={11} /> : <Volume2 size={11} />}{mine ? 'Stop reading' : 'Read aloud'}</button>
+      {mine && <button className={btn} onClick={pauseResume}>{mine.paused ? <Play size={11} /> : <Pause size={11} />}{mine.paused ? 'Resume' : 'Pause'}</button>}
+      {rt.lastError && !mine && /voice/.test(rt.lastError) && <span className="text-[11px] text-warn" role="status">{rt.lastError}</span>}
       <Pipeline a={a} />
     </div>
   );

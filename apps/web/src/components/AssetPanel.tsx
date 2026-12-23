@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Boxes, MessageSquareText, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Boxes, MessageSquareText, Volume2, X } from 'lucide-react';
 import { useAsset, useAssets, useSourceIds } from '../api.ts';
 import { TWIN_TITLE, twinKindFor } from '../lib/twins.ts';
 import { Twin } from './twins/Twin.tsx';
@@ -8,6 +8,8 @@ import { PHASE_NAME } from '../lib/gisStyle.ts';
 import { m3, mcm, mw, pct } from '../lib/format.ts';
 import type { Step } from '../lib/types.ts';
 import { Badge, Button, Card, Empty, KeyValues } from './ui.tsx';
+import { getAudioManager } from '../lib/audio/manager.ts';
+import { useAudioRuntime } from '../lib/audio/runtime.ts';
 
 /** Live values the engine maps to an asset (solver mapping); other assets show registry data only. */
 export function liveValues(code: string, s: Step): [string, string][] {
@@ -62,6 +64,7 @@ export function AssetPanel({ step }: { step?: Step }) {
         ['Sensors', detail.data ? (detail.data.sensors.map(s => s.metric_code).join(', ') || 'none') : '…'],
       ]} />
       {kind && step && <Button className="mt-3 w-full" variant="outline" onClick={() => setTwinOpen(true)}><Boxes size={14} /> Open 3D twin · {TWIN_TITLE[kind]}</Button>}
+      <AuditionButton code={p.asset_code} />
       <Button className="mt-2 w-full" variant="outline" onClick={() => askAi(`What is the state of ${p.asset_code} at hour ${hour + 1}, what does it depend on, and is anything abnormal?`)}>
         <MessageSquareText size={14} /> Ask Central AI about this asset</Button>
       <p className="mt-3 text-xs text-ink-3">Positions are provisional waypoints, not surveyed.</p>
@@ -77,5 +80,24 @@ export function AssetPanel({ step }: { step?: Step }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** A6/A4: on-demand illustrative sample of the asset's sound at the selected hour (only when audio is enabled). */
+function AuditionButton({ code }: { code: string }) {
+  const enabled = useAudioRuntime(s => s.status === 'enabled');
+  const [note, setNote] = useState<string>();
+  useEffect(() => setNote(undefined), [code]);
+  if (!enabled) return null;
+  const go = () => {
+    const r = getAudioManager().audition(code);
+    setNote(r === 'playing' ? 'Playing a 4 s illustrative sample of this hour (not a recording or measurement).' : r === 'idle' ? 'Not operating at this hour in the run: silent.'
+      : r === 'none' ? 'No operating sound is modelled for this asset type.' : 'Enable audio first.');
+  };
+  return (
+    <div className="mt-2">
+      <Button className="w-full" variant="outline" onClick={go}><Volume2 size={14} /> Listen · illustrative sample of this hour</Button>
+      {note && <p className="mt-1 text-[11px] text-ink-3" role="status">{note}</p>}
+    </div>
   );
 }

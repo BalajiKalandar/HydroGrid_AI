@@ -13,6 +13,7 @@ import { linkFlow, activity } from '../lib/networkFlows.ts';
 import { renderBudget, usePrefs } from '../lib/preferences.ts';
 import { useOnScreen, useReducedMotion } from '../lib/visibility.ts';
 import { liveValues } from './AssetPanel.tsx';
+import { AudioAnchor, SpatialAudio } from './SpatialAudio.tsx';
 
 /**
  * U3 signature site block: a miniature of the active version's engineering area. Terrain is the version DEM (or an explicit
@@ -72,8 +73,10 @@ export default function SiteBlock(props: SiteBlockProps) {
         onPointerMissed={() => props.onSelect(undefined)} aria-label="3D site block of the active project">
         {ortho ? <OrthographicCamera makeDefault zoom={900 / span} near={-2000} far={4000} position={[span, span, span]} />
           : <PerspectiveCamera makeDefault fov={36} near={0.5} far={span * 12} position={[span * 0.9, span * 0.7, span * 0.95]} />}
-        <Scene {...props} frame={frame} sample={sample} reservoirs={reservoirs} isDay={isDay} sunAngle={sun} clip={clip} underground={underground}
-          exploded={exploded} labels={labels} trees={trees} particles={budget.particles} reduced={reduced} preset={preset} shadows={budget.shadows} />
+        <SpatialAudio owner="site" refDistance={span * 0.35} maxDistance={span * 4}>
+          <Scene {...props} frame={frame} sample={sample} reservoirs={reservoirs} isDay={isDay} sunAngle={sun} clip={clip} underground={underground}
+            exploded={exploded} labels={labels} trees={trees} particles={budget.particles} reduced={reduced} preset={preset} shadows={budget.shadows} />
+        </SpatialAudio>
         {budget.bloom && !reduced && <EffectComposer multisampling={0}><Bloom intensity={isDay ? 0.35 : 0.9} luminanceThreshold={0.72} mipmapBlur /></EffectComposer>}
         <LabelProjector />
       </Canvas>
@@ -340,6 +343,7 @@ function Infrastructure(p: SceneProps) {
         const y = ground(lon, lat);
         return (
           <group key={f.id} position={[x, y, z]} {...handlers}>
+            <AudioAnchor code={code} />
             <group scale={S}>
               <AssetGlyph type={pr.asset_type} code={code} color={color} step={step} isDay={isDay} />
               {ring && <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.9, 1.15, 32]} /><meshBasicMaterial color={ring} transparent opacity={0.95} /></mesh>}

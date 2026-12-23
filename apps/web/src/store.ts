@@ -15,6 +15,12 @@ function savedScope(): { projectId: string; versionId?: string } {
   return { projectId: BUILTIN_PROJECT, versionId: BUILTIN_VERSION };
 }
 
+/**
+ * Why the step changed (A0). Only `playback` (the timeline timer advancing) may sound alarms; every other origin
+ * recomputes state silently. `replay` (explicit restart) also starts a new playback session, clearing alarm dedup.
+ */
+export type StepOrigin = 'playback' | 'seek' | 'loop' | 'replay' | 'presentation';
+
 /** Shared UI state: every screen reads the same run, step and selected asset. */
 interface AppState {
   screen: ScreenId;
@@ -24,6 +30,9 @@ interface AppState {
   setScope: (projectId: string, versionId?: string) => void;
   runId?: string;
   step: number;
+  /** Origin of the last step change and the playback session it belongs to (audio alarm policy, A0). */
+  stepOrigin: StepOrigin;
+  playSession: number;
   assetId?: string;
   playing: boolean;
   /** Playback speed multiplier (1 = one simulated hour per 600 ms). */
@@ -32,7 +41,7 @@ interface AppState {
   navCollapsed: boolean;
   setScreen: (screen: ScreenId) => void;
   setRun: (runId?: string) => void;
-  setStep: (step: number) => void;
+  setStep: (step: number, origin?: StepOrigin) => void;
   setAsset: (assetId?: string) => void;
   setPlaying: (playing: boolean) => void;
   setSpeed: (speed: number) => void;
@@ -52,15 +61,17 @@ export const useApp = create<AppState>(set => ({
   setScope: (projectId, versionId) => set(s => {
     if (s.projectId === projectId && s.versionId === versionId) return {};
     localStorage.setItem(SCOPE_KEY, JSON.stringify({ projectId, versionId }));
-    return { projectId, versionId, runId: undefined, step: 0, assetId: undefined, playing: false, comparisonId: undefined, pendingQuestion: undefined, forecastMark: undefined };
+    return { projectId, versionId, runId: undefined, step: 0, stepOrigin: 'seek' as StepOrigin, playSession: s.playSession + 1, assetId: undefined, playing: false, comparisonId: undefined, pendingQuestion: undefined, forecastMark: undefined };
   }),
   step: 0,
+  stepOrigin: 'seek',
+  playSession: 0,
   playing: false,
   speed: 1,
   navCollapsed: false,
   setScreen: screen => set({ screen }),
-  setRun: runId => set({ runId, step: 0, playing: false }),
-  setStep: step => set({ step: Math.max(0, step) }),
+  setRun: runId => set(s => ({ runId, step: 0, playing: false, stepOrigin: 'seek', playSession: s.playSession + 1 })),
+  setStep: (step, origin = 'seek') => set(s => ({ step: Math.max(0, step), stepOrigin: origin, playSession: origin === 'replay' ? s.playSession + 1 : s.playSession })),
   setAsset: assetId => set({ assetId }),
   setPlaying: playing => set({ playing }),
   setSpeed: speed => set({ speed }),
