@@ -5,7 +5,7 @@ import { errorText } from '../../api.ts';
 import { Badge, Button, Card, Empty, ErrorNote, KeyValues, Segmented, Skeleton, Stat, TABLE } from '../ui.tsx';
 import {
   PROVENANCE, useAllocate, useCancelCase, useDecide, useGenerate, useHfCases, useHfFields, useHfModels, useHfResult, useHfStatus,
-  useHillChart, useOptimise, useStudy, useSubmitCase, useTrain, useVerify, type HfCase, type HfModel, type Provenance, type Study,
+  useFieldModels, useFieldTest, useHillChart, useOptimise, useStudy, useSubmitCase, useTrain, useTrainFields, useVerify, type HfCase, type HfModel, type Provenance, type Study,
 } from './data.ts';
 import { ColourBar, HillChartView, LinePlot, MeridionalView, PlaneView, type PlaneField } from './plots.tsx';
 
@@ -250,7 +250,61 @@ function ModelStudio({ models }: { models: HfModel[] }) {
           <p className="mt-2 text-[12px] text-ink-3">Targets were declared before training and are not adjusted afterwards. With a small CFD dataset, the test split is small; treat the metrics as indicative.</p>
         </>)}
       </Card>
+      <FieldAI online={!!status.data?.worker_online} />
     </div>
+  );
+}
+
+/** C8 field AI baseline: POD + GPR reconstruction of the pressure planes, compared with CFD at held-out test cases. */
+function FieldAI({ online }: { online: boolean }) {
+  const models = useFieldModels();
+  const train = useTrainFields();
+  const m = models.data?.[0];
+  const test = useFieldTest(m?.model_id);
+  const ids = Object.keys(test.data?.cases ?? {});
+  const [pick, setPick] = useState<string>();
+  const cid = pick && ids.includes(pick) ? pick : ids[0];
+  const cfd = useHfFields(cid);
+  const k = 1; // 50 % span
+  const ai = cid ? test.data?.cases[cid] : undefined;
+  const truth = cfd.data?.planes[k];
+  const range = useMemo<[number, number]>(() => {
+    if (!truth) return [0, 1];
+    const v = truth.p_pa.flat().sort((a, b) => a - b);
+    return [v[Math.floor(v.length * 0.02)], v[Math.floor(v.length * 0.98)]];
+  }, [truth]);
+  const met = m?.metrics;
+  return (
+    <Card icon={Waves} title="Field AI (C8 baseline)" subtitle="POD of solved pressure planes + Gaussian-process regression of the mode coefficients"
+      actions={<Button variant="outline" disabled={!online || train.isPending} onClick={() => train.mutate()}>Train field model</Button>}>
+      {train.error && <p className="mb-2 text-[12px] text-crit">{errorText(train.error)}</p>}
+      {!m ? <Empty>No field model trained yet. It needs at least six accepted DOE cases on one mesh level.</Empty> : (<>
+        <div className="flex flex-wrap items-center gap-2 text-[13px]">
+          <code className="text-[11px]">{m.model_id}</code><Prov p={m.provenance === 'reference_pack' ? 'reference_pack' : 'ai_field_estimate'} />
+          <Badge tone={m.deployable ? 'green' : 'amber'} title="Predeclared: mean test NRMSE within target and better than the mean-field baseline">{m.deployable ? 'meets predeclared target' : 'exploratory: target not met'}</Badge>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Stat label="Test NRMSE (mean)" value={PCT(met?.test_nrmse_mean, 1)} hint={`target ≤ ${PCT(m.target_declared.test_nrmse_mean_max, 0)} · max ${PCT(met?.test_nrmse_max, 1)}`} tone={m.deployable ? 'good' : 'warn'} />
+          <Stat label="Mean-field baseline" value={PCT(met?.baseline_mean_field_nrmse, 1)} hint="train-mean plane, same test cases" />
+          <Stat label="Projection floor" value={PCT(met?.projection_floor_nrmse, 1)} hint={`${met?.modes} modes · ${PCT(met?.energy_captured, 2)} energy`} />
+          <Stat label="Cases" value={`${met?.n_train} / ${met?.n_test}`} hint="train+validation / held-out test" />
+        </div>
+        {ids.length > 0 && <div className="mt-4">
+          <label className="mb-2 flex items-center gap-2 text-[13px]">Held-out test case
+            <select value={cid} onChange={e => setPick(e.target.value)} className="rounded border border-line bg-panel-2 px-2 py-1">
+              {ids.map(id => { const c = test.data!.cases[id]; return <option key={id} value={id}>{id} · Q {c.inputs.flow_m3_s.toFixed(1)} · o {c.inputs.opening.toFixed(2)} · NRMSE {PCT(c.nrmse, 1)}</option>; })}
+            </select></label>
+          {truth && ai && cfd.data ? <div className="grid gap-3 lg:grid-cols-2">
+            <div><div className="mb-1 flex items-center gap-2 text-[12px]"><Prov p="cfd_solved" />50 % span, solved</div>
+              <PlaneView plane={truth} field="p_pa" blades={cfd.data.surface.blades} vectors={false} range={range} blade={[cfd.data.i_le, cfd.data.i_te]} /></div>
+            <div><div className="mb-1 flex items-center gap-2 text-[12px]"><Prov p="ai_field_estimate" />50 % span, predicted</div>
+              <PlaneView plane={{ ...truth, p_pa: ai.p_pa[k] }} field="p_pa" blades={cfd.data.surface.blades} vectors={false} range={range} blade={[cfd.data.i_le, cfd.data.i_te]} /></div>
+          </div> : <Skeleton className="h-[340px]" />}
+          {truth && <div className="mt-2"><ColourBar min={range[0] / 1e3} max={range[1] / 1e3} label="static p rel. outlet (kPa), solved 2–98 % range (both panels)" fmt={v => v.toFixed(0)} /></div>}
+        </div>}
+        <p className="mt-2 text-[12px] text-ink-3">The target (mean NRMSE ≤ {PCT(m.target_declared.test_nrmse_mean_max, 0)} of each plane's 2–98 % pressure range, and better than the mean field) was fixed before training. Predictions are refused when the model misses it or the operating point is out of distribution. Velocity fields, 3D fields and other geometries are not modelled; no GPU-trained network is claimed.</p>
+      </>)}
+    </Card>
   );
 }
 

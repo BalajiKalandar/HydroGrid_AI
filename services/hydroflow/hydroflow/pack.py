@@ -21,6 +21,7 @@ from .dataset import ENVELOPE
 from .optimize import optimise
 from .runner_case import ALPHA_MAX_DEG, ALPHA_MIN_DEG, SOLVER
 from .surrogate import Model
+from . import fieldmodel as fm
 
 KEEP = ('case_id', 'tag', 'inputs', 'mesh_level', 'iterations', 'status', 'reason', 'performance', 'checks', 'cavitation', 'gates',
         'mesh_quality', 'wall_time_s', 'case_input_sha256', 'geometry_sha256')
@@ -35,6 +36,16 @@ def build(src: Path, out: Path, fields_cases: int = 6) -> dict:
     pick = [r for r in cases if r['tag'] != 'doe' and r['status'] == 'accepted']
     doe = [r for r in cases if r['tag'] == 'doe' and r['status'] == 'accepted']
     pick += doe[:: max(1, len(doe) // max(1, fields_cases - len(pick)))][: max(0, fields_cases - len(pick))]
+    # Field AI (C8): latest POD model summary + its held-out test predictions; the matching CFD planes are packed too.
+    field_models = []
+    for f in sorted((src / 'fieldmodels').glob('pod-*.json'), key=lambda p: p.stat().st_mtime)[-1:]:
+        art = json.loads(f.read_text())
+        field_models.append(fm.summary(art))
+        (out / 'fieldmodels').mkdir(exist_ok=True)
+        (out / 'fieldmodels' / f"{art['model_id']}.test.json").write_text(json.dumps(
+            {'model_id': art['model_id'], 'spans': art['spans'], 'cases': art['test_predictions']}))
+        have = {r['case_id'] for r in pick}
+        pick += [r for r in doe if r['case_id'] in art['test_case_ids'] and r['case_id'] not in have]
     for r in pick:
         d = out / 'cases' / r['case_id']
         d.mkdir(parents=True, exist_ok=True)
@@ -69,7 +80,7 @@ def build(src: Path, out: Path, fields_cases: int = 6) -> dict:
         if (src / extra).exists():
             shutil.copyfile(src / extra, out / extra)
     index = {'generated_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'provenance': 'reference_pack (OpenFOAM v2506 results computed by the HydroFlow worker)',
-             'capabilities': caps, 'cases': cases, 'models': models, 'studies': studies,
+             'capabilities': caps, 'cases': cases, 'models': models, 'field_models': field_models, 'studies': studies,
              'fields_available_for': [r['case_id'] for r in pick]}
     (out / 'index.json').write_text(json.dumps(index, indent=1))
     return index

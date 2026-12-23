@@ -25,6 +25,7 @@ Every number shown carries one of these labels (UI badge, API field `provenance`
 | `cfd_solved` | OpenFOAM v2506 solution that passed every recorded gate (section 5). Rejected cases are shown as rejected and never used for training. |
 | `reference_pack` | `cfd_solved` results precomputed by the worker and shipped in `data/hydroflow-reference`. The values are copied unedited. |
 | `surrogate_predicted` | GPR prediction with a 1σ uncertainty, inside the trained envelope and support only. |
+| `ai_field_estimate` | POD + GPR reconstruction of a pressure plane (section 6a). Never presented as CFD; refused out of distribution or when the model missed its target. |
 | `analytical` | Closed-form relation, such as the sizing correlations and the engine's constant-efficiency baseline. |
 | `illustrative` | Display aid only, such as the replication of the periodic passage into a full runner in the 3D view. |
 
@@ -41,6 +42,7 @@ Every number shown carries one of these labels (UI badge, API field `provenance`
 | HF-D7 | **Boundary conditions:** the inlet prescribes the unit discharge Q and an absolute flow angle α from the guide-vane opening, α = 8° + opening × 26° (**synthetic linear calibration**, not a measured wicket-gate characteristic). The outlet holds a fixed mean pressure. Head is a result. | Avoids an unvalidated distributor model |
 | HF-D8 | **Gates (declared before the first case):** torque and head peak-to-peak over the final 200 iterations ≤ 0.5 % of the mean; mass imbalance ≤ 0.1 %; Euler torque within 3 % of the integrated torque; 0 < η < 1; generating torque > 0. Gates are never relaxed after seeing results. | Section 5 |
 | HF-D9 | **Surrogate targets (declared before training):** test-split efficiency MAE ≤ 1 pp, mean power relative error ≤ 2 %, torque ≤ 3 %. A model that misses any target is labelled exploratory and cannot feed the engine provider. | Section 6 |
+| HF-D11 | **Field AI (C8) is a POD + GPR baseline, not a neural operator.** No GPU and a small CFD dataset make a trained deep field model unjustifiable. Target, declared before training: mean test NRMSE ≤ 5 % of each plane's 2–98 % pressure range and better than the train-mean field. | Section 6a |
 | HF-D10 | **Cavitation:** pressure-based screening only, using minimum first-cell blade pressure, synthetic tailwater at 525 m, 2 m submergence and 0.80 draft-tube recovery. This is not a cavitation simulation. | Section 5 |
 
 ## 4. Geometry and mesh (HG-SYN-F1)
@@ -84,6 +86,13 @@ Every number shown carries one of these labels (UI badge, API field `provenance`
   - inference latency.
   - With few CFD cases the test split is small, so the metrics are indicative and stated as such.
 
+## 6a. Field AI baseline (C8)
+
+- **Data:** static pressure on the 10/50/90 % span blade-to-blade planes of accepted DOE cases, mesh level 0 only (identical plane shape). Same region split as the surrogate; train and validation are pooled because POD has no tuned hyperparameter beyond the energy rule.
+- **Model:** POD (SVD of the centred snapshots, modes up to 99.9 % energy, at most 8 and fewer than the training cases) with one GPR (Matérn 5/2 ARD plus white noise) per mode coefficient on (Q, opening).
+- **Metrics:** mean and maximum test NRMSE, the train-mean-field baseline, and the projection floor (best possible with the retained modes). Held-out predictions are stored with the model so the UI shows CFD and AI side by side on the same colour range.
+- **Use:** display and exploration only. It does not feed the optimiser or the engine. Predictions are refused when the model missed HF-D11 or the point is out of distribution (same rule as the surrogate).
+
 ## 7. Optimisation and allocation
 
 - **Single unit:** searches along the line H_runner(Q, opening) = site head (surrogate). Objectives are max power, max efficiency, least water for a power target, and balanced.
@@ -101,9 +110,9 @@ The engine provider is an optional what-if input that replaces the constant turb
 - **Worker (`services/hydroflow`):** FastAPI on port 8100, under compose profile `hydroflow`. It runs one job at a time and its data lives in the `hydroflow` volume. It has no database access and no credentials.
 - **API:**
   - Routes are under `/api/hydroflow/*` and follow the global auth: viewers read, operators run, train, optimise and decide.
-  - Persistence uses migration `0011_hydroflow.sql` (cases, models, studies with decision fields). Terminal case results and fields are archived to MinIO bucket `hydrogrid-hydroflow` once and are immutable.
+  - Persistence uses migrations `0011_hydroflow.sql` (cases, models, studies with decision fields) and `0012_hydroflow_field_models.sql` (field-model ids). Terminal case results and fields are archived to MinIO bucket `hydrogrid-hydroflow` once and are immutable.
   - The API mirrors worker state and falls back to `data/hydroflow-reference` when the worker is absent.
-- **Web:** Phase 2 → HydroFlow tab (lazy-loaded). Views: overview, CFD cases, flow field (blade-to-blade planes, 3D runner, blade loading, meridional view, convergence and gates), AI model, hill chart (Q·opening or Q11·n11), optimise (with verification and human decision), multi-unit.
+- **Web:** Phase 2 → HydroFlow tab (lazy-loaded). Views: overview, CFD cases, flow field (blade-to-blade planes, 3D runner, blade loading, meridional view, convergence and gates), AI model (scalar surrogate and field AI), hill chart (Q·opening or Q11·n11), optimise (with verification and human decision), multi-unit.
 - **Central AI:** a read-only tool, `get_hydroflow_evidence`, summarises accepted and rejected cases, the best CFD efficiency, surrogate metrics against targets, and study verification and decision. It labels studies as recommendations requiring approval. It never runs CFD.
 
 ## 10. Limitations

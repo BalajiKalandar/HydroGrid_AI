@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from . import execute as ex
+from . import fieldmodel as fm
 from .dataset import ENVELOPE, _why, case_id, design, group_split
 from .geometry import Duty, MeshSpec, build_grid, derive, geometry_manifest
 from .optimize import OBJECTIVES, allocate, optimise
@@ -271,6 +272,62 @@ class PredictIn(BaseModel):
 @app.post('/models/{mid}/predict')
 def predict(mid: str, p: PredictIn):
     return _model(mid).evaluate(np.array(p.points, float))
+
+
+FIELD_MODELS = DATA / 'fieldmodels'
+FIELD_MODELS.mkdir(parents=True, exist_ok=True)
+
+
+@app.post('/fieldmodels/train')
+def train_field_model():
+    recs = [r for r in _index().values() if r.get('mesh_level', 0) == 0]
+    try:
+        split = group_split(recs)
+        art = fm.train_fields(recs, split, CASES)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    (FIELD_MODELS / f"{art['model_id']}.json").write_text(json.dumps(art))
+    return fm.summary(art)
+
+
+@app.get('/fieldmodels')
+def field_models():
+    return [fm.summary(json.loads(f.read_text())) for f in sorted(FIELD_MODELS.glob('pod-*.json'))]
+
+
+def _field_model(mid: str) -> fm.FieldModel:
+    f = FIELD_MODELS / f'{mid}.json'
+    if not mid.startswith('pod-') or not f.exists():
+        raise HTTPException(404, 'field model not found')
+    return fm.FieldModel(json.loads(f.read_text()))
+
+
+@app.get('/fieldmodels/{mid}/test')
+def field_test(mid: str):
+    """Held-out test-region predictions stored at training time, for side-by-side comparison with the CFD planes."""
+    a = _field_model(mid).art
+    return {'model_id': mid, 'provenance': 'AI field estimate (POD+GPR) at held-out test cases; not CFD', 'spans': a['spans'],
+            'cases': a['test_predictions']}
+
+
+class FieldPredictIn(BaseModel):
+    flow_m3_s: float
+    opening: float
+
+
+@app.post('/fieldmodels/{mid}/predict')
+def field_predict(mid: str, p: FieldPredictIn):
+    m = _field_model(mid)
+    if not m.art['deployable']:
+        raise HTTPException(409, 'field model missed its predeclared target; predictions are refused')
+    (qlo, qhi), (olo, ohi) = ENVELOPE['flow_m3_s'], ENVELOPE['opening']
+    d = m.distance(p.flow_m3_s, p.opening)
+    if not (qlo <= p.flow_m3_s <= qhi and olo <= p.opening <= ohi) or d > m.art['ood']['max_support_distance']:
+        raise HTTPException(422, f'out of distribution (support distance {d:.2f} > {m.art["ood"]["max_support_distance"]:.2f} or outside envelope)')
+    P = m.predict(p.flow_m3_s, p.opening)
+    return {'model_id': mid, 'provenance': 'AI field estimate (POD+GPR); not CFD', 'inputs': p.model_dump(),
+            'metrics': m.art['metrics'],
+            'planes': [{**c, 'p_pa': P[i].round(1).tolist()} for i, c in enumerate(m.art['coords'])]}
 
 
 class OptimiseIn(BaseModel):

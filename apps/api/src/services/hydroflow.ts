@@ -184,7 +184,7 @@ export function registerHydroflowRoutes(app: Express, deps: Deps & { hydroflow?:
     res.json(m);
   }));
   app.get("/api/hydroflow/models", route(async (_req, res) => {
-    const db = (await pool.query("SELECT summary, created_at, requested_by FROM hydroflow_models ORDER BY created_at DESC")).rows
+    const db = (await pool.query("SELECT summary, created_at, requested_by FROM hydroflow_models WHERE model_id LIKE 'gpr-%' ORDER BY created_at DESC")).rows
       .map((r: Row) => ({ ...(r.summary as Row), created_at: r.created_at, requested_by: r.requested_by, provenance: "surrogate_predicted" }));
     const seen = new Set(db.map((m: Row) => m.model_id));
     res.json([...db, ...ref.index().models.filter(m => !seen.has(m.model_id)).map(m => ({ ...m, provenance: "reference_pack" }))]);
@@ -202,6 +202,33 @@ export function registerHydroflowRoutes(app: Express, deps: Deps & { hydroflow?:
     const id = modelId.parse(req.params.modelId);
     const body = z.object({ points: z.array(z.tuple([z.number(), z.number()])).min(1).max(2000) }).strict().parse(req.body);
     res.json(await call("POST", `/models/${id}/predict`, body, 60_000));
+  }));
+
+  /** C8 field AI baseline (POD + GPR on blade-to-blade pressure planes). Stored with the scalar models; listed apart. */
+  const fieldModelId = z.string().regex(/^pod-[0-9a-f]{12}$/);
+  app.post("/api/hydroflow/fieldmodels/train", route(async (_req, res) => {
+    const m = await call<Row>("POST", "/fieldmodels/train", {}, 600_000);
+    await pool.query(`INSERT INTO hydroflow_models (model_id, summary, deployable, requested_by) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (model_id) DO NOTHING`, [m.model_id, JSON.stringify(m), !!m.deployable, user(res)]);
+    res.json(m);
+  }));
+  app.get("/api/hydroflow/fieldmodels", route(async (_req, res) => {
+    const db = (await pool.query("SELECT summary, created_at FROM hydroflow_models WHERE model_id LIKE 'pod-%' ORDER BY created_at DESC")).rows
+      .map((r: Row) => ({ ...(r.summary as Row), created_at: r.created_at, provenance: "ai_field_estimate" }));
+    const seen = new Set(db.map((m: Row) => m.model_id));
+    const packed = ((ref.index().field_models ?? []) as Row[]).filter(m => !seen.has(m.model_id)).map(m => ({ ...m, provenance: "reference_pack" }));
+    res.json([...db, ...packed]);
+  }));
+  app.get("/api/hydroflow/fieldmodels/:modelId/test", route(async (req, res) => {
+    const id = fieldModelId.parse(req.params.modelId);
+    const packed = ref.file(`fieldmodels/${id}.test.json`);
+    if (packed) return res.json({ ...(packed as Row), provenance: "reference_pack" });
+    res.json(await call("GET", `/fieldmodels/${id}/test`));
+  }));
+  app.post("/api/hydroflow/fieldmodels/:modelId/predict", route(async (req, res) => {
+    const id = fieldModelId.parse(req.params.modelId);
+    const body = z.object({ flow_m3_s: z.number(), opening: z.number() }).strict().parse(req.body);
+    res.json(await call("POST", `/fieldmodels/${id}/predict`, body, 60_000));
   }));
 
   async function saveStudy(s: Row, res: Response) {

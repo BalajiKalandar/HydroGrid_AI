@@ -418,3 +418,5 @@ Still to run:
 - **HF-T8.** Memory: open and close the HydroFlow tab and the 3D runner 20 times. Check WebGL contexts and heap (see the DOM-growth issue).
 - **HF-T9.** Verification loop end to end: optimise → verify → verdict → decision, and the Central AI answer cites the study as a recommendation.
 - **HF-T10.** Reference pack: rebuild the API image and confirm the pack is served offline.
+- **HF-T11.** Field AI: train, confirm the predeclared target verdict, compare CFD and AI planes for every held-out case, and check that `/fieldmodels/:id/predict` returns 409 for a non-deployable model and 422 out of distribution.
+- **HF-T12.** Worker unit tests need pytest, which is not in the worker image. Run them with a pytest-enabled venv, or add pytest as a test-only dependency.

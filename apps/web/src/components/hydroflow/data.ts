@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api.ts';
 
 /** HydroFlow provenance: every number on these screens carries one of these. */
-export type Provenance = 'cfd_solved' | 'surrogate_predicted' | 'reference_pack' | 'analytical' | 'illustrative';
+export type Provenance = 'cfd_solved' | 'surrogate_predicted' | 'ai_field_estimate' | 'reference_pack' | 'analytical' | 'illustrative';
 
 export type Gate = { value: number | null; target: number | string; pass: boolean };
 export interface HfCase {
@@ -62,6 +62,21 @@ export const useHfResult = (id?: string) => useQuery({ queryKey: ['hf', 'result'
   queryFn: () => api<HfCase & { history: { iteration: number[]; torque_n_m: number[]; runner_head_m: number[] }; residuals: Record<string, [number, number][]>;
     convergence?: { gates: Record<string, Gate>; accepted: boolean }; cavitation_screening?: { margin_pa: number; below_vapour_pressure: boolean } }>(`/api/hydroflow/cases/${id}/result`) });
 export const useHfModels = () => useQuery({ queryKey: ['hf', 'models'], queryFn: () => api<HfModel[]>('/api/hydroflow/models') });
+export interface FieldModel {
+  model_id: string; kind: string; spans: number[]; shape: number[]; deployable: boolean; provenance: Provenance;
+  target_declared: { test_nrmse_mean_max: number; must_beat: string };
+  metrics: { test_nrmse_mean: number; test_nrmse_max: number; baseline_mean_field_nrmse: number; projection_floor_nrmse: number;
+    n_train: number; n_test: number; modes: number; energy_captured: number };
+  ood: { rule: string; max_support_distance: number }; test_case_ids: string[];
+}
+export interface FieldPrediction { model_id: string; provenance: string; inputs: { flow_m3_s: number; opening: number };
+  planes: { span: number; m: number[][]; rtheta: number[][]; r: number[][]; p_pa: number[][] }[] }
+export const useFieldModels = () => useQuery({ queryKey: ['hf', 'fieldmodels'], queryFn: () => api<FieldModel[]>('/api/hydroflow/fieldmodels') });
+export const useFieldPredict = (id: string | undefined, q: number, o: number, on: boolean) => useQuery({
+  queryKey: ['hf', 'fieldpredict', id, q, o], enabled: !!id && on, retry: false, staleTime: Infinity,
+  queryFn: () => api<FieldPrediction>(`/api/hydroflow/fieldmodels/${id}/predict`, { method: 'POST', body: JSON.stringify({ flow_m3_s: q, opening: o }) }) });
+export const useFieldTest = (id?: string) => useQuery({ queryKey: ['hf', 'fieldtest', id], enabled: !!id, staleTime: Infinity, retry: false,
+  queryFn: () => api<{ model_id: string; spans: number[]; cases: Record<string, { inputs: { flow_m3_s: number; opening: number }; nrmse: number; p_pa: number[][][] }> }>(`/api/hydroflow/fieldmodels/${id}/test`) });
 export const useHillChart = (id?: string) => useQuery({ queryKey: ['hf', 'hill', id], enabled: !!id, staleTime: Infinity, retry: false,
   queryFn: () => api<HillChart>(`/api/hydroflow/models/${id}/hill-chart`) });
 export const useStudy = (id?: string) => useQuery({ queryKey: ['hf', 'study', id], enabled: !!id, retry: false,
@@ -76,6 +91,7 @@ const post = <T,>(path: string, body: unknown = {}) => api<T>(path, { method: 'P
 export const useSubmitCase = () => useHfMutation((b: { flow_m3_s: number; opening: number; mesh_level?: number; iterations?: number }) => post<HfCase>('/api/hydroflow/cases', b));
 export const useCancelCase = () => useHfMutation((id: string) => post<HfCase>(`/api/hydroflow/cases/${id}/cancel`));
 export const useGenerate = () => useHfMutation((b: { n: number; skip: number }) => post<HfCase[]>('/api/hydroflow/datasets/generate', b));
+export const useTrainFields = () => useHfMutation(() => post<FieldModel>('/api/hydroflow/fieldmodels/train'));
 export const useTrain = () => useHfMutation(() => post<HfModel>('/api/hydroflow/models/train'));
 export const useOptimise = () => useHfMutation((b: { model_id: string; head_m: number; objective: string; power_target_w?: number | null }) => post<Study>('/api/hydroflow/studies/optimise', b));
 export const useAllocate = () => useHfMutation((b: { model_id: string; gross_head_m: number; units_available: number; objective: string; total_flow_m3_s?: number | null; power_target_w?: number | null }) => post<Study>('/api/hydroflow/studies/allocate', b));
@@ -87,6 +103,7 @@ export const PROVENANCE: Record<Provenance, { label: string; tone: 'green' | 'vi
   cfd_solved: { label: 'CFD solved', tone: 'green', title: 'OpenFOAM simpleFoam solution that passed the recorded convergence gates' },
   reference_pack: { label: 'CFD reference pack', tone: 'cyan', title: 'Precomputed OpenFOAM results shipped with the repository (same gates)' },
   surrogate_predicted: { label: 'Surrogate predicted', tone: 'violet', title: 'Gaussian-process prediction from CFD training data, with uncertainty' },
+  ai_field_estimate: { label: 'AI field estimate', tone: 'violet', title: 'POD + Gaussian-process reconstruction of a pressure plane from CFD training cases; not a CFD solution' },
   analytical: { label: 'Analytical', tone: 'amber', title: 'Closed-form engineering relation (no CFD)' },
   illustrative: { label: 'Illustrative', tone: 'slate', title: 'Display aid only; not an engineering value' },
 };

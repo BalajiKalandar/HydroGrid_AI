@@ -121,3 +121,28 @@ def test_allocation_shares_penstock_loss(model):
         b = r['best']
         assert b['total_flow_m3_s'] <= 30.0 + 1e-9
         assert b['net_head_m'] == pytest.approx(62.0 - 2.0 * (b['total_flow_m3_s'] / 30.0) ** 2)
+
+
+def test_field_model_pod_learns_smooth_field_and_round_trips(tmp_path):
+    """POD+GPR on an analytic pressure field: low test error, beats the mean field, JSON artifact reproduces it."""
+    from hydroflow import fieldmodel as fm
+    recs = _records()
+    xi, yj = np.meshgrid(np.linspace(0, 1, 20), np.linspace(0, 1, 6), indexing='ij')
+    for r in recs:
+        q, o = r['inputs']['flow_m3_s'], r['inputs']['opening']
+        planes = []
+        for s in fm.SPANS:
+            p = 1e5 * (1 - xi) * (0.5 + 0.05 * q) + 3e4 * o * np.sin(np.pi * yj) * (1 + s) + 1e4 * xi * yj * q * o
+            planes.append({'span': s, 'm': xi.tolist(), 'rtheta': yj.tolist(), 'r': (xi + 1).tolist(), 'p_pa': p.tolist()})
+        d = tmp_path / r['case_id'] / 'hydroflow'
+        d.mkdir(parents=True)
+        (d / 'fields.json').write_text(json.dumps({'planes': planes}))
+    art = fm.train_fields(recs, group_split(recs), tmp_path)
+    m = art['metrics']
+    assert art['model_id'].startswith('pod-')
+    assert m['test_nrmse_mean'] < m['baseline_mean_field_nrmse']
+    assert m['test_nrmse_mean'] < 0.05 and art['deployable']
+    assert m['artifact_consistency_max_abs_pa'] < 1e-3
+    loaded = fm.FieldModel(json.loads(json.dumps(art)))
+    assert loaded.predict(10.0, 0.6).shape == (3, 20, 6)
+    assert loaded.distance(30.0, 0.6) > art['ood']['max_support_distance']

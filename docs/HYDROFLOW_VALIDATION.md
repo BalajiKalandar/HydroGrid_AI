@@ -70,3 +70,22 @@ Case `r-7d4c04cc491a` (wall time 533 s):
 | Runner efficiency | 0.913266 | 0.913267 | +0.0001 pp |
 
 With the stage-2 numerics, 1500 iterations is iteratively converged for the design point; the iterative error is negligible against the 1 pp target. The DOE uses 1500 iterations, and each DOE case is still gated individually.
+
+## Mesh study (same point, L0 → L1; L2 pending)
+
+| | L0 `r-303ba99d1416` | L1 `r-0d06e0fc8b58` | Change |
+|---|---|---|---|
+| Cells (single passage) | 21,120 | 56,672 (refinement ratio ≈ 1.39 per direction) | |
+| Iterations / wall time | 1500 / 315 s | 2000 / 1,213 s | |
+| Runner head (m) | 56.02 | 56.19 | +0.30 % |
+| Torque (kN·m) | 165.85 | 167.99 | +1.29 % |
+| Runner efficiency | 0.9133 | 0.9223 | **+0.90 pp** |
+| Euler gap / mass imbalance | 1.4 % / 0.019 % | 0.9 % / 0.010 % | both pass |
+| Cavitation screening margin | +40.0 kPa | +34.1 kPa | −5.9 kPa |
+
+Finding: the discretisation error on L0 is about as large as the surrogate's 1 pp efficiency target. Two consequences follow, and they are stated wherever L0 values appear:
+
+- **Absolute L0 efficiencies are biased low by about 1 pp** relative to L1, and the bias may continue on L2. The surrogate is trained on L0 cases, so it learns the L0 solution. Its test metrics measure how well it reproduces L0 CFD, not the mesh-independent answer.
+- **Relative comparisons on one mesh level** (the hill-chart shape, the location of the best-efficiency point, and optimiser deltas against the baseline evaluated with the same surrogate) are much less affected than absolute values. Their mesh sensitivity is not yet quantified.
+
+L2 (2,500 iterations) is queued after the DOE. With three levels, the GCI and observed order are added here. If the order is not in the asymptotic range, the result is reported as such rather than extrapolated.
