@@ -11,6 +11,7 @@ import { ensureRegistry } from "./services/simulation.js";
 import { startOutbox } from "./services/outbox.js";
 import { startJobWorker } from "./services/jobs.js";
 import { bootstrapOperator } from "./services/auth.js";
+import { hydroflowClient } from "./services/hydroflow.js";
 
 loadEnv({ path: "../../.env" });
 const config = loadConfig();
@@ -27,6 +28,11 @@ const deps = {
   uploads: config.MINIO_ROOT_USER && config.MINIO_ROOT_PASSWORD
     ? minioStore({ endPoint: config.MINIO_ENDPOINT, port: config.MINIO_PORT, accessKey: config.MINIO_ROOT_USER,
       secretKey: config.MINIO_ROOT_PASSWORD, bucket: config.UPLOAD_BUCKET })
+    : undefined,
+  hydroflow: hydroflowClient(config.HYDROFLOW_URL),
+  hydroflowObjects: config.MINIO_ROOT_USER && config.MINIO_ROOT_PASSWORD
+    ? minioStore({ endPoint: config.MINIO_ENDPOINT, port: config.MINIO_PORT, accessKey: config.MINIO_ROOT_USER,
+      secretKey: config.MINIO_ROOT_PASSWORD, bucket: config.HYDROFLOW_BUCKET })
     : undefined,
 };
 

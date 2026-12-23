@@ -15,8 +15,11 @@ const TABS: { id: 'Monitoring' | 'Inspection' | 'Anomalies' | 'Decision Support'
 ];
 
 /** The four common phase capabilities (spec 05): monitoring, inspection, anomaly detection, decision support. */
-export function PhaseTabs({ phase, title, monitoring, badges }: { phase: PhaseId; title: string; monitoring: ReactNode; badges?: ReactNode }) {
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('Monitoring');
+export type ExtraTab = { id: string; icon: LucideIcon; render: () => ReactNode };
+
+/** extra: phase-specific tabs after the common four (e.g. Phase 2 HydroFlow). */
+export function PhaseTabs({ phase, title, monitoring, badges, extra = [] }: { phase: PhaseId; title: string; monitoring: ReactNode; badges?: ReactNode; extra?: ExtraTab[] }) {
+  const [tab, setTab] = useState<string>('Monitoring');
   const { runId, step } = useApp();
   const anomalies = useAnomalies(runId);
   const active = activeAt((anomalies.data ?? []).filter(a => a.phase_id === phase), step).length;
@@ -25,7 +28,7 @@ export function PhaseTabs({ phase, title, monitoring, badges }: { phase: PhaseId
     <div className="space-y-4">
       <PageHeader eyebrow={eyebrow} title={name ?? title} accent={PHASE_COLOR[phase]}>{badges}</PageHeader>
       <nav className="flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]" role="tablist">
-        {TABS.map(({ id, icon: Icon }) => (
+        {[...TABS, ...extra].map(({ id, icon: Icon }) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-[13px] font-medium transition-colors ${tab === id ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink-2'}`}>
             <Icon size={14} aria-hidden />{id}
@@ -37,6 +40,7 @@ export function PhaseTabs({ phase, title, monitoring, badges }: { phase: PhaseId
       {tab === 'Inspection' && <InspectionPanel phase={phase} />}
       {tab === 'Anomalies' && <AnomaliesPanel phase={phase} />}
       {tab === 'Decision Support' && <DecisionSupport phase={phase} />}
+      {extra.map(x => tab === x.id && <div key={x.id}>{x.render()}</div>)}
     </div>
   );
 }

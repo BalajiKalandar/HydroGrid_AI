@@ -15,6 +15,8 @@ TOOL_NAMES = ['get_system_state', 'get_asset_state', 'get_sensor_history', 'get_
               'get_water_energy_balance', 'get_operational_kpis']
 # B6 cross-phase tools (central assistant only; the M6/B1 aiAssessment contract keeps the twelve above).
 CROSS_PHASE_TOOLS = ['get_cross_phase_summary', 'get_pumping_energy_breakdown', 'get_outage_impact']
+# C9 HydroFlow evidence (central assistant only; read-only persisted CFD / surrogate / study records).
+HYDROFLOW_TOOLS = ['get_hydroflow_evidence']
 RUN_WIDE = {'compare_dispatch_modes', 'evaluate_setpoints', 'get_constraint_violations', 'get_water_energy_balance', 'get_operational_kpis'}
 OUTAGE = 'grid_outage_safe_shutdown_no_islanding'
 
@@ -326,3 +328,28 @@ class Tools:
         return self._item('get_outage_impact', {'from_step': a, 'to_step': b}, data,
                           f"{len(outage)} grid-outage hour(s), {len(shed)} other load-shed hour(s) in hours {a + 1}-{b + 1}; "
                           f"water shortfall during outage {short:,.0f} m³")
+
+    # ------------------------------------------------------------ C9 HydroFlow (read-only)
+    def get_hydroflow_evidence(self):
+        """Persisted HydroFlow records: accepted CFD cases, the latest surrogate and its test metrics against the
+        predeclared targets, and recent optimisation studies with verification and human decision. Never runs CFD."""
+        fetch = getattr(self.evidence, 'hydroflow', None)
+        d = fetch() if fetch else {'available': False}
+        cases = [c for c in d.get('cases', []) if c.get('status') == 'accepted' and c.get('performance')]
+        model = (d.get('models') or [None])[0]
+        studies = (d.get('studies') or [])[:3]
+        data = {'available': bool(d.get('available')), 'accepted_cases': len(cases),
+                'rejected_cases': sum(c.get('status') == 'rejected' for c in d.get('cases', [])),
+                'best_efficiency_case': None, 'model': None, 'studies': studies}
+        if cases:
+            b = max(cases, key=lambda c: c['performance']['runner_hydraulic_efficiency'])
+            data['best_efficiency_case'] = {'case_id': b['case_id'], 'inputs': b['inputs'], 'provenance': b.get('provenance', 'cfd_solved'),
+                                            'performance': {k: b['performance'][k] for k in ('runner_head_m', 'shaft_power_w', 'runner_hydraulic_efficiency')}}
+        if model:
+            t = (model.get('metrics') or {}).get('test') or {}
+            data['model'] = {'model_id': model['model_id'], 'deployable': bool(model.get('deployable')),
+                             'efficiency_mae_pp': t.get('efficiency_mae_pp'), 'power_mean_rel_error': t.get('power_mean_rel_error'),
+                             'n_test': (model.get('metrics') or {}).get('n_test'), 'targets': model.get('targets_declared')}
+        summary = (f"HydroFlow: {len(cases)} accepted CFD case(s)" + (f", surrogate {model['model_id']}" if model else ', no surrogate')
+                   if data['available'] else 'HydroFlow records unavailable')
+        return self._item('get_hydroflow_evidence', {}, data, summary)

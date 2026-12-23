@@ -25,6 +25,8 @@ services:
       API_PORT: 3001
       DATABASE_URL: postgresql://${POSTGRES_USER:-hydrogrid}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-hydrogrid}
       INTELLIGENCE_URL: http://intelligence:8000
+      # Optional HydroFlow CFD worker (compose profile "hydroflow"); the API degrades gracefully when it is absent.
+      HYDROFLOW_URL: http://hydroflow:8100
       MQTT_URL: mqtt://mqtt:1883
       MINIO_ENDPOINT: minio
       MINIO_PORT: 9000
@@ -106,6 +108,26 @@ services:
     ports: ["127.0.0.1:1883:1883"]
     volumes:
       - ./infrastructure/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+  # Optional HydroFlow CFD/AI worker: `docker compose --profile hydroflow up -d hydroflow`.
+  # OpenFOAM v2506 (GPL-3.0, run unmodified as a separate program). Owner budget: 4 threads, 6 GB, one job at a time.
+  hydroflow:
+    profiles: ["hydroflow"]
+    build:
+      context: services/hydroflow
+    image: hydrogrid/hydroflow:dev
+    environment:
+      HYDROFLOW_THREADS: "4"
+    volumes:
+      - hydroflow:/data
+    cpus: 4
+    mem_limit: 6g
+    shm_size: 512m
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
 volumes:
   pgdata:
   objects:
+  hydroflow:

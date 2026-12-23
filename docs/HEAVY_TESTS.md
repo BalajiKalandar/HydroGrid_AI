@@ -388,3 +388,33 @@ Still to run:
 - PNG export with bloom on Ultra.
 - Strip values against the Operations KPIs for HG-001 and HG-003.
 - Re-run H4.
+
+## HydroFlow (C0–C10, 2026-12-23, pending)
+
+Done during development:
+- API and web tsc are clean for the HydroFlow files.
+- G0 pipe benchmarks ran (see HYDROFLOW_VALIDATION).
+- The pilot runner case ran twice: directly, and through API → worker on the dev stack.
+- Headless Chrome walk-through of every HydroFlow view, with no console errors.
+- Migration 0011 applied on the dev database (additive).
+
+Still to run:
+- **HF-T1.** `pytest services/hydroflow/tests` inside the worker image (geometry, polymesh, DOE, surrogate, optimiser, allocation).
+- **HF-T2.** H1/H2 API suites plus new route tests:
+  - worker absent → 503 `hydroflow_unavailable`;
+  - reference-pack fallback;
+  - case dedupe;
+  - cancel queued/running;
+  - decision recorded once (409 on the second attempt);
+  - viewer cannot POST.
+- **HF-T3.** Intelligence suites, including the new evaluation case `hydroflow-absent` and the `get_hydroflow_evidence` statements. Check there is no regression in intent routing for existing cases ("runner" and "operating point" are new keywords).
+- **HF-T4.** Cancellation of a running CFD case:
+  - the process group is killed;
+  - status ends `cancelled`;
+  - the next queued case starts.
+- **HF-T5.** Restart the worker during a run: the case is marked `failed` ("worker restarted"), never accepted.
+- **HF-T6.** App starts and works with the worker stopped: the HydroFlow tab shows the reference pack, and no other screen changes.
+- **HF-T7.** H4 screenshots, plus the HydroFlow views at 390 px and 1600 px.
+- **HF-T8.** Memory: open and close the HydroFlow tab and the 3D runner 20 times. Check WebGL contexts and heap (see the DOM-growth issue).
+- **HF-T9.** Verification loop end to end: optimise → verify → verdict → decision, and the Central AI answer cites the study as a recommendation.
+- **HF-T10.** Reference pack: rebuild the API image and confirm the pack is served offline.

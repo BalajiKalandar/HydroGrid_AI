@@ -1,18 +1,22 @@
 import { usePlantRatings } from '../api.ts';
-import { Gauge, Sun, Zap } from 'lucide-react';
+import { Gauge, Sun, Waves, Zap } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
 import { PhaseWorkspace } from '../components/PhaseStage.tsx';
 import { GenerationMix, GenerationPath } from '../components/PhaseViz.tsx';
 import { Workflow, PieChart } from 'lucide-react';
 import { TimeChart } from '../components/Chart.tsx';
-import { Card, Stat, Status, type StatusKind } from '../components/ui.tsx';
+import { Card, Skeleton, Stat, Status, type StatusKind } from '../components/ui.tsx';
 import { ENTITY, STATUS } from '../lib/palette.ts';
 import { mw, mwh, pct } from '../lib/format.ts';
 import { NeedsRun, RunBadges, useRunData } from './common.tsx';
 
+const HydroFlow = lazy(() => import('../components/hydroflow/HydroFlow.tsx').then(m => ({ default: m.HydroFlow })));
+const HYDROFLOW_TAB = { id: 'HydroFlow', icon: Waves, render: () => <Suspense fallback={<Skeleton className="h-64" />}><HydroFlow /></Suspense> };
+
 export function Generation() {
-  return <PhaseTabs phase={2} title="Phase 2 · Hydro and floating solar" badges={<RunBadges />} monitoring={<NeedsRun><Monitoring /></NeedsRun>} />;
+  return <PhaseTabs phase={2} title="Phase 2 · Hydro and floating solar" badges={<RunBadges />} monitoring={<NeedsRun><Monitoring /></NeedsRun>} extra={[HYDROFLOW_TAB]} />;
 }
 
 const unitKind = (s: string): StatusKind => (s === 'running' ? 'ok' : s === 'faulted' ? 'alarm' : 'off');

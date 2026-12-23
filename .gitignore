@@ -11,3 +11,4 @@ pytest-cache-files-*/
 .ruff_cache/
 data/generated/
 *.log
+data/hydroflow-work/

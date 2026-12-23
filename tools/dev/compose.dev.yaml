@@ -15,6 +15,8 @@ services:
   api:
     volumes:
       - ./apps/api/src:/workspace/apps/api/src
+      - ./apps/api/migrations:/workspace/apps/api/migrations:ro
+      - ./data/hydroflow-reference:/workspace/data/hydroflow-reference:ro
       - ./packages/contracts/src:/workspace/packages/contracts/src
   intelligence:
     environment:
@@ -24,3 +26,9 @@ services:
       - ./services/intelligence/app:/workspace/services/intelligence/app
       - ./services/intelligence/tests:/workspace/services/intelligence/tests
       - ./data/synthetic:/workspace/data/synthetic:ro
+  # HydroFlow worker (profile "hydroflow"): source mounted; restart the container after Python changes
+  # (no autoreload: a reload would kill a running CFD job).
+  hydroflow:
+    volumes:
+      - ./services/hydroflow/hydroflow:/opt/hydroflow/app/hydroflow:ro
+      - ./services/hydroflow/tests:/opt/hydroflow/tests:ro

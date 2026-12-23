@@ -9,6 +9,9 @@ const env = z.object({
   DATABASE_URL: z.string().url(),
   INTELLIGENCE_URL: z.string().url().default("http://localhost:8000"),
   MQTT_URL: z.string().url().default("mqtt://localhost:1883"),
+  // Optional HydroFlow CFD worker (compose profile "hydroflow"). Absent or unreachable: reference pack only.
+  HYDROFLOW_URL: z.preprocess(blank, z.string().url().optional()),
+  HYDROFLOW_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9.-]{2,62}$/).default("hydrogrid-hydroflow"),
   INTELLIGENCE_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
   MQTT_TIMEOUT_MS: z.coerce.number().int().positive().default(3_000),
   // Inspection imagery object store (MinIO). Local development uses the MinIO root account.

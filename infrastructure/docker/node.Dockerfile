@@ -9,6 +9,7 @@ RUN pnpm install --frozen-lockfile
 COPY apps ./apps
 COPY packages ./packages
 COPY data/synthetic ./data/synthetic
+COPY data/hydroflow-reference ./data/hydroflow-reference
 RUN pnpm build
 
 FROM base AS api

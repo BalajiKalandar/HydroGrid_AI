@@ -60,6 +60,8 @@ CASES = [
      'kinds': ['detector_inference', 'calculated_result'], 'tools': ['get_active_anomalies', 'get_pumping_energy_breakdown']},
     {'id': 'cross-phase', 'q': 'How do rainfall, storage, solar and return pumping relate in this run?', 'scenario': 'SCN-001',
      'kinds': ['calculated_result'], 'tools': ['get_cross_phase_summary']},
+    {'id': 'hydroflow-absent', 'q': 'What is the best CFD runner efficiency in the hill chart?', 'scenario': 'SCN-001',
+     'kinds': ['calculated_result'], 'tools': ['get_hydroflow_evidence']},
     {'id': 'forecast', 'q': 'What is the forecast from hour 30?', 'scenario': 'SCN-001', 'kinds': ['forecast'], 'tools': ['get_forecast']},
     {'id': 'missing-forecast', 'q': 'What is the forecast from hour 5?', 'scenario': 'SCN-001', 'missing': '24 completed hours'},
     {'id': 'as-of-no-future', 'q': 'Any leak alarms so far?', 'scenario': 'SCN-009', 'as_of': 'leak-1', 'absent_statement': 'leak on'},

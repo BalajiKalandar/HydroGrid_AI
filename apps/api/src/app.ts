@@ -21,6 +21,7 @@ import { BUILTIN_PROJECT, MAX_PROJECT_UPLOAD, ProjectError, approveAssumptions, 
   versionScenarios } from "./services/projects.js";
 import { cancelJob, createJob, getJob, listJobs, rerunJob } from "./services/jobs.js";
 import { reportCsv, reportHtml, versionReport } from "./services/reports.js";
+import { HydroflowUnavailable, HydroflowUpstream, registerHydroflowRoutes } from "./services/hydroflow.js";
 import { changePassword, createUser, deleteUser, setRole, issueToken, listUsers, login, ROLES, verifyToken, type Principal, type Role } from "./services/auth.js";
 
 export type AppOptions = { allowDemoReset: boolean; corsOrigins?: string[]; auth?: { required: boolean; secret?: string } };
@@ -557,7 +558,11 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
   }));
   app.post("/api/jobs/:jobId/rerun", route(async (req, res) => res.status(202).json(await getJob(pool, await rerunJob(pool, uuid.parse(req.params.jobId), user(res))))));
 
+  registerHydroflowRoutes(app, deps);
+
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (error instanceof HydroflowUnavailable) return res.status(503).json({ error: "hydroflow_unavailable", message: error.message });
+    if (error instanceof HydroflowUpstream) return res.status(error.status >= 500 ? 502 : error.status).json({ error: "hydroflow", detail: error.detail });
     if (error instanceof ZodError) return res.status(400).json({ error: "invalid_request", issues: error.issues });
     if (error instanceof ProjectError) return res.status(error.status).json({ error: "project", message: error.message });
     if (error instanceof NotFound) return res.status(404).json({ error: "not_found", message: error.message });

@@ -82,6 +82,16 @@ class HttpEvidence:
 
     def graph(self):
         return self._get(f'/api/versions/{self.version_id}/graph') if self.version_id else self._get('/api/registry/graph')
+
+    def hydroflow(self):
+        # HydroFlow evidence belongs to the synthetic reference runner (HG-001 Phase 2), not to project twins.
+        if self.version_id:
+            return {'available': False, 'reason': 'HydroFlow evidence exists only for the built-in HG-001 reference runner'}
+        try:
+            return {'available': True, 'cases': self._get('/api/hydroflow/cases'), 'models': self._get('/api/hydroflow/models'),
+                    'studies': self._get('/api/hydroflow/studies')}
+        except Exception as error:  # noqa: BLE001 - optional module; absence is reported, not raised
+            return {'available': False, 'reason': type(error).__name__}
     def steps(self, run_id): return self._get(f'/api/runs/{run_id}/steps', **{'from': 0, 'to': 71})
 
     def forecast(self, run_id, step):
@@ -130,6 +140,8 @@ class LocalEvidence:
         return [{**i['image'], 'analysis': i['analysis']} for i in self.catalog['images'] if asset_code in (None, i['image']['asset_code'])]
 
     def graph(self): return self._graph
+
+    def hydroflow(self): return {'available': False, 'reason': 'offline evaluation has no HydroFlow records'}
 
     def forecast(self, run_id, step):
         from ..forecast_contracts import project_history

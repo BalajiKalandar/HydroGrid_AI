@@ -9,3 +9,4 @@
 **/pytest-cache-files-*
 **/*.log
 data/generated
+data/hydroflow-work

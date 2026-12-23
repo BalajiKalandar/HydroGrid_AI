@@ -60,10 +60,12 @@ INTENTS = {
                     'return pump', 'pumping', 'outage', 'shortfall', 'leakage', 'water and energy', 'blackout', 'load shed',
                     'unserved', 'inflow'),
     'recommendation': ('recommend', 'what should', 'should we', 'suggest', 'mitigat', 'what action', 'next step'),
+    'hydroflow': ('hydroflow', 'cfd', 'openfoam', 'runner', 'hill chart', 'surrogate', 'efficiency curve', 'best efficiency',
+                  'cavitation', 'operating point', 'turbine efficiency', 'guide vane', 'guide-vane', 'flow field'),
 }
 TOPIC = {'leak': 'leak', 'unit_unavailable_suspected': 'pump turbine fault', 'transformer_overload': 'transformer overload',
          'transformer_loading_warning': 'transformer', 'supply_interruption': 'grid outage'}
-RUN_INTENTS = {'simulation', 'asset', 'anomaly', 'forecast', 'comparison', 'cross_phase', 'recommendation'}
+RUN_INTENTS = {'simulation', 'asset', 'anomaly', 'forecast', 'comparison', 'cross_phase', 'recommendation', 'hydroflow'}
 DOMAIN = tuple({w for words in INTENTS.values() for w in words}) + (
     'hg-001', 'hg001', 'hydrogrid', 'water', 'energy', 'grid', 'pump', 'turbine', 'reservoir', 'solar', 'hydro', 'dam', 'tank',
     'pipe', 'load', 'demand', 'supply', 'phase', 'run', 'simulation', 'kpi', 'balance', 'irrigation', 'municipal', 'industrial',
@@ -216,6 +218,8 @@ def plan_tools(question, scope, intents, last_step):
             calls.append(('get_pumping_energy_breakdown', {'step': scope['step_index']}))
         if any(w in q for w in ('outage', 'blackout', 'shortfall', 'shed', 'unserved')):
             calls.append(('get_outage_impact', {}))
+    if 'hydroflow' in intents:
+        calls.append(('get_hydroflow_evidence', {}))
     seen, out = set(), []
     for name, args in calls:
         key = (name, json.dumps(args, sort_keys=True))
@@ -317,6 +321,28 @@ def statements_for(item, as_of):
                                  + ('; distribution and irrigation pumping not available (run predates DR-001)' if c['water_pumping_mwh'] is None else
                                     f"; distribution and irrigation pumping {c['water_pumping_mwh']:.1f} MWh, of which {c['water_pumping_unserved_mwh']:.1f} MWh unserved")
                                  + f"; {p2['hours_delivery_limited_by_pumping_power']} hour(s) with delivery limited by pumping power.")
+    elif tool == 'get_hydroflow_evidence':
+        if not d['available']:
+            add('calculated_result', 'HydroFlow CFD records are not available for this question (worker or records absent).')
+        else:
+            add('calculated_result', f"HydroFlow (synthetic reference runner HG-SYN-F1): {d['accepted_cases']} CFD case(s) accepted by the convergence gates, "
+                                     f"{d['rejected_cases']} rejected and excluded from training.")
+            b = d['best_efficiency_case']
+            if b:
+                p = b['performance']
+                add('calculated_result', f"Highest CFD-solved runner hydraulic efficiency among accepted cases: {p['runner_hydraulic_efficiency']:.1%} at "
+                                         f"Q {b['inputs']['flow_m3_s']:.2f} m³/s, guide-vane opening {b['inputs']['opening']:.2f}; runner head {p['runner_head_m']:.2f} m, "
+                                         f"shaft power {_mw(p['shaft_power_w']):.2f} MW (CFD solved, single-passage RANS; runner only, no casing or draft-tube losses).")
+            m = d['model']
+            if m:
+                mae = 'n/a' if m['efficiency_mae_pp'] is None else f"{m['efficiency_mae_pp']:.2f} pp"
+                add('calculated_result', f"Surrogate {m['model_id']} test efficiency MAE {mae} on {m['n_test']} held-out region case(s); "
+                                         + ('meets' if m['deployable'] else 'does not meet') + ' its predeclared targets'
+                                         + ('' if m['deployable'] else ', so its predictions are exploratory only') + '.')
+            for s in d['studies']:
+                v = (s.get('verification') or {}).get('verdict') or ('verification pending' if s.get('verification') else 'not CFD verified')
+                add('recommendation', f"HydroFlow study {s['study_id']} ({s['kind']}): {v}; human decision "
+                                      f"{(s.get('decision') or 'not yet recorded').replace('_', ' ')}. Advisory only; requires human approval.")
     elif tool == 'get_pumping_energy_breakdown':
         for service, e in sorted(d['by_service'].items()):
             spec = f", {e['kwh_per_m3_delivered']:.2f} kWh/m³ delivered" if e['kwh_per_m3_delivered'] is not None else ''
