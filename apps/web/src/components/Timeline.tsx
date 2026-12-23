@@ -16,7 +16,8 @@ const SEVERITY_COLOR = { minor: '#fbbf24', moderate: '#f18a59', major: '#f43f5e'
  * playback then loops. Nothing here is interpolated or invented: an hour with no data draws nothing.
  */
 export function Timeline() {
-  const { runId, step, setStep, playing, setPlaying, speed, setSpeed, comparisonId } = useApp();
+  const { runId, step, setStep, playing, setPlaying, speed, setSpeed, comparisonId, forecastMark } = useApp();
+  const fmark = forecastMark && forecastMark.runId === runId ? forecastMark : undefined;
   const steps = useSteps(runId);
   const anomalies = useAnomalies(runId);
   const ids = useSourceIds();
@@ -137,6 +138,10 @@ export function Timeline() {
             {model.alarms.map((a, i) => (
               <div key={i} className="absolute bottom-0.5 h-1.5 rounded-full opacity-90" style={{ left: pct(a.from), width: `max(3px, ${((a.to - a.from + 1) / count) * 100}%)`, background: a.color, bottom: `${2 + (i % 3) * 3}px` }} />
             ))}
+            {/* U6 forecast boundary: hours after the cutoff are the look-ahead horizon (predicted inputs, not the run). */}
+            {fmark && fmark.asOf < count - 1 && <div className="pointer-events-none absolute inset-y-0 border-l-2 border-dashed border-violet-400"
+              style={{ left: pct(fmark.asOf + 1), width: pct(Math.min(fmark.horizon, count - fmark.asOf - 1)), background: 'repeating-linear-gradient(135deg, rgb(167 139 250 / 0.16) 0 5px, transparent 5px 10px)' }}
+              title={`Forecast issued at end of hour ${fmark.asOf + 1}: next ${fmark.horizon} h are predicted inputs`} />}
             {/* injected equipment events */}
             {model.failures.map((f, i) => (
               <div key={i} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-amber-300" style={{ left: `calc(${pct(f.at)} + ${50 / count}%)` }} aria-hidden>
@@ -179,6 +184,7 @@ export function Timeline() {
         <span className="flex items-center gap-1"><i className="h-2 w-1.5 rounded-sm bg-sky-400/80" />rainfall</span>
         <span className="flex items-center gap-1"><i className="h-1.5 w-3 rounded-full bg-crit" />detector alarm</span>
         <span className="flex items-center gap-1 text-amber-300"><TriangleAlert size={10} />injected equipment event</span>
+        {fmark && <span className="flex items-center gap-1 text-violet-300"><i className="h-2 w-3 rounded-sm border-l-2 border-dashed border-violet-400 bg-violet-400/20" />forecast horizon (from hour {fmark.asOf + 1})</span>}
         <span>Shift + drag selects a range to loop</span>
       </div>
     </div>

@@ -192,5 +192,21 @@ These are logged during development and run after U11. During development, only 
   - P3 power flow: sources equal sinks within the losses.
   - P4: on a pump-trip or grid-outage run, the power-limited state shows and the flow dots stop.
   - Light theme readability of the SVG diagrams; reduced motion stops the SVG animations.
+- **UI-T15, Operations lab and Central AI:**
+  - Each tab renders.
+  - KPI-difference bars match the table deltas.
+  - Clicking a heatmap cell moves the timeline.
+  - Balance check flags a run with an engine residual above 1 (inject one in a test fixture).
+  - Issuing a forecast draws the timeline horizon; switching project clears it.
+  - Orb states:
+    - processing while a request is in flight;
+    - error when the API is stopped;
+    - unavailable when the readiness check fails;
+    - answered, then idle.
+  - Copy and Export produce the answer with its E and D references.
+  - Read aloud stays disabled.
+  - Evidence "hour N" and "open asset" links navigate.
+  - Investigate the dev-mode `removeChild NotFoundError` seen once while switching Operations → Central AI. Check the
+    production build.
   - A project at another location flies to that location.
   - A project without a version or DEM does not crash.

@@ -20,7 +20,8 @@ export function ForecastPanel() {
   const [objective, setObjective] = useState<Objective>('balanced');
   const shown = forecast.data && forecast.data.simulation_run_id === runId ? forecast.data : undefined;
   const enough = step >= FORECAST_MIN_STEP;
-  const issue = () => runId && forecast.mutate({ runId, as_of_step: step, objective });
+  const issue = () => runId && forecast.mutate({ runId, as_of_step: step, objective }, {
+    onSuccess: f => useApp.setState({ forecastMark: { runId: f.simulation_run_id, asOf: f.as_of_step, horizon: f.horizon_hours } }) });
   return (
     <Card icon={CalendarClock} title="24-hour look-ahead" subtitle="Causal forecast from the selected run and hour; every mode simulated under the same predicted inputs"
       actions={<div className="flex gap-1"><Badge tone="amber">synthetic history · no accuracy claim</Badge><Badge tone="slate">advisory · not executable</Badge></div>}>

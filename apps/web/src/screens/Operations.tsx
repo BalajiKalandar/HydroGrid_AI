@@ -6,7 +6,8 @@ import { TimeChart } from '../components/Chart.tsx';
 import { ForecastPanel } from '../components/ForecastPanel.tsx';
 import { Badge, Card, Empty, PageHeader, TABLE } from '../components/ui.tsx';
 import { MODE_COLOR, MODE_DASHED } from '../lib/palette.ts';
-import { BarChart3, FlaskConical, GitCompareArrows, Lightbulb, PlayCircle } from 'lucide-react';
+import { Activity, BarChart3, CalendarClock, FlaskConical, GitCompareArrows, Grid3x3, Lightbulb, PlayCircle, Scale, Settings2 } from 'lucide-react';
+import { BalanceCheck, KpiDelta, ModeHeatmap } from '../components/LabViz.tsx';
 import { istLabel, m3, mcm, mwh, MODE_LABEL, pct, signedMwh } from '../lib/format.ts';
 import { stepSeries } from '../lib/series.ts';
 import { comparisonNarrative } from '../lib/comparison.ts';
@@ -24,22 +25,42 @@ import type { Kpis, Mode } from '../lib/types.ts';
 const MODES: Mode[] = ['water_priority', 'grid_priority', 'hybrid', 'manual'];
 const ROWS = KPI_ROWS.filter(r => r.label !== 'Water shortfall' && r.label !== 'Unserved electricity');
 
+type LabTab = 'lab' | 'forecast' | 'admin';
+const LAB_TABS: { id: LabTab; label: string; icon: typeof FlaskConical; hint: string }[] = [
+  { id: 'lab', label: 'Simulation lab', icon: FlaskConical, hint: 'Compare dispatch modes under identical inputs' },
+  { id: 'forecast', label: 'Look-ahead forecast', icon: CalendarClock, hint: '24-hour causal forecast from the selected hour' },
+  { id: 'admin', label: 'Demo, data and admin', icon: Settings2, hint: 'Demo set, uploads, system status, audit and users' },
+];
+
 export function Operations() {
   const { comparisonId, setComparison } = useApp();
   const comparison = useComparison(comparisonId);
+  const [tab, setTab] = useState<LabTab>('lab');
   return (
     <div className="space-y-4">
-      <PageHeader eyebrow="Operations" title="Dispatch comparison and look-ahead"><Badge tone="amber">synthetic · simulated</Badge><Badge tone="slate">advisory only · no actuation</Badge></PageHeader>
-      <DemoPanel />
-      <ForecastPanel />
-      <NewComparison />
-      <RunVersus />
-      <History selected={comparisonId} onSelect={setComparison} />
-      {!comparison.data ? <Empty>Run or select a comparison to see export versus recirculation side by side.</Empty> : <ComparisonView data={comparison.data} />}
-      <Uploads />
-      <SystemStatus />
-      <AuditLog />
-      <Users />
+      <PageHeader eyebrow="Operations" title="Simulation laboratory"><Badge tone="amber">synthetic · simulated</Badge><Badge tone="slate">advisory only · no actuation</Badge></PageHeader>
+      <nav className="flex flex-wrap gap-1 border-b border-line" role="tablist" aria-label="Operations sections">
+        {LAB_TABS.map(({ id, label, icon: Icon, hint }) => (
+          <button key={id} role="tab" aria-selected={tab === id} title={hint} onClick={() => setTab(id)}
+            className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-medium transition-colors ${tab === id ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink-2'}`}>
+            <Icon size={14} aria-hidden />{label}
+          </button>
+        ))}
+      </nav>
+      {tab === 'lab' && <>
+        <NewComparison />
+        <History selected={comparisonId} onSelect={setComparison} />
+        {!comparison.data ? <Empty>Run or select a comparison to see the dispatch modes side by side.</Empty> : <ComparisonView data={comparison.data} />}
+        <RunVersus />
+      </>}
+      {tab === 'forecast' && <ForecastPanel />}
+      {tab === 'admin' && <>
+        <DemoPanel />
+        <Uploads />
+        <SystemStatus />
+        <AuditLog />
+        <Users />
+      </>}
     </div>
   );
 }
@@ -137,6 +158,8 @@ function NewComparison() {
       <div className="mt-3 max-w-xl"><EventBuilder events={events} setEvents={setEvents} hours={hours} /></div>
       {problems.map(p => <p key={p} className="text-xs text-red-300">{p}</p>)}
       {scenario && <p className="mt-2 text-xs text-ink-3">{scenario.expected_behaviour} Start {istLabel(scenario.default_start_utc)}. Baseline = first checked mode ({modes[0] ? MODE_LABEL[modes[0]] : '—'}).</p>}
+      {create.isPending && <div className="mt-3 flex items-center gap-2 text-xs text-ink-2" role="status"><span className="hg-pulse h-2 w-2 rounded-full bg-accent" />
+        Simulating {modes.length} modes × {hours} h on the server… (the request returns when every mode has finished; progress per hour is not reported)</div>}
       {create.isError && <p className="mt-2 text-sm text-red-300">{errorText(create.error)}</p>}
     </Card>
   );
@@ -213,6 +236,9 @@ function ComparisonView({ data }: { data: NonNullable<ReturnType<typeof useCompa
           <p className="mt-3 text-xs text-ink-3">Computed directly from persisted KPIs (no LLM). Synthetic case; not a prediction for real infrastructure.</p>
         </Card>
       </div>
+      {runs.length > 1 && <Card icon={Activity} title="What changes against the baseline" subtitle="KPI differences per mode (persisted run KPIs)">
+        <KpiDelta runs={runs} />
+      </Card>}
       <ComparisonCharts runs={runs.map(r => ({ mode: r.dispatch_mode, id: r.simulation_run_id }))} />
     </>
   );
@@ -233,6 +259,17 @@ function ComparisonCharts({ runs }: { runs: { mode: Mode; id: string }[] }) {
       </Card>
       <Card icon={BarChart3} title="Return pumping by mode" className="lg:col-span-2">
         <TimeChart labels={labels} yName="MW" series={runs.map((r, i) => ({ name: MODE_LABEL[r.mode], data: series[i]!.pumpMw, color: MODE_COLOR[r.mode], dashed: MODE_DASHED[r.mode] }))} />
+      </Card>
+      <Card icon={Grid3x3} title="Hour × mode heatmaps" subtitle="Click a cell to move the shared timeline" className="lg:col-span-2">
+        <div className="space-y-4">
+          <div><div className="mb-1 text-[12px] font-medium text-ink">Net grid exchange (MW, + export / − import)</div>
+            <ModeHeatmap modes={runs.map(r => r.mode)} values={series.map(s => s!.exportMw.map((e, k) => e - s!.importMw[k]))} unit="MW" diverging /></div>
+          <div><div className="mb-1 text-[12px] font-medium text-ink">Return pumping (MW)</div>
+            <ModeHeatmap modes={runs.map(r => r.mode)} values={series.map(s => s!.pumpMw)} unit="MW" /></div>
+        </div>
+      </Card>
+      <Card icon={Scale} title="Water and energy balance verification" subtitle="Engine residuals per compared run" className="lg:col-span-2">
+        <BalanceCheck modes={runs.map(r => r.mode)} steps={results.map(r => r.data ?? [])} />
       </Card>
     </div>
   );

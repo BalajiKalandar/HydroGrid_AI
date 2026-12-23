@@ -173,3 +173,37 @@ creative direction.
   - P1 forecast overlay. The forecast lives in Operations; the timeline forecast boundary comes in U6.
   - Substation walkthrough mode.
   - Transparent-terrain toggle in GIS. The site block already has the underground mode.
+
+## U6: Operations lab and Central AI (done)
+
+- **Operations is now a simulation laboratory** with three tabs:
+  - **Simulation lab:** new comparison, saved comparisons, results, and run-vs-run.
+  - **Look-ahead forecast**
+  - **Demo, data and admin:** demo set, uploads, system status, audit, users.
+  - While simulating, an honest status line says the server returns when every mode has finished. Per-hour progress is
+    not reported, so none is shown.
+- **New comparison visuals** (`components/LabViz.tsx`, from persisted KPIs and steps):
+  - Diverging KPI-difference bars against the baseline.
+  - Hour × mode heatmaps for net grid exchange and return pumping. Clicking a cell moves the shared timeline.
+  - Water and energy balance verification: the largest engine residual per run, for system, upper, lower, supply
+    ledger and electricity.
+- **Forecast boundary on the timeline:**
+  - Issuing a forecast stores `{runId, asOf, horizon}`.
+  - The timeline hatches the horizon after the cutoff in violet and adds a legend entry.
+  - Switching project clears it.
+- **Central AI:**
+  - **`AiOrb`:** shows only observed states: idle, processing (request in flight), answered (2.5 s after a response),
+    error, and unavailable (readiness failed). There is no speaking state.
+  - **Context strip:** run, hour, as-of mode, selected asset and phase, turn count.
+  - **Per-answer tools:**
+    - Copy and Export (.md, with the evidence and document list).
+    - Read aloud: disabled until an audio engine registers (A0–A7).
+    - The reported pipeline: route → tools (count) → knowledge (docs) → LLM (used or not) → latency, all from
+      `answer.metrics`.
+  - **Evidence links:** arguments that carry a `step_index` or `asset_code` become "hour N" and "open asset" links.
+    "Open asset" selects the asset and opens its phase screen.
+- **Audio integration point** (`lib/audioEvents.ts`):
+  - Typed `AudioEvent` union and `registerAudioSink`, `emitAudio`, `audioAvailable`.
+  - No playback and no sink. The orb emits `ai.state`, and read-aloud emits `speech.request` only once a sink exists.
+- **Observed (backend, not changed):** "Give me an overview of this run" was routed to `knowledge` with a run
+  selected, so the answer said that no run data was available. Logged in KNOWN_ISSUES at U11.

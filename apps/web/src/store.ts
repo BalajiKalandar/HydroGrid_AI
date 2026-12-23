@@ -41,6 +41,8 @@ interface AppState {
   /** Question handed to Central AI from another screen ("Ask Central AI"); the conversation consumes it once. */
   pendingQuestion?: string;
   askAi: (question: string) => void;
+  /** U6: last issued forecast (run + cutoff hour), drawn as the forecast boundary on the timeline. */
+  forecastMark?: { runId: string; asOf: number; horizon: number };
 }
 
 export const useApp = create<AppState>(set => ({
@@ -50,7 +52,7 @@ export const useApp = create<AppState>(set => ({
   setScope: (projectId, versionId) => set(s => {
     if (s.projectId === projectId && s.versionId === versionId) return {};
     localStorage.setItem(SCOPE_KEY, JSON.stringify({ projectId, versionId }));
-    return { projectId, versionId, runId: undefined, step: 0, assetId: undefined, playing: false, comparisonId: undefined, pendingQuestion: undefined };
+    return { projectId, versionId, runId: undefined, step: 0, assetId: undefined, playing: false, comparisonId: undefined, pendingQuestion: undefined, forecastMark: undefined };
   }),
   step: 0,
   playing: false,

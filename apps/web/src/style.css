@@ -181,6 +181,10 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 .hg-ring { animation: hg-ring 1.6s ease-out infinite; }
 @keyframes hg-ring-accent { 0% { box-shadow: 0 0 0 0 var(--glow); } 100% { box-shadow: 0 0 0 9px transparent; } }
 .hg-ring-accent { animation: hg-ring-accent 1.8s ease-out infinite; }
+@keyframes hg-orb-breathe { 0%, 100% { transform: scale(0.96); opacity: 0.8; } 50% { transform: scale(1.02); opacity: 1; } }
+.hg-orb-breathe { animation: hg-orb-breathe 4.5s ease-in-out infinite; }
+@keyframes hg-orb-ripple { 0% { transform: scale(0.9); opacity: 0.9; } 100% { transform: scale(1.5); opacity: 0; } }
+.hg-orb-ripple { animation: hg-orb-ripple 1.4s ease-out 2 forwards; }
 @keyframes intro-orbit { to { transform: rotate(360deg); } }
 .intro-orbit { animation: intro-orbit 3.2s linear infinite; }
 @keyframes hg-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -189,7 +193,7 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 /* Reduced motion: user setting (html.reduce-motion) or the OS preference stops decorative animation. */
 :root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .hg-pulse, .hg-ring, .hg-ring-accent, .hg-rise, .skeleton { animation: none; }
+  .hg-pulse, .hg-ring, .hg-ring-accent, .hg-rise, .skeleton, .hg-orb-breathe, .hg-orb-ripple { animation: none; }
 }
 
 /* Low and offline quality presets drop the costly backdrop blur. */
