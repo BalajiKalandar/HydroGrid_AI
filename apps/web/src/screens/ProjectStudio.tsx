@@ -171,7 +171,7 @@ export function Projects() {
             <thead><tr><th>Code</th><th>Name</th><th>Data</th><th>Status</th><th>Datasets</th><th>Validation</th><th>Version</th><th>Latest run</th><th /></tr></thead>
             <tbody>
               {projects.data?.map(p => (
-                <tr key={p.project_id} className={p.project_id === projectId ? 'bg-sky-500/5' : ''}>
+                <tr key={p.project_id} className={p.project_id === projectId ? 'bg-accent/5' : ''}>
                   <td className="font-mono text-xs">{p.project_code}</td>
                   <td>{p.name}{p.builtin && <span className="ml-1.5"><Badge tone="violet">built-in</Badge></span>}</td>
                   <td><Badge tone={p.data_mode === 'synthetic' ? 'slate' : 'cyan'}>{p.data_mode}</Badge></td>
@@ -286,7 +286,7 @@ export function DataWorkspace() {
         <Card title="Upload" icon={FileUp} subtitle="Individual CSV, XLSX, JSON, GeoJSON, GeoTIFF, PDF or image files, or a ZIP kit (≤100 MB). Files are checked before anything is stored as data.">
           <div onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
             onDrop={e => { e.preventDefault(); setDrag(false); void send(e.dataTransfer.files); }}
-            className={`grid place-items-center rounded-lg border-2 border-dashed px-4 py-8 text-center ${drag ? 'border-accent bg-sky-500/5' : 'border-line'}`}>
+            className={`grid place-items-center rounded-lg border-2 border-dashed px-4 py-8 text-center ${drag ? 'border-accent bg-accent/5' : 'border-line'}`}>
             <FileUp className="mb-2 text-ink-3" />
             <p className="text-sm text-ink-2">Drop files here or <button className="text-accent underline" onClick={() => inputRef.current?.click()}>choose files</button></p>
             <input ref={inputRef} type="file" multiple className="hidden" aria-label="Choose files to upload"
@@ -492,7 +492,7 @@ export function TwinConfiguration() {
         {!p?.versions.length ? <Empty>No frozen version. Validate the project and freeze a version on Data Validation.</Empty> : (
           <table className={TABLE}><thead><tr><th>Version</th><th>Label</th><th>Bundle</th><th>Runs</th><th>By</th><th>Created</th><th /></tr></thead>
             <tbody>{p.versions.map(x => (
-              <tr key={x.version_id} className={x.version_id === versionId ? 'bg-sky-500/5' : ''}>
+              <tr key={x.version_id} className={x.version_id === versionId ? 'bg-accent/5' : ''}>
                 <td>v{x.version_number}</td><td>{x.label}</td><td className="font-mono text-xs">{x.bundle_sha256 ? x.bundle_sha256.slice(0, 12) : 'built-in'}</td>
                 <td>{x.run_count}</td><td className="text-xs">{x.created_by ?? '—'}</td><td className="text-xs text-ink-3">{fmtTime(x.created_at)}</td>
                 <td className="whitespace-nowrap"><Button variant={x.version_id === versionId ? 'outline' : 'primary'} className="!px-2 !py-0.5 text-xs" onClick={() => setScope(p.project_id, x.version_id)}>
@@ -593,7 +593,7 @@ export function Jobs() {
           {!jobs.data?.length ? <Empty>No jobs yet.</Empty> : (
             <table className={TABLE}><thead><tr><th>Kind</th><th>Scenario</th><th>Status</th><th>Stage</th><th>Progress</th><th>Created</th><th /></tr></thead>
               <tbody>{jobs.data.map(x => (
-                <tr key={x.job_id} className={`cursor-pointer ${x.job_id === selected ? 'bg-sky-500/5' : ''}`} onClick={() => setSelected(x.job_id)}>
+                <tr key={x.job_id} className={`cursor-pointer ${x.job_id === selected ? 'bg-accent/5' : ''}`} onClick={() => setSelected(x.job_id)}>
                   <td>{x.kind}</td><td className="font-mono text-xs">{String(x.request.scenario_id)} {x.kind === 'run' ? String(x.request.dispatch_mode) : ''}</td>
                   <td><Badge tone={JOB_TONE[x.status]}>{x.status}{x.cancel_requested && x.status === 'running' ? ' (cancelling)' : ''}</Badge></td>
                   <td className="text-xs">{x.stage?.replace(/_/g, ' ') ?? '—'}</td>

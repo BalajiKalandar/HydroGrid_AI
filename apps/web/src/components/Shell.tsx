@@ -28,7 +28,7 @@ export function useGlobalKeys(stepCount: number) {
     const onKey = (e: KeyboardEvent) => {
       const shell = useShell.getState();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); shell.setPalette(!shell.palette); return; }
-      if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || shell.palette || shell.settings) return;
+      if (e.defaultPrevented || typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || shell.palette || shell.settings) return;
       const app = useApp.getState();
       if (!stepCount) return;
       if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (app.step >= stepCount - 1) app.setStep(0); app.setPlaying(!app.playing); }
@@ -67,7 +67,7 @@ export function HeaderContext() {
       {s && <Chip label={playing ? 'Simulated time · playing' : 'Simulated time'}>
         <span className="tabular-nums">{istLabel(s.timestamp_utc)}</span>
       </Chip>}
-      <Chip label="System"><span className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${api.c}`} aria-hidden />API {api.t}</span></Chip>
+      <Chip label="System"><span className="inline-flex items-center gap-1.5" data-api-ready={ready.data?.ready ? "true" : "false"}><span className={`h-2 w-2 rounded-full ${api.c}`} aria-hidden />API {api.t}</span></Chip>
       <Chip label="Alarms" title="Detector alarms active at the selected hour (simulated evidence)">
         {active > 0 ? <span className="inline-flex items-center gap-1.5 text-red-300"><span className="hg-ring h-2 w-2 rounded-full bg-crit" aria-hidden />{active} active</span>
           : <span className="text-ink-2">None</span>}

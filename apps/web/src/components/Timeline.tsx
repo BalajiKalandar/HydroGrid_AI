@@ -122,6 +122,8 @@ export function Timeline() {
               else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); setStep(Math.max(0, at - 1)); }
               else if (e.key === 'PageUp') setStep(Math.min(count - 1, at + 6));
               else if (e.key === 'PageDown') setStep(Math.max(0, at - 6));
+              else if (e.key === 'Home') { e.preventDefault(); setStep(0); }
+              else if (e.key === 'End') { e.preventDefault(); setStep(count - 1); }
             }}
             onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={() => { setHover(null); }}
             className="relative h-11 cursor-ew-resize touch-none select-none overflow-hidden rounded-lg border border-line bg-panel-2/60">

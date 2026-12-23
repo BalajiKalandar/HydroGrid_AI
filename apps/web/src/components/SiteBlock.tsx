@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Html, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
+import { Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
-import { Boxes, Eye, Layers3, Moon, Rotate3d, ScanLine, Square, Sun, Tag } from 'lucide-react';
+import { Label3D, LabelLayerProvider, LabelOverlay, LabelProjector } from './Labels3D.tsx';
+import { Boxes, Eye, Layers3, Moon, Rotate3d, ScanLine, Square, Sun, Tag, TreePine } from 'lucide-react';
 import type { AssetFeature, Step } from '../lib/types.ts';
 import type { VersionTerrain } from '../lib/terrain.ts';
 import { frameFor, pointInRing, rng, sampleTerrain, scatter, SEGMENTS, sunAt, surfaceAt, toXZ, toY, waterLevels, type Ring, type SiteFrame, type TerrainSample } from '../lib/siteModel.ts';
@@ -26,7 +27,10 @@ export interface SiteBlockProps {
 }
 
 type CamPreset = 'iso' | 'top' | 'front' | 'side';
-const STRATA = ['#5b3a1e', '#6e4a28', '#7d5a36', '#4a3423', '#3a2c22'];
+/** HydroGrid "survey model" look: pale clay relief with contour lines, graphite cut faces, indigo cut line. */
+const RELIEF = ['#7d868e', '#979ea3', '#b0b3b0', '#c7c6bd', '#dbd8cd', '#ece9e0'];
+const CUT_TOP = new THREE.Color('#353b45'), CUT_BOTTOM = new THREE.Color('#101215');
+const CUT_LINE = '#8ea2ff';
 
 export default function SiteBlock(props: SiteBlockProps) {
   const { features, step, terrain, height = 600 } = props;
@@ -40,6 +44,7 @@ export default function SiteBlock(props: SiteBlockProps) {
   const [underground, setUnderground] = useState(false);
   const [exploded, setExploded] = useState(false);
   const [labels, setLabels] = useState(true);
+  const [trees, setTrees] = useState(false);
   const [night, setNight] = useState<'sim' | 'day' | 'night'>('sim');
   const frameRef = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(frameRef);
@@ -60,16 +65,20 @@ export default function SiteBlock(props: SiteBlockProps) {
   const tool = (active: boolean) => `grid h-8 w-8 place-items-center rounded-lg border bg-panel/85 backdrop-blur transition-colors ${active ? 'border-accent text-accent' : 'border-line-strong text-ink-2 hover:border-accent hover:text-ink'}`;
   const span = Math.max(frame.width, frame.depth);
   return (
-    <div ref={frameRef} className="relative overflow-hidden rounded-xl border border-line" style={{ height, background: isDay ? 'radial-gradient(120% 90% at 50% 0%, #17324a, #070d16 70%)' : 'radial-gradient(120% 90% at 50% 0%, #0b1730, #03060c 70%)' }}
+    <div ref={frameRef} className="relative overflow-hidden rounded-xl border border-line" style={{ height, background: isDay ? 'radial-gradient(120% 90% at 50% 0%, #252a32, #0b0c0f 72%)' : 'radial-gradient(120% 90% at 50% 0%, #141821, #050608 72%)' }}
       data-siteblock data-frameloop={frameloop}>
+      <LabelLayerProvider>
       <Canvas frameloop={frameloop} shadows={budget.shadows} dpr={budget.dpr} gl={{ antialias: budget.antialias, localClippingEnabled: true, preserveDrawingBuffer: false }}
         onPointerMissed={() => props.onSelect(undefined)} aria-label="3D site block of the active project">
         {ortho ? <OrthographicCamera makeDefault zoom={900 / span} near={-2000} far={4000} position={[span, span, span]} />
           : <PerspectiveCamera makeDefault fov={36} near={0.5} far={span * 12} position={[span * 0.9, span * 0.7, span * 0.95]} />}
         <Scene {...props} frame={frame} sample={sample} reservoirs={reservoirs} isDay={isDay} sunAngle={sun} clip={clip} underground={underground}
-          exploded={exploded} labels={labels} particles={budget.particles} reduced={reduced} preset={preset} shadows={budget.shadows} />
+          exploded={exploded} labels={labels} trees={trees} particles={budget.particles} reduced={reduced} preset={preset} shadows={budget.shadows} />
         {budget.bloom && !reduced && <EffectComposer multisampling={0}><Bloom intensity={isDay ? 0.35 : 0.9} luminanceThreshold={0.72} mipmapBlur /></EffectComposer>}
+        <LabelProjector />
       </Canvas>
+      <LabelOverlay />
+      </LabelLayerProvider>
 
       {/* View controls */}
       <div className="absolute right-3 top-14 flex flex-col items-end gap-1.5 md:top-3">
@@ -82,6 +91,7 @@ export default function SiteBlock(props: SiteBlockProps) {
         <div className="flex gap-1.5">
           <button className={tool(underground)} onClick={() => setUnderground(!underground)} aria-pressed={underground} aria-label="Underground utility view" title="Underground: translucent terrain, buried pipelines"><Eye size={14} /></button>
           <button className={tool(exploded)} onClick={() => setExploded(!exploded)} aria-pressed={exploded} aria-label="Exploded view" title="Exploded: lift infrastructure layers"><Layers3 size={14} /></button>
+          <button className={tool(trees)} onClick={() => setTrees(!trees)} aria-pressed={trees} aria-label="Vegetation" title="Illustrative vegetation"><TreePine size={14} /></button>
           <button className={tool(labels)} onClick={() => setLabels(!labels)} aria-pressed={labels} aria-label="Labels" title="Facility labels"><Tag size={14} /></button>
           <button className={tool(night !== 'sim')} onClick={() => setNight(night === 'sim' ? (isDay ? 'night' : 'day') : 'sim')} aria-label="Lighting" title={night === 'sim' ? 'Lighting follows simulated hour (click to override)' : 'Lighting override (click to follow simulation)'}>
             {isDay ? <Sun size={14} /> : <Moon size={14} />}</button>
@@ -97,7 +107,7 @@ export default function SiteBlock(props: SiteBlockProps) {
         <div className="mb-0.5 flex items-center gap-1.5 font-semibold text-ink-2"><Boxes size={12} className="text-accent" />Site block · {(frame.width * 0.1).toFixed(1)} × {(frame.depth * 0.1).toFixed(1)} km · vertical ×{exaggeration}</div>
         Terrain: {terrain?.source === 'project_dem' ? 'project DEM as uploaded' : terrain?.source === 'builtin_synthetic' ? 'synthetic HG-001 DEM' : 'flat slab (no DEM for this version)'}
         {sample.flattened ? '; reservoir footprints lowered below the simulated water level for display' : ''}. Water levels, flows, unit states, sun and rain follow the selected hour.
-        Buildings, towers, plants, panels and strata are <b className="text-ink-2">illustrative</b>, not engineering dimensions.
+        Buildings, towers, plants, panels, trees and the cut faces are <b className="text-ink-2">illustrative</b>, not engineering dimensions.
       </div>
     </div>
   );
@@ -105,7 +115,7 @@ export default function SiteBlock(props: SiteBlockProps) {
 
 interface SceneProps extends SiteBlockProps {
   frame: SiteFrame; sample: TerrainSample; reservoirs: { f: AssetFeature; ring: Ring; level: number }[]; isDay: boolean; sunAngle: ReturnType<typeof sunAt>;
-  clip: number; underground: boolean; exploded: boolean; labels: boolean; particles: number; reduced: boolean; preset: CamPreset; shadows: boolean;
+  clip: number; underground: boolean; exploded: boolean; labels: boolean; trees?: boolean; particles: number; reduced: boolean; preset: CamPreset; shadows: boolean;
   /** Illustrative glyph scale: equipment is drawn larger than life so it stays readable on a multi-kilometre block. */
   S?: number;
 }
@@ -141,33 +151,33 @@ function Scene(p: SceneProps) {
   return (
     <>
       {/* Atmospheric haze: thickens with the step's rainfall (simulated forcing), darker at night. */}
-      <fog attach="fog" args={[isDay ? '#16324a' : '#050a16', span * 1.3, span * Math.max(1.6, 4.2 - Math.min(2.4, (p.step?.rainfall_mm ?? 0) * 0.35))]} />
+      <fog attach="fog" args={[isDay ? '#1c2026' : '#07080b', span * 1.3, span * Math.max(1.6, 4.2 - Math.min(2.4, (p.step?.rainfall_mm ?? 0) * 0.35))]} />
       <OrbitControls ref={controls} makeDefault enableDamping maxPolarAngle={Math.PI * 0.49} minDistance={span * 0.15} maxDistance={span * 4} />
       <ambientLight intensity={isDay ? 0.55 : 0.12} color={isDay ? '#dbeafe' : '#334a7a'} />
       <hemisphereLight args={[isDay ? '#bfe3ff' : '#1b2a4a', '#3b2a1a', isDay ? 0.55 : 0.15]} />
       <directionalLight position={isDay ? sunPos : [span * -0.6, span, span * 0.4]} intensity={isDay ? 1.9 * Math.max(0.25, sunAngle.elevation) + 0.4 : 0.25} color={isDay ? (sunAngle.elevation < 0.3 ? '#ffc58a' : '#fff6e5') : '#8aa4ff'}
-        castShadow={p.shadows} shadow-mapSize={[2048, 2048]} shadow-camera-left={-span} shadow-camera-right={span} shadow-camera-top={span} shadow-camera-bottom={-span} shadow-camera-far={span * 4} />
+        castShadow={p.shadows} shadow-bias={-0.0004} shadow-normalBias={0.04} shadow-mapSize={[2048, 2048]} shadow-camera-left={-span} shadow-camera-right={span} shadow-camera-top={span} shadow-camera-bottom={-span} shadow-camera-far={span * 4} />
       <Terrain {...q} />
       <Water {...q} />
       <group position={[0, lift, 0]}><Infrastructure {...q} /></group>
       <group position={[0, lift * 2, 0]}><PowerLines {...q} /></group>
-      <Vegetation {...q} />
+      {p.trees && <Vegetation {...q} />}
       <Rain {...q} />
     </>
   );
 }
 
 /** DEM surface with hypsometric vertex colours, plus four strata walls and a base: the "physical model" slab. */
-function Terrain({ frame, sample, underground }: SceneProps) {
+function Terrain({ frame, sample, underground, labels }: SceneProps) {
   const n = SEGMENTS + 1;
-  const { top, walls } = useMemo(() => {
+  const { top, walls, rim } = useMemo(() => {
     const geo = new THREE.PlaneGeometry(frame.width, frame.depth, SEGMENTS, SEGMENTS);
     geo.rotateX(-Math.PI / 2); // plane rows run north (−z) → south (+z), matching the sample order
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const colors = new Float32Array(pos.count * 3);
     const span = Math.max(1, sample.maxM - sample.minM);
     const c = new THREE.Color();
-    const ramp = [new THREE.Color('#2f5d3a'), new THREE.Color('#4d7a3e'), new THREE.Color('#8a8a52'), new THREE.Color('#8f7a5c'), new THREE.Color('#c9c3b5')];
+    const ramp = RELIEF.map(h => new THREE.Color(h));
     for (let k = 0; k < pos.count; k++) {
       const z = sample.heights[k];
       pos.setY(k, toY(frame, z));
@@ -183,12 +193,12 @@ function Terrain({ frame, sample, underground }: SceneProps) {
     const bottom = -frame.slabDepth;
     const edge = (idx: (t: number) => number, xz: (t: number) => [number, number]) => {
       const verts: number[] = [], cols: number[] = [], index: number[] = [];
-      const bands = STRATA.map(s => new THREE.Color(s));
+      const tmp = new THREE.Color();
       for (let t = 0; t < n; t++) {
         const top = toY(frame, sample.heights[idx(t)]);
         const [x, zz] = xz(t);
         const levels = [top, top - 0.35, top - 1.2, (top + bottom) / 2, bottom + 1.2, bottom];
-        levels.forEach((y, l) => { verts.push(x, y, zz); const b = bands[Math.min(bands.length - 1, l === 0 ? 0 : l - 1)]; cols.push(l === 0 ? 0.32 : b.r, l === 0 ? 0.42 : b.g, l === 0 ? 0.24 : b.b); });
+        levels.forEach((y, l) => { verts.push(x, y, zz); tmp.copy(CUT_TOP).lerp(CUT_BOTTOM, l / (levels.length - 1)); cols.push(tmp.r, tmp.g, tmp.b); });
       }
       const L = 6;
       for (let t = 0; t < n - 1; t++) for (let l = 0; l < L - 1; l++) {
@@ -208,15 +218,52 @@ function Terrain({ frame, sample, underground }: SceneProps) {
       edge(t => t * n, t => [-W, -D + frame.depth * step(t)]), // west
       edge(t => t * n + SEGMENTS, t => [W, -D + frame.depth * step(t)]), // east
     ];
-    return { top: geo, walls };
+    // Cut line along the top edge of the four faces (clockwise from the north-west corner).
+    const rim: [number, number, number][] = [];
+    const at = (k: number) => toY(frame, sample.heights[k]) + 0.03;
+    for (let t = 0; t <= SEGMENTS; t++) rim.push([-W + frame.width * step(t), at(t), -D]);
+    for (let t = 1; t <= SEGMENTS; t++) rim.push([W, at(t * n + SEGMENTS), -D + frame.depth * step(t)]);
+    for (let t = SEGMENTS - 1; t >= 0; t--) rim.push([-W + frame.width * step(t), at(SEGMENTS * n + t), D]);
+    for (let t = SEGMENTS - 1; t >= 0; t--) rim.push([-W, at(t * n), -D + frame.depth * step(t)]);
+    return { top: geo, walls, rim };
   }, [frame, sample, n]);
+  // Contour interval: a round number of metres giving about 14 lines over the block's relief; every 5th line is major.
+  const interval = useMemo(() => {
+    const raw = Math.max(1, sample.maxM - sample.minM) / 14;
+    const metres = [1, 2, 5, 10, 20, 25, 50, 100, 200].find(v => v >= raw) ?? 500;
+    return { metres, units: toY(frame, frame.base + metres) - toY(frame, frame.base) };
+  }, [frame, sample]);
+  const contours = useCallback((shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }) => {
+    shader.uniforms.uHgInterval = { value: interval.units };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHgY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHgY = position.y;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHgY;\nuniform float uHgInterval;')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        float hgC = vHgY / uHgInterval;
+        float hgW = fwidth(hgC);
+        float hgMinor = 1.0 - smoothstep(0.0, hgW * 1.1, abs(fract(hgC - 0.5) - 0.5));
+        float hgMajor = 1.0 - smoothstep(0.0, hgW * 1.6, abs(fract(hgC / 5.0 - 0.5) - 0.5) * 5.0);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.20, 0.23, 0.30), clamp(hgMinor * 0.35 + hgMajor * 0.55, 0.0, 0.7));`);
+  }, [interval.units]);
+  const W = frame.width / 2, D = frame.depth / 2, bottom = -frame.slabDepth;
   return (
     <group>
       <mesh geometry={top} receiveShadow castShadow>
-        <meshStandardMaterial vertexColors roughness={0.92} metalness={0} transparent={underground} opacity={underground ? 0.28 : 1} depthWrite={!underground} side={THREE.DoubleSide} />
+        <meshStandardMaterial key={interval.metres} onBeforeCompile={contours} customProgramCacheKey={() => `hg-contour-${interval.metres}`}
+          vertexColors roughness={0.92} metalness={0} transparent={underground} opacity={underground ? 0.28 : 1} depthWrite={!underground} side={THREE.DoubleSide} />
       </mesh>
       {walls.map((w, i) => <mesh key={i} geometry={w}><meshStandardMaterial vertexColors roughness={1} side={THREE.DoubleSide} transparent={underground} opacity={underground ? 0.35 : 1} /></mesh>)}
-      <mesh position={[0, -frame.slabDepth - 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[frame.width, frame.depth]} /><meshStandardMaterial color="#221a14" side={THREE.DoubleSide} /></mesh>
+      <mesh position={[0, bottom - 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[frame.width, frame.depth]} /><meshStandardMaterial color="#0e1013" side={THREE.DoubleSide} /></mesh>
+      <Line points={rim} color={CUT_LINE} lineWidth={1.4} transparent opacity={0.85} />
+      <Line points={[[-W, bottom, -D], [W, bottom, -D], [W, bottom, D], [-W, bottom, D], [-W, bottom, -D]]} color={CUT_LINE} lineWidth={1} transparent opacity={0.3} />
+      {/* Blueprint floor: a measured grid under the model (one cell = 1 km). */}
+      <gridHelper args={[Math.ceil(Math.max(frame.width, frame.depth) * 2.4 / 10) * 10, Math.ceil(Math.max(frame.width, frame.depth) * 2.4 / 10), '#3a4352', '#1d2129']} position={[0, bottom - 0.4, 0]} />
+      {/* Elevation scale at the south-east corner: real DEM range of the block, and the contour interval. */}
+      <Line points={[[W + 0.6, bottom, D + 0.6], [W + 0.6, toY(frame, sample.maxM), D + 0.6]]} color="#9aa3b2" lineWidth={1} />
+      {labels && <>
+        <Label3D position={[W + 0.6, toY(frame, sample.maxM), D + 0.6]}><div className="pointer-events-none whitespace-nowrap rounded-sm bg-black/60 px-1 font-mono text-[10px] text-slate-200">▲ {sample.maxM.toFixed(0)} m</div></Label3D>
+        <Label3D position={[W + 0.6, toY(frame, sample.minM), D + 0.6]}><div className="pointer-events-none whitespace-nowrap rounded-sm bg-black/60 px-1 font-mono text-[10px] text-slate-300">{sample.minM.toFixed(0)} m · contours {interval.metres} m</div></Label3D>
+      </>}
     </group>
   );
 }
@@ -239,10 +286,10 @@ function Water({ frame, reservoirs, step, reduced, sourceIds, labels, S }: Scene
               <meshPhysicalMaterial ref={m => { if (m) mats.current[i] = m; }} color={upper ? '#1f6fb2' : '#1a8aa6'} emissive="#38bdf8" emissiveIntensity={0.12}
                 transparent opacity={0.82} roughness={0.08} metalness={0.1} clearcoat={1} clearcoatRoughness={0.1} side={THREE.DoubleSide} />
             </mesh>
-            {labels && <Html position={[cx, toY(frame, level) + 2.2 * (S ?? 1), cz]} center zIndexRange={[20, 0]}>
-              <div className="pointer-events-none whitespace-nowrap rounded-md border border-sky-400/40 bg-[#06121f]/85 px-2 py-1 text-[11px] text-sky-100 shadow">
+            {labels && <Label3D position={[cx, toY(frame, level) + 2.2 * (S ?? 1), cz]}>
+              <div className="pointer-events-none whitespace-nowrap rounded-md border border-sky-400/40 bg-[#0e1014]/85 px-2 py-1 text-[11px] text-sky-100 shadow">
                 <b>{sourceIds[f.properties.asset_code] ?? f.properties.name}</b> · {level.toFixed(1)} m{spill > 0 ? ` · spilling ${(spill / 3600).toFixed(1)} m³/s` : ''}
-              </div></Html>}
+              </div></Label3D>}
           </group>
         );
       })}
@@ -297,20 +344,20 @@ function Infrastructure(p: SceneProps) {
               <AssetGlyph type={pr.asset_type} code={code} color={color} step={step} isDay={isDay} />
               {ring && <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.9, 1.15, 32]} /><meshBasicMaterial color={ring} transparent opacity={0.95} /></mesh>}
             </group>
-            {labels && LABELLED.test(code) && <Html position={[0, 2.6 * S, 0]} center zIndexRange={[20, 0]}>
-              <div className={`pointer-events-none whitespace-nowrap rounded border px-1.5 py-0.5 text-[10.5px] shadow ${alarm ? 'border-rose-400/70 bg-rose-950/85 text-rose-100' : 'border-white/15 bg-[#06121f]/80 text-slate-100'}`}>{sourceIds[code] ?? pr.name}</div>
-            </Html>}
+            {labels && LABELLED.test(code) && <Label3D position={[0, 2.6 * S, 0]}>
+              <div className={`pointer-events-none whitespace-nowrap rounded border px-1.5 py-0.5 text-[10.5px] shadow ${alarm ? 'border-rose-400/70 bg-rose-950/85 text-rose-100' : 'border-white/15 bg-[#0e1014]/80 text-slate-100'}`}>{sourceIds[code] ?? pr.name}</div>
+            </Label3D>}
           </group>
         );
       })}
-      {/* One tooltip, always mounted (drei Html roots must not mount/unmount on every hover). */}
-      <Html position={tipPos(hoverF)} center zIndexRange={[30, 0]} style={{ display: hoverF && step ? 'block' : 'none' }}>
-        {hoverF && step && <div className="pointer-events-none w-56 rounded-lg border border-white/15 bg-[#06121f]/92 p-2 text-[11px] text-slate-200 shadow-xl">
+      {/* One tooltip, always mounted (keeps a stable overlay node while hovering). */}
+      <Label3D position={tipPos(hoverF)} z={30} style={{ display: hoverF && step ? 'block' : 'none' }}>
+        {hoverF && step && <div className="pointer-events-none w-56 rounded-lg border border-white/15 bg-[#0e1014]/92 p-2 text-[11px] text-slate-200 shadow-xl">
           <div className="font-semibold text-white">{sourceIds[hoverF.properties.asset_code] ?? hoverF.properties.asset_code}</div>
           <div className="mb-1 text-slate-400">{hoverF.properties.name}</div>
           {liveValues(hoverF.properties.asset_code, step).slice(0, 5).map(([k, v]) => <div key={k} className="flex justify-between gap-3"><span className="text-slate-400">{k}</span><span className="tabular-nums">{v}</span></div>)}
         </div>}
-      </Html>
+      </Label3D>
     </group>
   );
 }

@@ -31,7 +31,7 @@ const shoot = async name => { const file = `${String(shots.length + 1).padStart(
 
 try {
   await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-  await page.getByText('API ready').waitFor({ timeout: 120_000 });
+  await page.locator('[data-api-ready="true"]').first().waitFor({ timeout: 120_000 });
   const runSelect = page.locator('select[aria-label="Simulation run"]');
   await runSelect.locator('option').first().waitFor({ state: 'attached', timeout: 60_000 });
   const value = await runSelect.evaluate((el, label) => [...el.options].find(o => o.text.includes(label))?.value, RUN_LABEL);
@@ -48,13 +48,17 @@ try {
     await page.getByRole('button', { name, exact: true }).click();
     await settle(name === 'Overview' ? 6000 : 2500);
     if (name === 'Overview') {
+      // U3: Overview opens on the 3D site block; the Cesium map is the "GIS map" stage.
+      // DOM click: under SwiftShader the software-rendered site block can starve Playwright's pointer actions.
+      await page.getByRole('tab', { name: 'GIS map', exact: true }).first().evaluate(el => el.click());
+      await settle(6000);
       const cesium = await page.evaluate(() => ({
         canvases: document.querySelectorAll('.cesium-widget canvas').length,
         errorPanel: !!document.querySelector('.cesium-widget-errorPanel'),
       }));
       if (!cesium.canvases || cesium.errorPanel) issues.push({ screen, kind: 'cesium', text: JSON.stringify(cesium) });
     }
-    if (name === 'Operations') {
+    if (name === 'Operations and Simulation') {
       const picker = page.locator('label:has-text("Saved comparisons") select');
       const id = await picker.evaluate(el => [...el.options].find(o => o.text.startsWith('SCN-004'))?.value).catch(() => undefined);
       if (id) { await picker.selectOption(id); await settle(4000); } else issues.push({ screen, kind: 'setup', text: 'no saved SCN-004 comparison' });
@@ -65,7 +69,7 @@ try {
   screen = 'selection';
   await page.getByRole('button', { name: 'Electrical Transmission', exact: true }).click();
   await settle();
-  await page.locator('svg[aria-label="Single-line diagram"] text', { hasText: 'Main TRF 30 MVA' }).click();
+  await page.locator('svg[aria-label="Single-line diagram"] text', { hasText: 'Main transformer' }).click();
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
   await settle(5000);
   const panel = await page.getByText('HG001-P3-TRF001').count();
@@ -80,23 +84,29 @@ try {
     await runSelect.selectOption(leakValue);
     await settle();
     await slider.focus();
+    await slider.press('Home');
     for (let i = 1; i < 21; i++) await slider.press('ArrowRight');
     await page.getByRole('button', { name: 'Overview', exact: true }).click();
+    await settle(3000);
+    // DOM click: under SwiftShader the software-rendered site block can starve Playwright's pointer actions.
+      await page.getByRole('tab', { name: 'GIS map', exact: true }).first().evaluate(el => el.click());
     await settle(5000);
     // Map labels are drawn on the Cesium canvas (not DOM text); the screenshot is reviewed instead.
     await shoot('m6-overview-leak-alarm');
-    await page.getByRole('button', { name: 'Water Distribution and Pumped Storage', exact: true }).click();
-    await page.getByRole('tab', { name: 'Anomalies' }).click();
+    await page.getByRole('button', { name: 'Water Distribution and Pumped Storage', exact: true }).first().evaluate(el => el.click());
+    // Software WebGL (no GPU in the container) keeps the main thread busy for a while after a screen switch.
+    await settle(15000);
+    await page.getByRole('tab', { name: 'Anomalies' }).first().evaluate(el => el.click(), undefined, { timeout: 90_000 });
     await settle(3000);
     if (!(await page.getByText('Leak (district inflow above design demand)').count())) issues.push({ screen, kind: 'm6', text: 'leak alarm missing in Anomalies tab' });
     await shoot('m6-p4-anomalies');
-    await page.getByRole('tab', { name: 'Inspection' }).click();
+    await page.getByRole('tab', { name: 'Inspection' }).first().evaluate(el => el.click(), undefined, { timeout: 90_000 });
     await settle(4000);
     if ((await page.locator('img[alt*="inspection of"]').count()) !== 4) issues.push({ screen, kind: 'm6', text: 'expected 4 inspection images for P4' });
     await shoot('m6-p4-inspection');
-    await page.getByRole('button', { name: 'Central AI', exact: true }).click();
+    await page.getByRole('button', { name: 'Central AI', exact: true }).first().evaluate(el => el.click(), undefined, { timeout: 90_000 });
     await page.getByRole('button', { name: 'Are we losing water anywhere?' }).click();
-    await page.getByText(/Leak alarm on HG001-P4-MZN001/).first().waitFor({ timeout: 30_000 }).catch(() => issues.push({ screen, kind: 'm6', text: 'assistant did not report the leak' }));
+    await page.getByText(/(Leak alarm on|alarm: leak on) HG001-P4-MZN001/i).first().waitFor({ timeout: 30_000 }).catch(() => issues.push({ screen, kind: 'm6', text: 'assistant did not report the leak' }));
     await settle(1500);
     await shoot('m6-central-ai-leak');
   }

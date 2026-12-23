@@ -9,11 +9,10 @@ pgvector.
   development; the heavy suites are listed as UI-T1…UI-T20 in [HEAVY_TESTS.md](HEAVY_TESTS.md).
 - **Check scripts changed with the UI.** The hour slider and nav labels changed (see FRONTEND_GUIDE §4). The scripts
   were updated but not re-run.
-- **Dev-only console errors** on screen switches: "Attempted to synchronously unmount a root while React was already
-  rendering" (drei `Html`) and `NotFoundError: removeChild`. Seen with the Vite dev server only; to be confirmed absent
-  in the production build (UI-T19).
-- **Assistant routing.** "Give me an overview of this run" with a run selected was routed to `knowledge` instead of the
-  run-summary path. Backend issue, not changed in the UI upgrade.
+- **Fixed during the heavy tests:** drei `Html` labels caused "synchronously unmount a root" warnings and a
+  `removeChild NotFoundError` (replaced by `components/Labels3D.tsx`); one ArrowRight on the hour slider moved two hours
+  (global shortcut also fired); the assistant sent run questions without a recognised keyword ("Give me an overview of
+  this run", "Are we losing water anywhere?") to documents only (now `combined` when a run is selected).
 - **Presentation chapters without data.** HG-001 has no SCN-006 or SCN-010 runs, so the chapters that need them show a
   "no run" message instead of invented values. Create those runs to fill them.
 - **Not implemented:** GLB/glTF equipment models (the asset viewer uses illustrative procedural geometry, labelled),

@@ -57,37 +57,48 @@ export function IndicatorChips({ items }: { items: ReturnType<typeof hydroIndica
 
 /** Schematic cross-section of both reservoirs: water surface at the engine level, run min/max band, spill marker. */
 export function ReservoirSection({ states }: { states: ReservoirState[] }) {
-  const W = 640, H = 230;
+  // Drawing-office style section: hatched earth band under a curved bed, ▽ water-level symbol, dashed run limits,
+  // a fill dimension on the left. Shapes are schematic; numbers come from the run.
+  const W = 640, H = 236;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Schematic reservoir cross-section">
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full font-mono" role="img" aria-label="Schematic reservoir cross-section">
       <defs>
-        {states.map((r, i) => <linearGradient key={i} id={`rw${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={r.color} stopOpacity="0.85" /><stop offset="1" stopColor={r.color} stopOpacity="0.35" /></linearGradient>)}
-        <pattern id="soil" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="var(--color-panel-3)" /><path d="M0 8 L8 0" stroke="var(--color-line-strong)" strokeWidth="1" /></pattern>
+        <pattern id="hg-earth" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--color-ink-3)" strokeWidth="1" opacity="0.45" /></pattern>
+        <marker id="hg-dim" viewBox="0 0 6 6" refX="3" refY="3" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L6,3 L0,6 Z" fill="var(--color-ink-2)" /></marker>
       </defs>
       {states.map((r, i) => {
-        const x0 = i === 0 ? 20 : 340, w = 280, top = i === 0 ? 30 : 80, bottom = 200;
+        const x0 = i === 0 ? 34 : 352, w = 262, top = i === 0 ? 34 : 78, bottom = 196;
         const depth = bottom - top;
-        // Storage fraction of the reservoir's run envelope (or capacity) drives the schematic fill height.
         const full = r.capacity ?? Math.max(r.max, 1);
-        const f = Math.max(0.02, Math.min(1, r.storage / full));
-        const wy = bottom - depth * f;
-        const lo = bottom - depth * Math.max(0, Math.min(1, r.min / full)), hi = bottom - depth * Math.max(0, Math.min(1, r.max / full));
-        const inset = (y: number) => ((y - top) / depth) * 70;
-        const basin = `M${x0},${top} L${x0 + 70},${bottom} L${x0 + w - 70},${bottom} L${x0 + w},${top}`;
+        const y = (v: number) => bottom - depth * Math.max(0, Math.min(1, v / full));
+        const wy = y(Math.max(r.storage, full * 0.02));
+        const lo = y(r.min), hi = y(r.max);
+        // Bed: a smooth bowl from rim to rim; x at height yy found on the bowl's two flanks.
+        const bed = `M${x0},${top} C${x0 + 52},${bottom + 6} ${x0 + w - 52},${bottom + 6} ${x0 + w},${top}`;
         return (
           <g key={r.label}>
-            <path d={`${basin} L${x0 + w},${bottom + 14} L${x0},${bottom + 14} Z`} fill="url(#soil)" opacity={0.9} />
-            <path d={`M${x0 + inset(wy)},${wy} L${x0 + 70},${bottom} L${x0 + w - 70},${bottom} L${x0 + w - inset(wy)},${wy} Z`} fill={`url(#rw${i})`}>
-              <Anim attributeName="opacity" values="0.92;1;0.92" dur="4s" repeatCount="indefinite" />
-            </path>
-            <line x1={x0 + inset(wy)} x2={x0 + w - inset(wy)} y1={wy} y2={wy} stroke="#e0f2fe" strokeWidth={1.5} />
-            <rect x={x0 + w - 8} y={hi} width={5} height={Math.max(1, lo - hi)} fill={r.color} opacity={0.5} rx={2}><title>Run range {mcm(r.min)} – {mcm(r.max)}</title></rect>
-            <path d={basin} fill="none" stroke="var(--color-ink-3)" strokeWidth={2} />
-            {r.spill > 0 && <g><path d={`M${x0 + w},${top} q 18 10 22 40`} fill="none" stroke={ENTITY.spill} strokeWidth={4} strokeDasharray="6 5"><Anim attributeName="stroke-dashoffset" from="22" to="0" dur="0.8s" repeatCount="indefinite" /></path>
-              <text x={x0 + w - 4} y={top - 8} textAnchor="end" fontSize={11} fill={ENTITY.spill}>spill {m3(r.spill)}</text></g>}
-            <text x={x0 + w / 2} y={top - 12} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--color-ink)">{r.label}</text>
-            <text x={x0 + w / 2} y={Math.min(bottom - 8, wy + 18)} textAnchor="middle" fontSize={12} fontWeight={600} fill="#f0f9ff">{r.level.toFixed(2)} m · {mcm(r.storage)}</text>
-            <text x={x0 + w / 2} y={bottom + 28} textAnchor="middle" fontSize={10} fill="var(--color-ink-3)">run level {r.minLevel.toFixed(1)} – {r.maxLevel.toFixed(1)} m{r.capacity ? ` · capacity ${mcm(r.capacity, 0)}` : ''}</text>
+            <path d={`${bed} L${x0 + w},${bottom + 22} L${x0},${bottom + 22} Z`} fill="url(#hg-earth)" />
+            <clipPath id={`hg-bowl-${i}`}><path d={`${bed} Z`} /></clipPath>
+            <g clipPath={`url(#hg-bowl-${i})`}>
+              <rect x={x0} y={wy} width={w} height={bottom + 10 - wy} fill={r.color} opacity={0.5}>
+                <Anim attributeName="opacity" values="0.46;0.56;0.46" dur="5s" repeatCount="indefinite" />
+              </rect>
+              {[10, 20].map(d => wy + d < bottom - 6 && <line key={d} x1={x0} x2={x0 + w} y1={wy + d} y2={wy + d} stroke={r.color} strokeWidth={1} opacity={0.6} strokeDasharray="10 6" />)}
+              <line x1={x0} x2={x0 + w} y1={wy} y2={wy} stroke={r.color} strokeWidth={2} />
+            </g>
+            <path d={bed} fill="none" stroke="var(--color-ink-2)" strokeWidth={1.6} />
+            {/* run limits */}
+            {[hi, lo].map((yy, k) => <line key={k} x1={x0 - 6} x2={x0 + w + 6} y1={yy} y2={yy} stroke="var(--color-ink-3)" strokeDasharray="3 4" strokeWidth={1}><title>{k ? 'run minimum' : 'run maximum'}</title></line>)}
+            {/* water level symbol */}
+            <path d={`M${x0 + w * 0.68 - 6},${wy - 11} L${x0 + w * 0.68 + 6},${wy - 11} L${x0 + w * 0.68},${wy - 2} Z`} fill="none" stroke="var(--color-ink)" strokeWidth={1.2} />
+            <text x={x0 + w * 0.68 + 10} y={wy - 5} fontSize={11} fontWeight={600} fill="var(--color-ink)">{r.level.toFixed(2)} m</text>
+            {/* fill dimension */}
+            <line x1={x0 - 16} x2={x0 - 16} y1={bottom} y2={wy} stroke="var(--color-ink-2)" strokeWidth={1} markerStart="url(#hg-dim)" markerEnd="url(#hg-dim)" />
+            <text x={x0 - 20} y={(bottom + wy) / 2} fontSize={9} fill="var(--color-ink-2)" textAnchor="middle" transform={`rotate(-90 ${x0 - 20} ${(bottom + wy) / 2})`}>{Math.round((r.storage / full) * 100)} %</text>
+            {r.spill > 0 && <g><path d={`M${x0 + w},${top} q 16 12 18 40`} fill="none" stroke={ENTITY.spill} strokeWidth={3} strokeDasharray="5 4"><Anim attributeName="stroke-dashoffset" from="18" to="0" dur="0.8s" repeatCount="indefinite" /></path>
+              <text x={x0 + w - 4} y={top - 8} textAnchor="end" fontSize={10} fill={ENTITY.spill}>spill {m3(r.spill)}</text></g>}
+            <text x={x0} y={top - 14} fontSize={11} fontWeight={600} fill="var(--color-ink)" letterSpacing="0.06em">{r.label.toUpperCase()} · {mcm(r.storage)}</text>
+            <text x={x0 + w / 2} y={bottom + 34} textAnchor="middle" fontSize={9} fill="var(--color-ink-3)">run level {r.minLevel.toFixed(1)}–{r.maxLevel.toFixed(1)} m{r.capacity ? ` · capacity ${mcm(r.capacity, 0)}` : ''} · schematic</text>
           </g>
         );
       })}

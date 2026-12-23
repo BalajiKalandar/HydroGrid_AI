@@ -521,7 +521,7 @@ function OverlayList({ overlay, selectedCode, onPick }: { overlay: Overlay; sele
         {rows.map(([code, m]) => (
           <li key={code}>
             <button type="button" onClick={() => onPick(code)}
-              className={`flex w-full items-center gap-2 px-2.5 py-0.5 text-left hover:bg-panel-3 ${code === selectedCode ? 'bg-sky-500/10' : ''}`}>
+              className={`flex w-full items-center gap-2 px-2.5 py-0.5 text-left hover:bg-panel-3 ${code === selectedCode ? 'bg-accent/10' : ''}`}>
               <span className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full text-[9px] font-bold text-[#0a1018]" style={{ background: BAND_COLOR[m.band] }} aria-label={BAND_WORD[m.band]}>{BAND_ICON[m.band]}</span>
               <span className="truncate tabular-nums text-ink-2">{m.label}</span>
             </button>

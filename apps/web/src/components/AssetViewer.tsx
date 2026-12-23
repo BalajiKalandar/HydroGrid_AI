@@ -5,8 +5,9 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
-import { Grid, Html, Line, OrbitControls } from '@react-three/drei';
+import { Grid, Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
+import { Label3D, LabelLayerProvider, LabelOverlay, LabelProjector } from './Labels3D.tsx';
 import { Camera, Eye, Grid3x3, Layers3, Lightbulb, Maximize, Ruler, ScanLine, Square } from 'lucide-react';
 import type { AssetFeature, Step } from '../lib/types.ts';
 import { PHASE_COLOR } from '../lib/palette.ts';
@@ -44,11 +45,15 @@ export default function AssetViewer({ asset, neighbours, step, sourceIds, onSele
   };
   const dist = points.length === 2 ? points[0].distanceTo(points[1]) : undefined;
   return (
-    <div ref={wrap} className="relative overflow-hidden rounded-xl border border-line" style={{ height, background: light === 'night' ? 'radial-gradient(120% 90% at 50% 0%, #0b1730, #03060c 70%)' : 'radial-gradient(120% 90% at 50% 0%, #1b3550, #070d16 75%)' }}>
+    <div ref={wrap} className="relative overflow-hidden rounded-xl border border-line" style={{ height, background: light === 'night' ? 'radial-gradient(120% 90% at 50% 0%, #141821, #050608 72%)' : 'radial-gradient(120% 90% at 50% 0%, #262b33, #0b0c0f 75%)' }}>
+      <LabelLayerProvider>
       <Canvas ref={canvas} dpr={budget.dpr} gl={{ antialias: budget.antialias, preserveDrawingBuffer: true, localClippingEnabled: true }} camera={{ fov: 38, position: [12, 9, 13] }}
         aria-label={`3D view of ${asset.properties.name} and connected assets`}>
         <Scene {...{ asset, neighbours, step, sourceIds, onSelect, preset, wire, ghost, light, section, exploded, isolate, measure }} onMeasure={p => setPoints(ps => (ps.length >= 2 ? [p] : [...ps, p]))} points={points} />
+        <LabelProjector />
       </Canvas>
+      <LabelOverlay />
+      </LabelLayerProvider>
 
       <div className="absolute right-3 top-3 flex flex-col items-end gap-1.5">
         <div className="flex gap-1.5">
@@ -132,19 +137,19 @@ function Scene(p: SceneProps) {
         <mesh position={[0, -0.05, 0]} receiveShadow userData={{ keepMaterial: true }}><cylinderGeometry args={[2.6, 2.8, 0.1, 48]} /><meshStandardMaterial color="#0f2236" metalness={0.3} roughness={0.6} /></mesh>
         <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ keepMaterial: true }}><ringGeometry args={[2.55, 2.7, 64]} /><meshBasicMaterial color="#22d3ee" /></mesh>
         <group scale={2.2}><AssetGlyph type={pr.asset_type} code={pr.asset_code} color={PHASE_COLOR[pr.phase_id]} step={p.step} isDay={isDay} /></group>
-        <Html position={[0, 4.6, 0]} center zIndexRange={[20, 0]}>
-          <div className="pointer-events-none whitespace-nowrap rounded border border-cyan-400/50 bg-[#06121f]/85 px-2 py-0.5 text-[11px] font-semibold text-cyan-100">{p.sourceIds[pr.asset_code] ?? pr.asset_code} · {pr.asset_type}</div>
-        </Html>
+        <Label3D position={[0, 4.6, 0]}>
+          <div className="pointer-events-none whitespace-nowrap rounded border border-accent/60 bg-[#0e1014]/90 px-2 py-0.5 text-[11px] font-semibold text-indigo-100">{p.sourceIds[pr.asset_code] ?? pr.asset_code} · {pr.asset_type}</div>
+        </Label3D>
       </group>
       {!p.isolate && placed.map(n => (
         <group key={n.f.id}>
           <Line points={[[0, 0.3, 0], [n.pos[0], 0.3, n.pos[2]]]} color={n.direction === 'out' ? '#22d3ee' : '#a78bfa'} lineWidth={1.5} dashed dashSize={0.4} gapSize={0.25} />
           <group position={n.pos} onClick={e => { e.stopPropagation(); if (!p.measure) p.onSelect(n.f.id); }} onPointerOver={() => { document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = 'default'; }}>
             <group scale={1.3}><AssetGlyph type={n.f.properties.asset_type} code={n.f.properties.asset_code} color={PHASE_COLOR[n.f.properties.phase_id]} step={p.step} isDay={isDay} /></group>
-            <Html position={[0, 3, 0]} center zIndexRange={[20, 0]}>
-              <div className="pointer-events-none whitespace-nowrap rounded border border-white/15 bg-[#06121f]/80 px-1.5 py-0.5 text-[10px] text-slate-100">
+            <Label3D position={[0, 3, 0]}>
+              <div className="pointer-events-none whitespace-nowrap rounded border border-white/15 bg-[#0e1014]/80 px-1.5 py-0.5 text-[10px] text-slate-100">
                 {p.sourceIds[n.f.properties.asset_code] ?? n.f.properties.asset_code} <span className="text-slate-400">{n.direction === 'out' ? '→' : '←'} {n.relation.replace(/_/g, ' ')}</span></div>
-            </Html>
+            </Label3D>
           </group>
         </group>
       ))}

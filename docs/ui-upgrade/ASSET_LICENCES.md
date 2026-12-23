@@ -11,7 +11,7 @@ sends project data to a third party. Versions are the ranges in `apps/web/packag
 | Space Grotesk (`@fontsource-variable/space-grotesk`) | Headings and numerals | SIL OFL 1.1 | Self-hosted |
 | JetBrains Mono (`@fontsource-variable/jetbrains-mono`) | Values and code | SIL OFL 1.1 | Self-hosted |
 | CesiumJS (`cesium`) | Globe, terrain, GIS | Apache-2.0 | Includes third-party notices in its package |
-| Natural Earth II imagery (shipped inside CesiumJS) | Default offline basemap | Public domain | Natural Earth terms |
+| Natural Earth II imagery (shipped inside CesiumJS) | Default offline basemap on the GIS map | Public domain | Natural Earth terms |
 | three, @react-three/fiber, @react-three/drei | Site block, twins, asset viewer | MIT | |
 | postprocessing, @react-three/postprocessing | Bloom / AO in high presets | Zlib (postprocessing), MIT (R3F wrapper) | |
 | motion | UI transitions | MIT | Respects reduced motion |
@@ -38,5 +38,8 @@ which is why consent is asked first; project files are never uploaded.
 
 ## Reference material
 
-The reference video (`reference video for ui inspiration.mp4`) was used for visual direction only. No frames, assets or
-code from it are in the app.
+The reference video (`reference video for ui inspiration.mp4`) was used only as a quality bar. After review (U12) the
+elements that resembled it were replaced with HydroGrid's own designs: the globe-to-India intro became the closed-loop
+diagram, the grass-and-soil terrain slab became a clay survey model with contours and graphite cut faces, the solid
+brown reservoir section became a drawing-office section, and the cyan-on-navy theme became graphite with an indigo
+accent. No frames, assets or code from the video are in the app. The HydroGrid mark (`components/Logo.tsx`) is original.

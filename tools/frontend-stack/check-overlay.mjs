@@ -32,7 +32,7 @@ export default async function ({ page, settle, shoot, issues, toHour, setStage }
   const hydRun = await ensureRun({ scenario_id: 'SCN-001', dispatch_mode: 'hybrid', hydraulic_network: true });
   // The run list is fetched once per page load: reload so the runs created above are listed.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByText('API ready').waitFor({ timeout: 120_000 });
+  await page.locator('[data-api-ready="true"]').first().waitFor({ timeout: 120_000 });
   await select(acRun);
   await toHour(10);
   await page.locator('.cesium-widget canvas').first().waitFor({ timeout: 120_000 });

@@ -84,7 +84,7 @@ function DemoPanel() {
         Runs are deterministic, so preparing twice changes nothing.
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button className="rounded-md bg-accent-strong px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-400 disabled:opacity-40" disabled={busy}
+        <button className="rounded-md bg-accent-strong px-3 py-1.5 text-sm font-medium text-white hover:bg-accent disabled:opacity-40" disabled={busy}
           onClick={async () => afterSeed((await seed.mutateAsync()).comparisons)}>{seed.isPending ? 'Preparing…' : 'Prepare demo'}</button>
         {demo.data?.reset_enabled ? (
           confirming ? (
@@ -151,7 +151,7 @@ function NewComparison() {
             <input type="range" min={0} max={1} step={0.05} value={fraction} onChange={e => setFraction(Number(e.target.value))} className="block" />
           </label>
         )}
-        <button className="rounded-md bg-accent-strong px-3 py-1.5 font-medium text-white hover:bg-sky-400 disabled:opacity-40" disabled={modes.length < 2 || !scenario || create.isPending || problems.length > 0} onClick={submit}>
+        <button className="rounded-md bg-accent-strong px-3 py-1.5 font-medium text-white hover:bg-accent disabled:opacity-40" disabled={modes.length < 2 || !scenario || create.isPending || problems.length > 0} onClick={submit}>
           {create.isPending ? 'Simulating…' : 'Run comparison'}
         </button>
       </div>

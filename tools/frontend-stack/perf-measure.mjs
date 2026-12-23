@@ -35,7 +35,7 @@ const log = m => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)} s] ${m}`
 setTimeout(() => { console.log('TIMEOUT', JSON.stringify(result)); process.exit(2); }, 300_000).unref();
 log('goto');
 await page.goto(`http://localhost:${WEB_PORT}`, { waitUntil: 'domcontentloaded' });
-await page.getByText('API ready').waitFor({ timeout: 120_000 });
+await page.locator('[data-api-ready="true"]').first().waitFor({ timeout: 120_000 });
 result.shell_ready_ms = Date.now() - t0; log('shell ready');
 await page.locator('.cesium-widget canvas').first().waitFor({ timeout: 120_000 });
 result.map_canvas_ms = Date.now() - t0; log('map canvas');

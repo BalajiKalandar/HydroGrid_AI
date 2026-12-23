@@ -1,7 +1,10 @@
-import { Suspense, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
-import { Camera, RotateCcw } from 'lucide-react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
+import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
+import * as THREE from 'three';
+import { Camera, Orbit, RotateCcw } from 'lucide-react';
+import { renderBudget, usePrefs } from '../../lib/preferences.ts';
 import { imageUrl, useAnomalies, useAssets, useInspection, useObservations, useSourceIds } from '../../api.ts';
 import { useApp } from '../../store.ts';
 import { activeAt, CATEGORY_LABEL, healthAt } from '../../lib/health.ts';
@@ -18,11 +21,46 @@ import { SubstationScene } from './SubstationScene.tsx';
 import { PumpingScene } from './PumpingScene.tsx';
 
 const CAMERA: Record<TwinKind, { position: [number, number, number]; target: [number, number, number] }> = {
-  hydro: { position: [26, 20, 32], target: [0, 3, 4] },
-  solar: { position: [0, 22, 30], target: [0, 0, 3] },
-  substation: { position: [6, 16, 30], target: [2, 3, 3] },
-  pumping: { position: [-4, 14, 26], target: [2, 2, 0] },
+  hydro: { position: [30, 19, 34], target: [0, 3, 4] },
+  solar: { position: [16, 20, 32], target: [0, 0, 3] },
+  substation: { position: [14, 15, 32], target: [1, 3, 3] },
+  pumping: { position: [-14, 13, 26], target: [1, 2, 0] },
 };
+
+/** Opening camera move: eases from a wider, higher viewpoint to the preset (skipped under reduced motion). */
+function CameraRig({ to, target, reduced, controls }: { to: [number, number, number]; target: [number, number, number]; reduced: boolean; controls: RefObject<ComponentRef<typeof OrbitControls> | null> }) {
+  const { camera } = useThree();
+  const start = useRef<THREE.Vector3 | null>(null);
+  const t = useRef(reduced ? 1 : 0);
+  useEffect(() => {
+    const end = new THREE.Vector3(...to);
+    start.current = reduced ? end : end.clone().multiplyScalar(1.7).add(new THREE.Vector3(0, 10, 0));
+    camera.position.copy(start.current);
+    t.current = reduced ? 1 : 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useFrame((_, dt) => {
+    if (t.current >= 1 || !start.current) return;
+    t.current = Math.min(1, t.current + dt / 1.6);
+    const e = 1 - Math.pow(1 - t.current, 3);
+    camera.position.lerpVectors(start.current, new THREE.Vector3(...to), e);
+    controls.current?.target.set(...target);
+    controls.current?.update();
+  });
+  return null;
+}
+
+/** Local studio environment for reflections (Lightformers only: nothing is downloaded). */
+function Studio() {
+  return (
+    <Environment resolution={128} frames={1}>
+      <Lightformer form="rect" intensity={2.2} color="#dfe6ff" position={[0, 12, -10]} scale={[40, 6, 1]} />
+      <Lightformer form="rect" intensity={1.2} color="#ffe2b8" position={[18, 6, 10]} rotation-y={-Math.PI / 2} scale={[20, 4, 1]} />
+      <Lightformer form="rect" intensity={0.8} color="#8ea2ff" position={[-18, 4, 6]} rotation-y={Math.PI / 2} scale={[20, 3, 1]} />
+      <Lightformer form="circle" intensity={1.5} position={[0, 20, 0]} rotation-x={Math.PI / 2} scale={10} />
+    </Environment>
+  );
+}
 
 /**
  * Engineering digital twin of one equipment group. Representative geometry (not to scale); every state
@@ -35,6 +73,9 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   const anomalies = useAnomalies(runId);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const [hovered, setHovered] = useState<string>();
+  const [orbit, setOrbit] = useState(false);
+  const quality = usePrefs(p => p.quality);
+  const budget = renderBudget(quality);
   const ids = useSourceIds();
   const byCode = useMemo(() => new Map((assets.data?.features ?? []).map(f => [f.properties.asset_code, f])), [assets.data]);
   const design = useMemo<Design>(() => Object.fromEntries((assets.data?.features ?? []).map(f => [f.properties.asset_code, f.properties.design_parameters])), [assets.data]);
@@ -43,37 +84,51 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   const active = useMemo(() => activeAt(anomalies.data ?? [], hour).filter(a => codes.includes(a.asset_code)), [anomalies.data, hour, codes]);
   const alarms = useMemo(() => new Set(active.map(a => a.asset_code)), [active]);
   const focus = selectedCode && codes.includes(selectedCode) ? selectedCode : codes.find(c => /TRB|FPV001|TRF001|PMP001/.test(c))!;
-  const ctx = useMemo(() => ({ selected: selectedCode, alarms, hovered, hover: setHovered, pick: (code: string) => { const id = byCode.get(code)?.id; if (id) setAsset(id); } }),
-    [selectedCode, alarms, hovered, byCode, setAsset]);
+
   const cam = CAMERA[kind];
   // Animate only while visible; reduced motion renders on demand (orbiting and state changes still redraw).
   const frame = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(frame);
   const reducedMotion = useReducedMotion();
   const frameloop = !onScreen ? 'never' : reducedMotion ? 'demand' : 'always';
+  const ctx = useMemo(() => ({ selected: selectedCode, alarms, hovered, hover: setHovered, particles: budget.particles, reduced: reducedMotion,
+    pick: (code: string) => { const id = byCode.get(code)?.id; if (id) setAsset(id); } }),
+  [selectedCode, alarms, hovered, byCode, setAsset, budget.particles, reducedMotion]);
   const scene = kind === 'hydro' ? <HydroScene s={hydroState(step, design)} /> : kind === 'solar' ? <SolarScene s={solarState(step, design)} />
     : kind === 'substation' ? <SubstationScene s={substationState(step, design)} /> : <PumpingScene s={pumpingState(step, design)} />;
   return (
     <div className={`grid gap-3 ${panel ? 'xl:grid-cols-[1fr_300px]' : ''}`}>
-      <div ref={frame} className="relative overflow-hidden rounded-md border border-line bg-[#070b11]" style={{ height }} data-twin={kind} data-frameloop={frameloop}>
-        <Canvas frameloop={frameloop} shadows dpr={[1, 1.75]} camera={{ position: cam.position, fov: 38 }} onPointerMissed={() => setHovered(undefined)} aria-label={`${TWIN_TITLE[kind]} 3D view`}>
-          <color attach="background" args={['#070b11']} />
-          <fog attach="fog" args={['#070b11', 60, 120]} />
-          <hemisphereLight args={['#bcd7ff', '#0b1118', 0.55]} />
-          <directionalLight position={[15, 25, 12]} intensity={1.1} castShadow shadow-mapSize={[1024, 1024]} />
+      <div ref={frame} className="relative overflow-hidden rounded-md border border-line" style={{ height, background: 'radial-gradient(120% 100% at 50% 0%, #20242b, #0b0c0f 70%)' }} data-twin={kind} data-frameloop={frameloop}>
+        <Canvas frameloop={frameloop} shadows={budget.shadows} dpr={budget.dpr} gl={{ antialias: budget.antialias, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+          camera={{ position: cam.position, fov: 38 }} onPointerMissed={() => setHovered(undefined)} aria-label={`${TWIN_TITLE[kind]} 3D view`}>
+          <fog attach="fog" args={['#0d0f12', 70, 150]} />
+          <hemisphereLight args={['#cfd8ea', '#1a1712', budget.env ? 0.45 : 0.95]} />
+          <directionalLight position={[18, 26, 14]} intensity={1.6} color="#fff3e0" castShadow={budget.shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03}
+            shadow-camera-left={-32} shadow-camera-right={32} shadow-camera-top={32} shadow-camera-bottom={-32} />
+          <directionalLight position={[-20, 10, -18]} intensity={0.6} color="#8ea2ff" />
+          {budget.env && <Studio />}
           <TwinContext.Provider value={ctx}>
             <Suspense fallback={null}>{scene}</Suspense>
           </TwinContext.Provider>
-          <OrbitControls ref={controls} target={cam.target} enableDamping maxPolarAngle={Math.PI / 2.1} minDistance={8} maxDistance={80} makeDefault />
+          {budget.env && <ContactShadows position={[0, 0.02, 3]} scale={70} opacity={0.45} blur={2.2} far={14} resolution={512} frames={1} color="#000000" />}
+          <OrbitControls ref={controls} target={cam.target} enableDamping maxPolarAngle={Math.PI / 2.1} minDistance={8} maxDistance={90} makeDefault autoRotate={orbit && !reducedMotion} autoRotateSpeed={0.45} />
+          <CameraRig to={cam.position} target={cam.target} reduced={reducedMotion} controls={controls} />
+          {budget.bloom && !reducedMotion && <EffectComposer multisampling={0}><Bloom intensity={0.55} luminanceThreshold={0.82} luminanceSmoothing={0.2} mipmapBlur /><Vignette offset={0.3} darkness={0.55} /></EffectComposer>}
         </Canvas>
         <div className="pointer-events-none absolute left-2 top-2 flex flex-wrap gap-1">
-          <Badge tone="cyan">{TWIN_TITLE[kind]}</Badge>
+          <Badge>{TWIN_TITLE[kind]}</Badge>
           {active.length > 0 && <Badge tone="red">{active.length} active alarm{active.length > 1 ? 's' : ''}</Badge>}
         </div>
-        <button onClick={() => { controls.current?.object.position.set(...cam.position); controls.current?.target.set(...cam.target); controls.current?.update(); }}
-          className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-md border border-line-strong bg-panel/90 text-ink-2 hover:text-ink" aria-label="Reset 3D view" title="Reset view">
-          <RotateCcw size={13} />
-        </button>
+        <div className="absolute right-2 top-2 flex gap-1">
+          <button onClick={() => setOrbit(!orbit)} aria-pressed={orbit} disabled={reducedMotion}
+            className={`grid h-7 w-7 place-items-center rounded-md border bg-panel/90 hover:text-ink disabled:opacity-40 ${orbit ? 'border-accent text-accent' : 'border-line-strong text-ink-2'}`} aria-label="Auto orbit" title="Slow auto orbit">
+            <Orbit size={13} />
+          </button>
+          <button onClick={() => { controls.current?.object.position.set(...cam.position); controls.current?.target.set(...cam.target); controls.current?.update(); }}
+            className="grid h-7 w-7 place-items-center rounded-md border border-line-strong bg-panel/90 text-ink-2 hover:text-ink" aria-label="Reset 3D view" title="Reset view">
+            <RotateCcw size={13} />
+          </button>
+        </div>
         <div className="pointer-events-none absolute bottom-2 left-2 right-2 text-[10px] text-ink-3">
           Representative geometry, not to scale · drag to orbit, scroll to zoom, click a component to select it · rotation and particle speed follow load / flow fraction of the registry rating (visual cue, not shaft speed)
           {hovered && <span className="ml-2 font-mono text-accent">{ids[hovered] ?? hovered}</span>}

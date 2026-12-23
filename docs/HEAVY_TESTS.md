@@ -33,6 +33,7 @@ docker compose -f tools/visual-check/compose.yaml down --rmi local
 
 Append one line per commit that skipped heavy tests, and clear the list after a full batch passes.
 
+- 2026-12-23 U12 visual identity, engineering twin rebuild, software-WebGL render budget: H1 283 passed, H2 pass, H3 31/31, contracts 12/12 (before the twin rebuild); H4 re-run in progress (M6 step given longer waits for CPU-only WebGL in the container).
 - 2026-12-22 SRV tank map styling; hourly mode schedule in forecasts; district meters downstream of tanks: test_forecast, test_pumping, test_monitoring, type-checks only. H2–H4 not re-run since DR-002.
 - 2026-12-22 what-if custom events on runs (engine code hash changed, demo re-seeded): test_custom_events, test_contracts, web node:test (29), type-checks, live API run; full pytest not re-run.
 - 2026-12-22 Central AI explains the forecast hourly schedule: test_central, test_evaluation (25), one live question; B8 not re-run.

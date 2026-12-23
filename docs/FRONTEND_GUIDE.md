@@ -95,7 +95,7 @@ Notes on the checks:
 - **Selectors the checks rely on:** `select[aria-label="Simulation run"]`, `[role="slider"][aria-label="Simulation hour"]` (the U1 timeline;
   Home = hour 1, ArrowRight = next hour), nav buttons named by their full screen label ("Watershed and Reservoir",
   "Hybrid Power Generation", "Electrical Transmission", "Water Distribution and Pumped Storage", "Operations and
-  Simulation", "Central AI", "Asset Explorer"), "API ready", "Main TRF 30 MVA", table `aria-label`s, `data-*` hooks
+  Simulation", "Central AI", "Asset Explorer"), `[data-api-ready="true"]` (header API status), "Main transformer" (single-line box), table `aria-label`s, `data-*` hooks
   (`data-ac-hour`, `data-hyd-hour`, `data-hyd-total-w`, `data-twin`, `data-frameloop`, `data-overlay`, …). Rename them
   only together with the checks.
 - **Engine field names change by decision, not silently.** DR-001 renamed `simplified_*` to `engine_*` and added
@@ -117,6 +117,11 @@ Notes on the checks:
   `AiOrb.tsx`, `AssetViewer.tsx` (lazy three viewer for `screens/AssetExplorer.tsx`), `Presentation.tsx` (chapters over
   real runs), `GLBoundary.tsx` (WebGL fallback), `FpsMeter.tsx`. Geometry in site blocks and the asset viewer is
   illustrative and labelled as such; values always come from the selected run.
+- **Visual identity (U12).** Graphite surfaces with an indigo signal accent (`--color-accent`); blue stays for water and
+  amber for energy, never for chrome. 3D terrain is a pale "survey model" (contours every round number of metres,
+  graphite cut faces, indigo cut line, 1 km floor grid); sections are drawing-office style (hatching, ▽ level, dashed
+  limits). The intro is the closed water–energy loop (`components/Intro.tsx`), not a globe fly-in. Keep new screens in
+  this language rather than copying third-party demos.
 - **Audio is an interface only.** `lib/audioEvents.ts` defines typed events and `registerAudioSink`; `lib/audioBridge.ts`
   emits them. No sink, sound files or audio dependency exist yet (A0–A7 not authorised), so the audio settings are
   disabled with an explanation.

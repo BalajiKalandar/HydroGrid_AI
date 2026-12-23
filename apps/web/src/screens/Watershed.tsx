@@ -36,7 +36,7 @@ function Monitoring() {
         <Stat label="Spill upper / lower" value={m3(current.upper_spill_m3)} hint={`lower overflow ${m3(current.lower_spill_m3)}`} tone={spill > 0 ? 'warn' : 'good'} />
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.25fr_1fr]">
-        <Card icon={Waves} title="Reservoir cross-section" subtitle="Schematic basins; water surface, level and storage from the engine at the selected hour; bar = run range">
+        <Card icon={Waves} title="Reservoir cross-section" subtitle="Schematic basins; water surface, level and storage from the engine at the selected hour; dashed lines = run range">
           <ReservoirSection states={reservoirStates(steps, current, capacities)} />
         </Card>
         <Card icon={Database} title="Elevation–storage" subtitle="Level/storage pairs the engine reported in this run (its approved stage–storage relationship)">

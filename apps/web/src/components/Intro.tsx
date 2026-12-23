@@ -1,27 +1,36 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import * as Cesium from 'cesium';
-import 'cesium/Build/Cesium/Widgets/widgets.css';
-import { SkipForward, Waves } from 'lucide-react';
+import { SkipForward } from 'lucide-react';
 import { useActiveProjectName, useAssets, useRuns, useSteps, useTerrain } from '../api.ts';
 import { useApp } from '../store.ts';
-import { PHASE_COLOR, PHASE_NAME } from '../lib/gisStyle.ts';
-import { reducedMotion, usePrefs } from '../lib/preferences.ts';
-import type { AssetFeature } from '../lib/types.ts';
-import { hillshadeDataUrl } from '../lib/demImagery.ts';
+import { PHASE_COLOR } from '../lib/gisStyle.ts';
+import { ENTITY } from '../lib/palette.ts';
+import { reducedMotion } from '../lib/preferences.ts';
+import { LogoMark } from './Logo.tsx';
 
 /**
- * U4 cinematic introduction: logo → Earth from space → India → the active project's own location → phases revealed in
- * order (P1 water, P2 generation, P3 grid, P4 distribution) → hand-over to the workspace. The globe uses Cesium's bundled
- * Natural Earth II imagery (served locally, no network). The progress bar counts real requests (registry, terrain, runs,
- * steps); nothing is a timed fake. Skip is always available; reduced motion shows a static card and continues at once.
+ * Opening sequence: the HydroGrid closed loop is drawn link by link — water stored (P1) falls through the turbines (P2),
+ * the energy reaches the grid (P3), the grid powers supply and return pumping (P4), and pumped water returns to storage.
+ * Each node shows the active project's registry count for that phase; the progress bar counts real requests (registry,
+ * terrain, runs, steps). No map, no imagery, no network beyond the app's own API. Skip is always available; reduced
+ * motion shows the finished diagram and continues as soon as the data is loaded.
  */
+const NODES = [
+  { phase: 1, x: 190, y: 120, title: 'Store', name: 'Watershed and reservoir' },
+  { phase: 2, x: 710, y: 120, title: 'Generate', name: 'Hydro and floating solar' },
+  { phase: 3, x: 710, y: 400, title: 'Transmit', name: 'Substation and grid' },
+  { phase: 4, x: 190, y: 400, title: 'Supply and return', name: 'Distribution and pumping' },
+] as const;
+const LINKS = [
+  { from: 0, to: 1, kind: 'water', label: 'release through turbines' },
+  { from: 1, to: 2, kind: 'energy', label: 'generation to 33 kV' },
+  { from: 2, to: 3, kind: 'energy', label: 'power for plants and pumps' },
+  { from: 3, to: 0, kind: 'water', label: 'pumped return to storage' },
+] as const;
+const R = 46;
+
 export default function Intro({ onDone }: { onDone: () => void }) {
-  const container = useRef<HTMLDivElement>(null);
-  const [stage, setStage] = useState(0);
-  const stageRef = useRef(0);
-  stageRef.current = stage;
-  const [caption, setCaption] = useState<string>('');
   const reduced = reducedMotion();
+  const [stage, setStage] = useState(reduced ? 5 : 0);
   const assets = useAssets();
   const terrain = useTerrain();
   const runs = useRuns();
@@ -34,85 +43,33 @@ export default function Intro({ onDone }: { onDone: () => void }) {
     { label: 'Simulation runs', done: runs.isSuccess || runs.isError },
     { label: 'Hourly engine steps', done: !runId ? runs.isSuccess : steps.isSuccess || steps.isError },
   ];
-  const progress = tasks.filter(t => t.done).length / tasks.length;
-  const ready = progress === 1;
-  const site = useMemo(() => siteOf(assets.data?.features ?? []), [assets.data]);
+  const doneCount = tasks.filter(t => t.done).length;
+  const ready = doneCount === tasks.length;
+  const counts = useMemo(() => {
+    const c: Record<number, number> = {};
+    for (const f of assets.data?.features ?? []) c[f.properties.phase_id] = (c[f.properties.phase_id] ?? 0) + 1;
+    return c;
+  }, [assets.data]);
   const finish = useRef(onDone);
   finish.current = onDone;
+  const readyRef = useRef(ready);
+  readyRef.current = ready;
 
-  // Reduced motion: no flight. Wait for real data (or Skip), then continue.
-  useEffect(() => { if (reduced && ready) { const t = setTimeout(() => finish.current(), 600); return () => clearTimeout(t); } }, [reduced, ready]);
-
+  // Choreography: mark, then one link every 0.9 s, then wait for real data and hand over.
   useEffect(() => {
-    if (reduced || !container.current) return;
-    const v = new Cesium.Viewer(container.current, {
-      baseLayer: false, baseLayerPicker: false, geocoder: false, timeline: false, animation: false, homeButton: false, sceneModePicker: false,
-      navigationHelpButton: false, fullscreenButton: false, infoBox: false, selectionIndicator: false, requestRenderMode: false,
-    });
-    (v.cesiumWidget.creditContainer as HTMLElement).style.display = 'none';
-    v.scene.backgroundColor = Cesium.Color.fromCssColorString('#02050b');
-    v.scene.globe.baseColor = Cesium.Color.fromCssColorString('#0b1a2c');
-    v.scene.globe.showGroundAtmosphere = true;
-    if (v.scene.skyAtmosphere) { v.scene.skyAtmosphere.show = true; v.scene.skyAtmosphere.hueShift = -0.05; v.scene.skyAtmosphere.brightnessShift = 0.1; }
-    v.scene.globe.enableLighting = false;
-    void Cesium.TileMapServiceImageryProvider.fromUrl(Cesium.buildModuleUrl('Assets/Textures/NaturalEarthII')).then(p => {
-      if (!v.isDestroyed()) { const l = v.imageryLayers.addImageryProvider(p); l.brightness = 0.75; l.saturation = 0.8; }
-    }).catch(() => undefined);
-    v.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(20, 10, 26_000_000) });
-    const spin = v.clock.onTick.addEventListener(() => { if (stageRef.current <= 1) v.scene.camera.rotate(Cesium.Cartesian3.UNIT_Z, 0.0009); });
-    viewer.current = v;
-    return () => { spin(); v.destroy(); viewer.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced]);
-  const viewer = useRef<Cesium.Viewer | null>(null);
-
-  // Choreography: India once the globe is up, the site once the registry is known, then phases one by one.
-  useEffect(() => {
-    const v = viewer.current;
-    if (reduced || !v) return;
     let cancelled = false;
     const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-    const fly = (lon: number, lat: number, h: number, seconds: number, pitch = -90, heading = 0) => new Promise<void>(res => v.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(lon, lat, h), orientation: { heading: Cesium.Math.toRadians(heading), pitch: Cesium.Math.toRadians(pitch), roll: 0 },
-      duration: seconds, easingFunction: Cesium.EasingFunction.QUADRATIC_IN_OUT, complete: () => res(), cancel: () => res() }));
     (async () => {
-      setStage(1); setCaption('Earth · water and energy are one system');
-      await wait(1400); if (cancelled) return;
-      setStage(2); setCaption('India');
-      await fly(78.9, 21.5, 6_500_000, 2.6); if (cancelled) return;
-      while (!site && !cancelled) await wait(200);
-      if (cancelled || !site) return;
-      setStage(3); setCaption(`Zoomed into ${project ?? 'the active project'}`);
-      // Beam from orbit to the site.
-      v.entities.add({ polyline: { positions: Cesium.Cartesian3.fromDegreesArrayHeights([site.lon, site.lat, 0, site.lon + 4, site.lat + 3, 1_200_000]), width: 2,
-        material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.3, color: Cesium.Color.fromCssColorString('#22d3ee').withAlpha(0.8) }) } });
-      v.entities.add({ position: Cesium.Cartesian3.fromDegrees(site.lon, site.lat), ellipse: { semiMajorAxis: site.radius * 1.6, semiMinorAxis: site.radius * 1.6,
-        material: Cesium.Color.fromCssColorString('#22d3ee').withAlpha(0.12), outline: true, outlineColor: Cesium.Color.fromCssColorString('#22d3ee') } });
-      // The version DEM as a hillshade at site scale (Natural Earth is world-scale only).
-      const g = terrainRef.current;
-      const url = g ? hillshadeDataUrl(g) : undefined;
-      if (url && g) void Cesium.SingleTileImageryProvider.fromUrl(url, { rectangle: Cesium.Rectangle.fromDegrees(g.west, g.south, g.east, g.north) })
-        .then(p => { if (!v.isDestroyed()) v.imageryLayers.addImageryProvider(p).alpha = 0.9; }).catch(() => undefined);
-      await new Promise<void>(res => v.camera.flyToBoundingSphere(new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(site.lon, site.lat), site.radius), {
-        offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(15), Cesium.Math.toRadians(-52), site.radius * 3.4), duration: 3.2, complete: () => res(), cancel: () => res() }));
-      if (cancelled) return;
-      for (const phase of [1, 2, 3, 4]) {
-        setStage(3 + phase); setCaption(`P${phase} · ${PHASE_NAME[phase]}`);
-        for (const f of site.byPhase[phase] ?? []) addFeature(v, f, PHASE_COLOR[phase]);
-        await wait(1100); if (cancelled) return;
+      if (!reduced) {
+        await wait(700);
+        for (let k = 1; k <= 5 && !cancelled; k++) { setStage(k); await wait(k === 5 ? 700 : 900); }
       }
-      setStage(8); setCaption('Entering the operational workspace');
-      while (!cancelled && !readyRef.current) await wait(200);
-      await wait(500);
+      while (!cancelled && !readyRef.current) await wait(150);
+      await wait(reduced ? 300 : 500);
       if (!cancelled) finish.current();
     })();
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced, !!site]);
-  const terrainRef = useRef(terrain.data?.grid ?? undefined);
-  terrainRef.current = terrain.data?.grid ?? undefined;
-  const readyRef = useRef(ready);
-  readyRef.current = ready;
+  }, [reduced]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' || e.key === 'Enter') finish.current(); };
@@ -120,64 +77,82 @@ export default function Intro({ onDone }: { onDone: () => void }) {
     return () => window.removeEventListener('keydown', key);
   }, []);
 
+  const caption = stage === 0 ? 'Water–energy digital twin'
+    : stage <= 4 ? `0${stage} · ${NODES[stage - 1].title} — P${stage} ${NODES[stage - 1].name}`
+    : 'Loop closed · entering the workspace';
+
   return (
-    <div className="fixed inset-0 z-[90] overflow-hidden bg-[#02050b] text-white" role="dialog" aria-label="HydroGrid AI introduction">
-      {!reduced && <div ref={container} className="absolute inset-0 transition-opacity duration-1000" style={{ opacity: stage >= 1 ? 1 : 0 }} />}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_45%,transparent,rgba(2,5,11,0.75))]" />
-      {/* Logo with orbiting particle */}
-      <div className={`absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center transition-all duration-1000 ${stage >= 3 ? 'pointer-events-none -translate-y-[40vh] scale-50 opacity-60' : stage >= 2 ? 'pointer-events-none -translate-y-[38vh] scale-75 opacity-90' : ''}`}>
-        <div className="relative grid h-20 w-20 place-items-center rounded-3xl bg-gradient-to-br from-cyan-400 via-sky-500 to-blue-700 shadow-[0_0_60px_-6px_rgba(34,211,238,0.7)]">
-          <Waves size={40} />
-          {!reduced && <span className="intro-orbit absolute inset-[-18px] rounded-full" aria-hidden><span className="absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 rounded-full bg-cyan-200 shadow-[0_0_12px_4px_rgba(103,232,249,0.8)]" /></span>}
-        </div>
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight">HydroGrid <span className="text-gradient">AI</span></h1>
-        <p className="mt-1 text-sm text-slate-300">Water–energy digital twin · simulated, never actuating</p>
+    <div className="hg-dots fixed inset-0 z-[90] overflow-hidden bg-[#0a0b0d] text-white" role="dialog" aria-label="HydroGrid AI introduction">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_50%_at_50%_48%,transparent,rgba(10,11,13,0.92))]" />
+      <svg viewBox="0 0 900 520" className="absolute left-1/2 top-[46%] w-[min(1000px,94vw)] -translate-x-1/2 -translate-y-1/2" aria-hidden>
+        <defs>
+          <marker id="hgi-arrow-water" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill={ENTITY.upper} /></marker>
+          <marker id="hgi-arrow-energy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="#fbbf24" /></marker>
+        </defs>
+        {LINKS.map((l, i) => {
+          const a = NODES[l.from], b = NODES[l.to];
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          const ux = (b.x - a.x) / len, uy = (b.y - a.y) / len;
+          const x1 = a.x + ux * (R + 8), y1 = a.y + uy * (R + 8), x2 = b.x - ux * (R + 10), y2 = b.y - uy * (R + 10);
+          const d = `M${x1},${y1} L${x2},${y2}`;
+          const segLen = Math.hypot(x2 - x1, y2 - y1);
+          const on = stage >= i + 1;
+          const colour = l.kind === 'water' ? ENTITY.upper : '#fbbf24';
+          const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+          const vertical = Math.abs(uy) > 0.5;
+          return (
+            <g key={i}>
+              <path d={d} stroke="#2a2f37" strokeWidth={2} fill="none" strokeDasharray="4 6" />
+              <path d={d} className="hg-draw" stroke={colour} strokeWidth={3} fill="none" strokeDasharray={segLen} strokeDashoffset={on ? 0 : segLen}
+                markerEnd={on ? `url(#hgi-arrow-${l.kind})` : undefined} />
+              {on && !reduced && [0, 0.33, 0.66].map(o => (
+                <circle key={o} r={3.2} fill={colour}>
+                  <animateMotion dur="2.4s" begin={`${o * 2.4}s`} repeatCount="indefinite" path={d} />
+                </circle>
+              ))}
+              <text x={vertical ? mx + (l.from === 1 ? 16 : -16) : mx} y={vertical ? my : my + (l.from === 0 ? -14 : 24)} textAnchor={vertical ? (l.from === 1 ? 'start' : 'end') : 'middle'}
+                fontSize={12} fill={on ? '#c7ccd6' : '#4a505a'} className="font-mono" style={{ transition: 'fill 0.6s' }}>{l.label}</text>
+            </g>
+          );
+        })}
+        {NODES.map((n, i) => {
+          const on = stage >= i + 1;
+          const c = PHASE_COLOR[n.phase];
+          return (
+            <g key={n.phase} style={{ opacity: on ? 1 : 0.25, transition: 'opacity 0.6s' }}>
+              <circle cx={n.x} cy={n.y} r={R} fill="#121418" stroke={c} strokeWidth={on ? 2.5 : 1.5} />
+              <circle cx={n.x} cy={n.y} r={R - 9} fill="none" stroke={c} strokeOpacity={0.25} strokeDasharray="2 5" />
+              <text x={n.x} y={n.y - 4} textAnchor="middle" fontSize={20} fontWeight={700} fill={c} className="font-display">P{n.phase}</text>
+              <text x={n.x} y={n.y + 16} textAnchor="middle" fontSize={11} fill="#9aa1ad" className="font-mono">{counts[n.phase] != null ? `${counts[n.phase]} assets` : '…'}</text>
+              <text x={n.x} y={n.y + (n.y < 260 ? -R - 14 : R + 24)} textAnchor="middle" fontSize={13} fontWeight={600} fill="#e5e7eb" letterSpacing="0.12em">{n.title.toUpperCase()}</text>
+            </g>
+          );
+        })}
+      </svg>
+
+      {/* Centre: mark, name, project */}
+      <div className="absolute left-1/2 top-[46%] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-center">
+        <LogoMark size={76} spin={!reduced} />
+        <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight">HydroGrid <span className="text-accent">AI</span></h1>
+        <p className="mt-1 max-w-[260px] text-xs text-slate-400">{project ?? 'Active project'} · simulated, never actuating</p>
       </div>
-      {/* Caption */}
-      {caption && stage >= 1 && (
-        <div key={caption} className="hg-rise absolute bottom-[22vh] left-1/2 -translate-x-1/2 text-center">
-          <div className="font-display text-2xl italic tracking-wide text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)] md:text-3xl">{caption}</div>
-        </div>
-      )}
-      {/* Real loading progress */}
+
+      {/* Step caption */}
+      <div key={caption} className="hg-rise absolute bottom-[17vh] left-1/2 -translate-x-1/2 whitespace-nowrap font-mono text-[13px] uppercase tracking-[0.18em] text-slate-300">{caption}</div>
+
+      {/* Real loading progress: one segment per request */}
       <div className="absolute bottom-10 left-1/2 w-[min(520px,86vw)] -translate-x-1/2">
-        <div className="mb-1.5 flex justify-between text-[11px] text-slate-400">
+        <div className="mb-1.5 flex justify-between font-mono text-[11px] text-slate-500">
           <span>{ready ? 'Twin data loaded' : `Loading ${tasks.find(t => !t.done)?.label.toLowerCase()}…`}</span>
-          <span className="tabular-nums">{tasks.filter(t => t.done).length}/{tasks.length}</span>
+          <span className="tabular-nums">{doneCount}/{tasks.length}</span>
         </div>
-        <div className="h-1 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={tasks.filter(t => t.done).length}>
-          <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-[width] duration-500" style={{ width: `${progress * 100}%` }} />
+        <div className="flex gap-1" role="progressbar" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={doneCount}>
+          {tasks.map(t => <div key={t.label} className={`h-1 flex-1 rounded-full transition-colors duration-500 ${t.done ? 'bg-accent' : 'bg-white/10'}`} />)}
         </div>
       </div>
-      <button onClick={() => finish.current()} className="absolute right-5 top-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-4 py-2 text-sm text-white/90 backdrop-blur hover:bg-white/10" autoFocus>
+      <button onClick={() => finish.current()} className="absolute right-5 top-5 inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/5 px-4 py-2 text-sm text-white/90 hover:border-accent" autoFocus>
         Skip intro <SkipForward size={15} />
       </button>
-      <p className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] text-slate-500">Globe imagery: Natural Earth II (bundled with CesiumJS). Site geometry from the active project registry.</p>
     </div>
   );
-}
-
-/** Site centre and extent from the registry (no fixed coordinates), and its assets grouped by phase. */
-function siteOf(features: AssetFeature[]) {
-  const pts: number[][] = [];
-  const byPhase: Record<number, AssetFeature[]> = {};
-  for (const f of features) {
-    if (f.properties.asset_type === 'catchment' && f.geometry.type === 'Polygon') { (byPhase[1] ??= []).push(f); continue; }
-    const g = f.geometry;
-    if (g.type === 'Point') pts.push(g.coordinates); else if (g.type === 'LineString') pts.push(...g.coordinates); else pts.push(...g.coordinates[0]);
-    (byPhase[f.properties.phase_id] ??= []).push(f);
-  }
-  if (!pts.length) return undefined;
-  const lons = pts.map(p => p[0]), lats = pts.map(p => p[1]);
-  const lon = (Math.min(...lons) + Math.max(...lons)) / 2, lat = (Math.min(...lats) + Math.max(...lats)) / 2;
-  const radius = Math.max(2000, Math.max(Math.max(...lons) - Math.min(...lons), Math.max(...lats) - Math.min(...lats)) * 111_000 / 2);
-  return { lon, lat, radius, byPhase };
-}
-
-function addFeature(v: Cesium.Viewer, f: AssetFeature, css: string) {
-  const color = Cesium.Color.fromCssColorString(css);
-  const g = f.geometry;
-  if (g.type === 'Point') v.entities.add({ position: Cesium.Cartesian3.fromDegrees(g.coordinates[0], g.coordinates[1]), point: { pixelSize: 7, color, outlineColor: Cesium.Color.WHITE.withAlpha(0.6), outlineWidth: 1 } });
-  else if (g.type === 'LineString') v.entities.add({ polyline: { positions: Cesium.Cartesian3.fromDegreesArray(g.coordinates.flat()), width: 3, material: new Cesium.PolylineGlowMaterialProperty({ glowPower: 0.25, color }) } });
-  else v.entities.add({ polygon: { hierarchy: Cesium.Cartesian3.fromDegreesArray(g.coordinates[0].flat()), material: color.withAlpha(f.properties.asset_type === 'catchment' ? 0.12 : 0.45), outline: true, outlineColor: color } });
 }

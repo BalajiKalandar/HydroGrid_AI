@@ -40,7 +40,7 @@ const toHour = async hour => {
 
 try {
   await page.goto(`http://localhost:${WEB_PORT}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-  await page.getByText('API ready').waitFor({ timeout: 120_000 });
+  await page.locator('[data-api-ready="true"]').first().waitFor({ timeout: 120_000 });
   stage = 'map-2d';
   await selectRun('SCN-004 · Water priority');
   await toHour(8);

@@ -157,7 +157,7 @@ def test_route_preserves_assessment_contract(monkeypatch):
     from fastapi.testclient import TestClient
     import app.main as main
     r = result('SCN-009')
-    monkeypatch.setattr(main, 'HttpEvidence', lambda _: evidence(r))
+    monkeypatch.setattr(main, 'HttpEvidence', lambda *_, **__: evidence(r))
     monkeypatch.setenv('HG_LLM_PROVIDER', 'disabled')
     response = TestClient(main.app).post('/assistant/assess', json={
         'question': 'Explain the leak', 'simulation_run_id': r['simulation_run_id'], 'step_index': 20})

@@ -298,3 +298,11 @@ def test_sections_are_quoted_only_when_they_share_the_question_distinctive_terms
     assert not covers(chunk, distinctive_terms('What did the HG-001 dam cost to build, in US dollars?'))
     assert covers(chunk, distinctive_terms('What is the minimum operating storage of the upper reservoir?'))
     assert covers(chunk, distinctive_terms('What does the spec say about pump cutoff?'))
+
+
+def test_run_questions_without_keywords_use_run_evidence(knowledge):
+    # U11 visual check: these were routed to documents only although a run was selected.
+    for q in ('Give me an overview of this run', 'Are we losing water anywhere?'):
+        out = ask(q, 'SCN-009', knowledge)
+        assert out['route'] in ('run', 'combined'), (q, out['route'])
+        assert kinds(out) - {'approved_knowledge'}, q

@@ -49,9 +49,11 @@ INTENTS = {
     'knowledge': ('spec', 'approved', 'decision', 'adr', 'dr-001', 'requirement', 'constraint', 'policy', 'design', 'explain',
                   'how does', 'architecture', 'limit', 'rule', 'assumption', 'scenario', 'document', 'why does', 'why is',
                   'what does', 'defined', 'definition', 'allowed', 'must', 'approval', 'superseded'),
-    'simulation': ('state', 'at hour', 'level', 'storage', 'reservoir', 'running', 'generation', 'import', 'export', 'status', 'tank'),
+    'simulation': ('state', 'at hour', 'level', 'storage', 'reservoir', 'running', 'generation', 'import', 'export', 'status', 'tank',
+                   'overview', 'summary', 'summarise', 'summarize', 'this run', 'how did', 'how is the', 'performance'),
     'asset': ('asset', 'equipment', 'transformer', 'turbine', 'pump unit', 'depends on', 'dependenc', 'upstream', 'downstream'),
-    'anomaly': ('anomal', 'alarm', 'leak', 'fault', 'trip', 'detect', 'abnormal', 'overload'),
+    'anomaly': ('anomal', 'alarm', 'leak', 'fault', 'trip', 'detect', 'abnormal', 'overload', 'losing water', 'water loss',
+                'lost water', 'unaccounted'),
     'forecast': ('forecast', 'predict', 'next 24', 'tomorrow', 'lookahead', 'expected next', 'schedule', 'each hour', 'hourly mode'),
     'comparison': ('compare', 'comparison', 'versus', ' vs ', 'which mode', 'better mode', 'dispatch mode'),
     'cross_phase': ('cross-phase', 'cross phase', 'rainfall', 'affect', 'impact', 'consequence', 'coupling', 'fpv', 'solar',
@@ -183,6 +185,9 @@ def choose_route(question, scope, intents):
     if not in_domain(question):
         return 'unanswerable'
     run_wanted = bool(set(intents) & RUN_INTENTS)
+    if scope['simulation_run_id'] and not intents:
+        # In-domain question with a run selected but no recognised intent: use run evidence and documents, not documents only.
+        return 'combined'
     if not scope['simulation_run_id'] or not run_wanted:
         return 'knowledge'
     return 'combined' if 'knowledge' in intents or 'cross_phase' in intents or ACTUATION.search(question) else 'run'

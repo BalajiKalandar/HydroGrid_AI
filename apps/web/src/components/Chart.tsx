@@ -120,7 +120,7 @@ function DataTable({ labels, series, height, step }: { labels: string[]; series:
         </thead>
         <tbody>
           {labels.map((l, i) => (
-            <tr key={i} className={`border-t border-line ${i === step ? 'bg-sky-500/10 text-ink' : 'text-ink-2'}`}>
+            <tr key={i} className={`border-t border-line ${i === step ? 'bg-accent/10 text-ink' : 'text-ink-2'}`}>
               <td className="py-0.5 pr-3">{l}</td>{series.map(s => <td key={s.name} className="py-0.5 pr-3">{fmt(s.data[i])}</td>)}
             </tr>
           ))}

@@ -4,6 +4,7 @@ import { PresentationMode, usePresentation } from './components/Presentation.tsx
 import { FpsMeter } from './components/FpsMeter.tsx';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LogoMark } from './components/Logo.tsx';
 import { Bot, Box, ChevronDown, ChevronsLeft, ChevronsRight, Droplets, FolderKanban, Globe, LifeBuoy, ListChecks, Network, Scale, Settings2, ShieldCheck, Upload, Waves, Zap, type LucideIcon } from 'lucide-react';
 import './style.css';
 import { useApp, type ScreenId } from './store.ts';
@@ -112,10 +113,7 @@ function App() {
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[80] focus:rounded focus:bg-panel focus:px-3 focus:py-2">Skip to content</a>
       <header className="glass-strong relative z-30 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-b border-line px-3 py-2 md:h-16 md:flex-nowrap md:px-4 md:py-0">
         <div className="flex min-w-0 flex-1 basis-0 items-center gap-3 md:flex-none md:basis-auto">
-          <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-cyan-400 via-sky-500 to-blue-700 shadow-[0_0_22px_-4px_var(--glow)]">
-            <Waves size={19} className="text-white" />
-            <span className="absolute inset-0 rounded-xl ring-1 ring-white/25" aria-hidden />
-          </div>
+          <div className="shrink-0"><LogoMark size={36} /></div>
           <div className="min-w-0 leading-tight">
             <h1 className="text-[16px] font-semibold tracking-tight text-ink">HydroGrid <span className="text-gradient">AI</span></h1>
             <div className="max-w-56 truncate text-[11px] text-ink-3"><ScopeCaption /></div>

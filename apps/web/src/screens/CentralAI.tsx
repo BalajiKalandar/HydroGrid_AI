@@ -105,7 +105,7 @@ function Conversation() {
           <form className="flex gap-2" onSubmit={e => { e.preventDefault(); void submit(question); }}>
             <input className="flex-1 px-3 py-2 text-sm" value={question} onChange={e => setQuestion(e.target.value)} placeholder="Ask about the run, an asset or the engineering documents"
               maxLength={2000} aria-label="Question" />
-            <button className="rounded-md bg-accent-strong px-4 py-2 text-sm font-medium text-white hover:bg-sky-400 disabled:opacity-40" disabled={ask.isPending || !question.trim()}>
+            <button className="rounded-md bg-accent-strong px-4 py-2 text-sm font-medium text-white hover:bg-accent disabled:opacity-40" disabled={ask.isPending || !question.trim()}>
               {ask.isPending ? 'Thinking…' : 'Ask'}
             </button>
           </form>
@@ -275,7 +275,7 @@ function Assistant() {
           <form className="flex gap-2" onSubmit={e => { e.preventDefault(); void submit(question); }}>
             <input className="flex-1 px-3 py-2 text-sm" value={question} onChange={e => setQuestion(e.target.value)}
               maxLength={2000} aria-label="Question" />
-            <button className="rounded-md bg-accent-strong px-4 py-2 text-sm font-medium text-white hover:bg-sky-400 disabled:opacity-40" disabled={ask.isPending || !question.trim()}>
+            <button className="rounded-md bg-accent-strong px-4 py-2 text-sm font-medium text-white hover:bg-accent disabled:opacity-40" disabled={ask.isPending || !question.trim()}>
               {ask.isPending ? 'Assessing…' : 'Ask'}
             </button>
           </form>

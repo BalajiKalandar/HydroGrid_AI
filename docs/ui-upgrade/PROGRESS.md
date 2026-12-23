@@ -332,3 +332,34 @@ creative direction.
 - **Docs:** FRONTEND_GUIDE (selectors, basemap policy, new components, audio interface, bundle size),
   DEVELOPMENT_GUIDE (record table), FRONTEND_PROGRESS, KNOWN_ISSUES (UI upgrade section), AGENTS.md (UI rules pointer),
   `ASSET_LICENCES.md`, `MILESTONE_REPORT.md`.
+
+## U12 — HydroGrid visual identity (2026-12-23)
+
+Review against the reference video showed the intro, the terrain block, the reservoir section and the colour scheme
+were too close to it. Replaced with original designs; data, behaviour and integrity rules unchanged.
+
+- **Theme:** graphite neutrals (`#0a0b0d` canvas, `#121418` panels) with an indigo accent `#8ea2ff`; AI violet moved to
+  `#d38cf5` to stay distinct; light theme accent indigo `#4f5bd5`. Water blue and energy amber keep their meaning.
+- **Mark:** `components/Logo.tsx`, a closed loop of water (blue) and energy (amber) arcs around the grid bus.
+- **Intro:** `components/Intro.tsx` draws the closed loop P1 → P2 → P3 → P4 → P1 link by link with registry asset counts
+  per phase and the real four-request progress. Cesium is no longer loaded for the intro.
+- **Site block:** pale clay relief with GPU contour lines (interval chosen from the block's relief, every fifth major),
+  graphite cut faces, indigo cut line, 1 km floor grid, elevation scale with the DEM range. Trees are off by default
+  (toggle in the toolbar). Shadow bias fixes acne on the light surface.
+- **Reservoir section:** curved bed over an earth-hatch band, water clipped to the bowl, ▽ level symbol, dashed run
+  limits, fill dimension, mono caption.
+- **Labels:** `components/Labels3D.tsx` replaces drei `Html` (no extra React roots).
+- **Engineering twins:** the four scenes were rebuilt with more detailed (still representative, not to scale) geometry:
+  - **Shared stage:** a studio environment built from Lightformers (no download), ACES tone mapping, contact shadows,
+    bloom and vignette (render budget permitting, off with reduced motion), an eased camera fly-in and an auto-orbit
+    toggle.
+  - **Dam:** concrete dam with crest road and radial spillway gates, spiral casings, generators, an intake tower, a
+    penstock on supports and a powerhouse hall with a crane.
+  - **Pumping:** pump sets with volute, coupling guard and motor, risers with valves, an intake bay and the return main
+    on supports.
+  - **Floating solar:** a float grid, textured module rows, moorings, a floating cable and an inverter station.
+  - **Substation:** gantries, breakers and disconnectors, transformers with radiators and cooling fans, sagging PCC
+    conductors and a switchgear lineup.
+
+  Tags are graphite cards with leader lines. Per-block solar tags only appear for the block in focus. Fan rotation,
+  particles and module glow are visual cues tied to the loading in the run, not measurements.

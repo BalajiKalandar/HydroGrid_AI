@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, LogOut, Lock, Waves } from 'lucide-react';
+import { KeyRound, LogOut, Lock } from 'lucide-react';
+import { LogoMark } from './Logo.tsx';
 import { authConfig, changePassword, errorText, signIn } from '../api.ts';
 import { getSession, onSession, setSession } from '../lib/session.ts';
 import { Button } from './ui.tsx';
@@ -31,7 +32,7 @@ function SignIn() {
     <div className="grid h-screen place-items-center bg-canvas">
       <form onSubmit={submit} className="w-[360px] rounded-lg border border-line-strong bg-panel-2 p-6 shadow-2xl shadow-black/50" aria-label="Sign in">
         <div className="mb-4 flex items-center gap-3">
-          <div className="grid h-9 w-9 place-items-center rounded-md bg-gradient-to-br from-sky-500 to-cyan-600"><Waves size={18} className="text-white" /></div>
+          <LogoMark size={36} />
           <div><h1 className="text-base font-semibold text-ink">HydroGrid AI</h1><p className="text-xs text-ink-3">Sign in to the HydroGrid digital twin</p></div>
         </div>
         <label className="mb-3 block text-xs text-ink-2">Username

@@ -80,13 +80,30 @@ export function token(name: string, fallback = '#888') {
 }
 
 /** Pixel-ratio and effect budget per quality preset, used by the Three.js scenes. */
+let software: boolean | undefined;
+/** True when WebGL runs on a CPU rasteriser (SwiftShader, llvmpipe): heavy effects can freeze the page there. */
+export function softwareRenderer(): boolean {
+  if (software !== undefined) return software;
+  software = false;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    software = /swiftshader|llvmpipe|softpipe|software/i.test(name);
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch { /* keep false */ }
+  return software;
+}
+
 export function renderBudget(q: Quality) {
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  // A software rasteriser gets the low budget unless the user explicitly picked Ultra
+  if (q !== 'ultra' && typeof document !== 'undefined' && softwareRenderer()) q = 'low';
   switch (q) {
-    case 'ultra': return { dpr: Math.min(dpr, 2), bloom: true, shadows: true, particles: 1, antialias: true };
-    case 'high': return { dpr: Math.min(dpr, 1.5), bloom: true, shadows: true, particles: 0.7, antialias: true };
-    case 'balanced': return { dpr: Math.min(dpr, 1.25), bloom: true, shadows: false, particles: 0.45, antialias: true };
-    case 'low': return { dpr: 1, bloom: false, shadows: false, particles: 0.2, antialias: false };
-    case 'offline': return { dpr: Math.min(dpr, 1.25), bloom: true, shadows: false, particles: 0.45, antialias: true };
+    case 'ultra': return { dpr: Math.min(dpr, 2), bloom: true, shadows: true, particles: 1, antialias: true, env: true };
+    case 'high': return { dpr: Math.min(dpr, 1.5), bloom: true, shadows: true, particles: 0.7, antialias: true, env: true };
+    case 'balanced': return { dpr: Math.min(dpr, 1.25), bloom: true, shadows: false, particles: 0.45, antialias: true, env: true };
+    case 'low': return { dpr: 1, bloom: false, shadows: false, particles: 0.2, antialias: false, env: false };
+    case 'offline': return { dpr: Math.min(dpr, 1.25), bloom: true, shadows: false, particles: 0.45, antialias: true, env: true };
   }
 }

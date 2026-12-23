@@ -134,13 +134,13 @@ export function PresentationMode() {
   const current = useMemo(() => (ctx?.chapter === ch.id && ctx.steps && runId === ctx.run?.simulation_run_id ? ctx.steps[Math.min(step, ctx.steps.length - 1)] : undefined), [ctx, ch.id, step, runId]);
   if (!on) return null;
   const facts = current && ctx?.steps ? ch.facts(current, { steps: ctx.steps, anomalies: ctx.anomalies ?? [], ids }) : ctx?.chapter === ch.id && ch.id === 'compare' ? ch.facts({} as Step, { steps: [], anomalies: [], ids }) : [];
-  const btn = 'grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/40 text-white hover:border-cyan-300 disabled:opacity-30';
+  const btn = 'grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/40 text-white hover:border-accent disabled:opacity-30';
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex justify-center p-4 md:p-6" role="region" aria-label="Presentation mode">
       <div className="pointer-events-auto w-full max-w-5xl rounded-2xl border border-white/15 bg-[#030b16]/88 p-5 text-white shadow-2xl backdrop-blur-xl">
         <div className="flex items-start gap-4">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-cyan-300"><PresentationIcon size={13} />Presentation · chapter {idx + 1} of {CHAPTERS.length}</div>
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-accent"><PresentationIcon size={13} />Presentation · chapter {idx + 1} of {CHAPTERS.length}</div>
             <h2 className="mt-1 font-display text-2xl font-semibold md:text-3xl">{ch.title.replace(/^\d+ · /, '')}</h2>
             <p className="mt-1 text-[15px] text-slate-300">{ch.intro}</p>
           </div>
@@ -154,9 +154,9 @@ export function PresentationMode() {
         <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-slate-400">
           <button className={btn} onClick={() => setIdx(Math.max(0, idx - 1))} disabled={idx === 0} aria-label="Previous chapter"><ChevronLeft size={18} /></button>
           <button className={btn} onClick={() => setIdx(Math.min(CHAPTERS.length - 1, idx + 1))} disabled={idx === CHAPTERS.length - 1} aria-label="Next chapter"><ChevronRight size={18} /></button>
-          <button onClick={() => setAuto(!auto)} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-black/40 px-4 text-white hover:border-cyan-300" aria-pressed={auto}>
+          <button onClick={() => setAuto(!auto)} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-black/40 px-4 text-white hover:border-accent" aria-pressed={auto}>
             {auto ? <Pause size={15} /> : <Play size={15} />}{auto ? 'Stop automatic tour' : 'Automatic tour'}</button>
-          <div className="flex gap-1" aria-hidden>{CHAPTERS.map((c, i) => <button key={c.id} onClick={() => setIdx(i)} className={`h-1.5 w-6 rounded-full ${i === idx ? 'bg-cyan-300' : 'bg-white/20'}`} tabIndex={-1} />)}</div>
+          <div className="flex gap-1" aria-hidden>{CHAPTERS.map((c, i) => <button key={c.id} onClick={() => setIdx(i)} className={`h-1.5 w-6 rounded-full ${i === idx ? 'bg-accent' : 'bg-white/20'}`} tabIndex={-1} />)}</div>
           <span className="ml-auto">{ctx?.run ? `${ctx.run.scenario_id} · ${ctx.run.dispatch_mode.replace('_', ' ')} · run ${ctx.run.simulation_run_id.slice(0, 8)} · hour ${step + 1} · calculated, synthetic` : ''}</span>
         </div>
       </div>

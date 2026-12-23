@@ -5,26 +5,26 @@
 
 /*
  * HydroGrid design tokens (U1). Three themes share one set of semantic tokens:
- *   cinematic (default, deep-ocean dark) · light (professional) · contrast (control room, maximum legibility).
+ *   graphite (default: neutral instrument-panel dark, indigo signal accent) · light (professional) · contrast (control room, maximum legibility).
  * Tailwind utilities read these variables, so a theme switch restyles every screen without component changes.
  * Status colours keep their meaning in every theme and always ship with an icon or label.
  */
 @theme {
-  --color-canvas: #050b14;
-  --color-panel: #0b1524;
-  --color-panel-2: #10202f;
-  --color-panel-3: #142b3d;
-  --color-line: #1b3043;
-  --color-line-strong: #2a455d;
-  --color-ink: #f1f5f9;
-  --color-ink-2: #a5b4c6;
-  --color-ink-3: #7c8da3;
-  --color-accent: #22d3ee;
-  --color-accent-strong: #0891b2;
+  --color-canvas: #0a0b0d;
+  --color-panel: #121418;
+  --color-panel-2: #171a1f;
+  --color-panel-3: #1e2228;
+  --color-line: #262a31;
+  --color-line-strong: #363c46;
+  --color-ink: #f3f4f6;
+  --color-ink-2: #b3b8c2;
+  --color-ink-3: #8a909b;
+  --color-accent: #8ea2ff;
+  --color-accent-strong: #5b6cf0;
   --color-hydro: #38bdf8;
   --color-renew: #34d399;
   --color-solar: #fbbf24;
-  --color-intel: #a78bfa;
+  --color-intel: #d38cf5;
   --color-ok: #22c55e;
   --color-warn: #fbb315;
   --color-serious: #f18a59;
@@ -36,14 +36,14 @@
 
 :root {
   color-scheme: dark;
-  --glass: rgb(11 21 36 / 0.72);
-  --glass-strong: rgb(9 17 30 / 0.9);
-  --glass-edge: rgb(148 197 255 / 0.14);
-  --glow: rgb(34 211 238 / 0.35);
+  --glass: rgb(18 20 24 / 0.74);
+  --glass-strong: rgb(14 16 19 / 0.92);
+  --glass-edge: rgb(210 216 255 / 0.10);
+  --glow: rgb(142 162 255 / 0.35);
   --shadow-panel: 0 10px 30px -12px rgb(0 0 0 / 0.6), 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
-  --grid-line: rgb(34 211 238 / 0.03);
-  --canvas-gradient: radial-gradient(1200px 600px at 10% -10%, rgb(34 211 238 / 0.08), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgb(167 139 250 / 0.07), transparent 55%);
+  --grid-line: rgb(142 162 255 / 0.035);
+  --canvas-gradient: radial-gradient(1200px 600px at 10% -10%, rgb(142 162 255 / 0.07), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(251 191 36 / 0.04), transparent 55%);
 }
 
 :root[data-theme="light"] {
@@ -57,8 +57,8 @@
   --color-ink: #0b1524;
   --color-ink-2: #3c4f66;
   --color-ink-3: #5d7088;
-  --color-accent: #0891b2;
-  --color-accent-strong: #0e7490;
+  --color-accent: #4f5bd5;
+  --color-accent-strong: #3b45b0;
   --glass: rgb(255 255 255 / 0.78);
   --glass-strong: rgb(255 255 255 / 0.94);
   --glass-edge: rgb(15 40 70 / 0.12);
@@ -205,3 +205,10 @@ input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color:
 .cesium-button { background: var(--color-panel-2); border-color: var(--color-line-strong); color: var(--color-ink); }
 .cesium-button:hover { background: var(--color-panel-3); border-color: var(--color-accent); box-shadow: none; }
 .cesium-widget-credits { font-size: 10px !important; opacity: 0.85; }
+
+/* HydroGrid mark and closed-loop intro */
+@keyframes hg-logo-spin { to { transform: rotate(360deg); } }
+.hg-logo-spin { animation: hg-logo-spin 9s linear infinite; }
+.hg-dots { background-image: radial-gradient(rgb(142 162 255 / 0.10) 1px, transparent 1px); background-size: 22px 22px; }
+.hg-draw { transition: stroke-dashoffset 1.1s cubic-bezier(0.6, 0, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .hg-logo-spin { animation: none; } .hg-draw { transition: none; } }

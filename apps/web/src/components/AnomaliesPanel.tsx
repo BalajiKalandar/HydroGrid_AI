@@ -71,7 +71,7 @@ export function AnomaliesPanel({ phase }: { phase: PhaseId }) {
             <thead className="text-left text-xs text-ink-3"><tr><th className="py-1">Alarm</th><th>Asset</th><th>Severity</th><th>Onset</th><th>Raised</th><th>Last seen</th><th>Estimate</th><th>Acknowledged</th><th /></tr></thead>
             <tbody>{phaseAlarms.map(a => (
               <tr key={a.anomaly_id} onClick={() => setSelected(a.anomaly_id)}
-                className={`cursor-pointer border-t border-line ${chosen?.anomaly_id === a.anomaly_id ? 'bg-sky-500/10' : 'hover:bg-panel-3'}`}>
+                className={`cursor-pointer border-t border-line ${chosen?.anomaly_id === a.anomaly_id ? 'bg-accent/10' : 'hover:bg-panel-3'}`}>
                 <td className="py-1">{CATEGORY_LABEL[a.category]}</td><td className="font-mono text-xs">{a.asset_code}</td>
                 <td><Badge tone={SEVERITY_TONE[a.severity]}>{a.severity}</Badge></td>
                 <td className="text-xs">{istLabel(a.onset_utc)}</td><td className="text-xs">{istLabel(a.detected_utc)}</td><td className="text-xs">{istLabel(a.end_utc)}</td>
