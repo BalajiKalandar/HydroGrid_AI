@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Cesium from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
-import { Box, Camera, Compass, Layers, Map as MapIcon, Maximize2, Mountain, Pause, Play, Ruler, ShieldCheck, Spline, X } from 'lucide-react';
+import { BookmarkPlus, Box, Camera, Compass, Layers, LocateFixed, Map as MapIcon, Maximize2, Mountain, Pause, Play, Ruler, ShieldCheck, Spline, X } from 'lucide-react';
 import type { AssetFeature, Step } from '../lib/types.ts';
 import { PHASE_COLOR, PHASE_NAME, POWER_FLOW, WATER_FLOW, stateStyle } from '../lib/gisStyle.ts';
 import { ENTITY, STATUS } from '../lib/palette.ts';
@@ -98,7 +98,10 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   const [view, setView] = useState<View>('2d');
   const terrain = useTerrain();
   const grid = terrain.data?.grid ?? undefined;
-  const { builtin } = useScope();
+  const { builtin, projectId } = useScope();
+  const viewKey = `hydrogrid.gis.projectView.${projectId ?? 'default'}`;
+  const [viewNote, setViewNote] = useState<string>();
+  const pendingProjectView = useRef(false);
   const prefs = usePrefs();
   const [basemapOpen, setBasemapOpen] = useState(false);
   const [basemapFailed, setBasemapFailed] = useState<string>();
@@ -197,6 +200,9 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
     v.resolutionScale = Math.min(1, b.dpr / (window.devicePixelRatio || 1)) * (quality === 'low' ? 0.85 : 1);
     v.scene.postProcessStages.fxaa.enabled = b.antialias;
     v.targetFrameRate = quality === 'low' ? 20 : quality === 'ultra' ? 60 : 30;
+    // Tile detail: Low asks for coarser imagery and terrain tiles (fewer requests); a larger cache avoids refetching on pan-back.
+    v.scene.globe.maximumScreenSpaceError = quality === 'low' ? 4 : quality === 'ultra' ? 1.5 : 2;
+    v.scene.globe.tileCacheSize = quality === 'low' ? 150 : 400;
     v.scene.requestRender();
   }, [quality]);
   // Cesium renders on demand (camera moves, entity changes) instead of 30 frames per second.
@@ -290,7 +296,9 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
         polyline: { positions: Cesium.Cartesian3.fromDegreesArrayHeights(positions.flat()), width: 1.5, material: IDLE_LINK } });
       links.current.push({ entity, source, target, type: c.connection_type, positions, lengthKm });
     }
-    fit(v, view);
+    clampZoom(v, view);
+    if (pendingProjectView.current && view === '3d') { pendingProjectView.current = false; flyProjectView(v, readView(viewKey), 0); }
+    else fit(v, view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [features, graph.data, view, exaggeration, byCode, codeById, reliefBase]);
 
@@ -449,13 +457,33 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   }, [overlay?.mode, view]);
 
   // Fly to an asset selected elsewhere (single-line diagram, tables); map clicks do not move the camera.
+  // Only a new selection moves the camera; a 2D/3D switch keeps the framing (fit or project view) it just set.
+  const flownTo = useRef<string | undefined>(undefined);
   useEffect(() => {
     const v = viewer.current;
-    if (!v || !selectedId) return;
+    if (!v || !selectedId || flownTo.current === selectedId) return;
+    flownTo.current = selectedId;
     if (pickedOnMap.current) { pickedOnMap.current = false; return; }
     const e = entities.current.get(selectedId)?.entity;
     if (e) void v.flyTo(e, { duration: 1.2, offset: new Cesium.HeadingPitchRange(0, view === '3d' ? Cesium.Math.toRadians(-40) : Cesium.Math.toRadians(-90), 9000) });
   }, [selectedId, view]);
+
+  // Project view: one click to the 3D working view (saved camera, else a tight oblique framing of the project area).
+  useEffect(() => { if (!viewNote) return; const t = setTimeout(() => setViewNote(undefined), 4000); return () => clearTimeout(t); }, [viewNote]);
+  const goProjectView = () => {
+    const v = viewer.current;
+    if (!v) return;
+    setTool('none');
+    if (view !== '3d') { pendingProjectView.current = true; setView('3d'); return; }
+    flyProjectView(v, readView(viewKey), 1.1);
+  };
+  const saveProjectView = () => {
+    const v = viewer.current;
+    if (!v || view !== '3d') return;
+    const c = v.camera, p = c.positionCartographic;
+    const saved: SavedView = { lon: Cesium.Math.toDegrees(p.longitude), lat: Cesium.Math.toDegrees(p.latitude), height: p.height, heading: c.heading, pitch: c.pitch };
+    try { localStorage.setItem(viewKey, JSON.stringify(saved)); setViewNote('Saved: the Project view button now returns here'); } catch { setViewNote('Could not save the view in this browser'); }
+  };
 
   // Tooltip content is derived on every render so it always reflects the current run and hour.
   const hover = hoverAt ? describe(hoverAt.id, hoverAt) : undefined;
@@ -496,6 +524,10 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
         <div className="flex gap-1.5">
           <button className={`${toolBtn} ${tool === 'measure' ? 'border-solar text-ink' : ''}`} aria-pressed={tool === 'measure'} onClick={() => setTool(tool === 'measure' ? 'none' : 'measure')} aria-label="Measure distance" title="Measure distance (click points)"><Ruler size={15} /></button>
           <button className={`${toolBtn} ${tool === 'profile' ? 'border-accent text-ink' : ''}`} aria-pressed={tool === 'profile'} disabled={!grid} onClick={() => setTool(tool === 'profile' ? 'none' : 'profile')} aria-label="Terrain cross-section" title={grid ? 'Terrain cross-section (click two points)' : 'No DEM for this version'}><Spline size={15} /></button>
+          <button className={`${toolBtn} !border-accent/60 !text-accent hover:!text-ink`} data-project-view onClick={goProjectView} aria-label="Project view"
+            title={readView(viewKey) ? 'Project view (your saved 3D view)' : 'Project view (3D, framed on the project area)'}><LocateFixed size={15} /></button>
+          <button className={toolBtn} data-save-view disabled={view !== '3d'} onClick={saveProjectView} aria-label="Save current view as project view"
+            title={view === '3d' ? 'Save this camera as the project view' : 'Switch to 3D to save a project view'}><BookmarkPlus size={15} /></button>
           <button className={toolBtn} onClick={() => snapshot(viewer.current)} aria-label="Save map image" title="Save map image (PNG)"><Camera size={15} /></button>
         </div>
         {basemapOpen && <BasemapGallery current={basemap.id} wanted={wanted.id} failed={basemapFailed} hillshade={hillshade} setHillshade={setHillshade} hasDem={!!grid} onPick={id => { setBasemapFailed(undefined); prefs.set({ basemap: id }); }} />}
@@ -535,6 +567,12 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       )}
       {overlay && <OverlayList overlay={overlay} selectedCode={features.find(f => f.id === selectedId)?.properties.asset_code}
         onPick={code => { const id = byCode.get(code)?.id; if (id) onSelect(id); }} />}
+      {viewNote && (
+        <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-md border border-line-strong bg-panel/95 px-3 py-1.5 text-xs text-ink-2 shadow-xl backdrop-blur" role="status" data-view-note>
+          {viewNote}
+          {readView(viewKey) && <button className="rounded px-1.5 py-0.5 text-accent hover:bg-panel-3" onClick={() => { localStorage.removeItem(viewKey); setViewNote('Project view reset to the default framing'); }}>Reset</button>}
+        </div>
+      )}
       <Legend view={view} overlay={overlay} terrain={terrain.data} builtin={builtin} basemapCredit={basemap.external ? basemap.credit : undefined} />
       {tool !== 'none' && (
         <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-line-strong bg-panel/90 px-3 py-1.5 text-[11px] text-ink-2 backdrop-blur">
@@ -643,6 +681,45 @@ function fit(v: Cesium.Viewer, view: View, only?: Set<string>) {
   const sphere = Cesium.BoundingSphere.fromPoints(points);
   v.camera.flyToBoundingSphere(sphere, { duration: 0, offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(20), Cesium.Math.toRadians(-32), sphere.radius * 2.4) });
 }
+
+type SavedView = { lon: number; lat: number; height: number; heading: number; pitch: number };
+function readView(key: string): SavedView | undefined {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? 'null') as SavedView | null;
+    return v && [v.lon, v.lat, v.height, v.heading, v.pitch].every(Number.isFinite) ? v : undefined;
+  } catch { return undefined; }
+}
+
+/** Engineering assets only (catchments reach far beyond the works). */
+function projectSphere(v: Cesium.Viewer) {
+  const now = Cesium.JulianDate.now();
+  const points = v.entities.values
+    .filter(e => !String(e.id).startsWith('link:') && !String(e.name ?? '').includes('Subcatchment') && !String(e.name ?? '').includes('land catchment'))
+    .map(e => e.position?.getValue(now)).filter((p): p is Cesium.Cartesian3 => !!p);
+  return points.length ? Cesium.BoundingSphere.fromPoints(points) : undefined;
+}
+
+/** In 3D the camera stays between street level and a few case widths away: no globe-scale tile storms when zooming out. */
+function clampZoom(v: Cesium.Viewer, view: View) {
+  const c = v.scene.screenSpaceCameraController;
+  const sphere = view === '3d' ? projectSphere(v) : undefined;
+  c.minimumZoomDistance = sphere ? 250 : 1;
+  c.maximumZoomDistance = sphere ? Math.max(25000, sphere.radius * 8) : Number.POSITIVE_INFINITY;
+}
+
+/** Tight oblique framing of the project area (or the saved camera). Low arc so the flight does not pull in globe tiles. */
+function flyProjectView(v: Cesium.Viewer, saved: SavedView | undefined, duration: number) {
+  if (saved) {
+    v.camera.flyTo({ destination: Cesium.Cartesian3.fromDegrees(saved.lon, saved.lat, saved.height),
+      orientation: { heading: saved.heading, pitch: saved.pitch, roll: 0 }, duration, maximumHeight: saved.height * 1.15 });
+    return;
+  }
+  const sphere = projectSphere(v);
+  if (!sphere) return;
+  v.camera.flyToBoundingSphere(sphere, { duration, maximumHeight: sphere.radius * 2,
+    offset: new Cesium.HeadingPitchRange(Cesium.Math.toRadians(PROJECT_VIEW.heading), Cesium.Math.toRadians(PROJECT_VIEW.pitch), sphere.radius * PROJECT_VIEW.range) });
+}
+const PROJECT_VIEW = { heading: -18, pitch: -40, range: 2.6 };
 
 /** Link endpoint for an asset: point, polygon centroid, or pipeline start ('in') / end ('out'). */
 function anchor(f: AssetFeature | undefined, side: 'in' | 'out'): [number, number, number] | undefined {

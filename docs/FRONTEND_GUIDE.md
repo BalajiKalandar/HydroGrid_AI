@@ -113,6 +113,13 @@ Notes on the checks:
   the engine value beside it; it never changes the run, the panels or the KPIs. Floats follow the rendered water
   surface through `waveAt()` (same function as the `Water` shader). Spillway 1 discharges to the lower reservoir;
   Spillway 2 (on the lower dam) discharges downstream out of the system.
+- **GIS project view.** The highlighted target button (`data-project-view`) flies to the 3D working view: a tight
+  oblique framing of the engineering assets (`PROJECT_VIEW` in `GisMap.tsx`), switching from 2D first. The bookmark
+  button (`data-save-view`, 3D only) stores the current camera per project in `localStorage`
+  (`hydrogrid.gis.projectView.<projectId>`); the confirmation offers Reset. To keep tile loading light, the 3D camera
+  is clamped between 250 m and max(25 km, 8 × the project radius). Low quality requests coarser tiles
+  (`maximumScreenSpaceError` 4), and the tile cache holds 400 tiles (150 on Low). Switching 2D/3D no longer re-flies to
+  the selected asset; only a new selection does.
 - **Map basemaps (U4 policy).** The default is local and offline: the project's engineering terrain and the Natural
   Earth II imagery bundled with CesiumJS. External providers (Esri imagery, hybrid, topographic, streets, terrain and gray canvases; EOX s2cloudless; OpenTopoMap; OSM; CARTO Dark Matter, Positron and Voyager) are
   opt-in: the user must accept a consent notice first, they are disabled in Offline mode, and each shows its own
