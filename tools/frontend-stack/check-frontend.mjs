@@ -29,9 +29,12 @@ const selectRun = async label => {
   await settle(2500);
 };
 const toHour = async hour => {
-  // Set the range input directly (keyboard input could land on a still-focused <select>).
+  // U1 timeline: the hour control is a role="slider" element; focus it explicitly so keys never reach the <select>.
   await page.keyboard.press('Escape');
-  await page.locator('input[aria-label="Simulation hour"]').fill(String(hour - 1));
+  const slider = page.locator('[role="slider"][aria-label="Simulation hour"]');
+  await slider.focus();
+  await slider.press('Home');
+  for (let i = 1; i < hour; i++) await slider.press('ArrowRight');
   await settle(500);
 };
 

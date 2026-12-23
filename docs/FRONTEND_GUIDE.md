@@ -55,7 +55,7 @@ Useful to try something without touching your data; not needed when one person w
 cd apps/web
 npx tsc --noEmit
 node --test src/lib/ui.test.ts          # = pnpm --filter @hydrogrid/web test
-npx vite build                          # production build (main chunk should stay ≈ 300 KB)
+npx vite build                          # production build (main chunk ≈ 425 kB / 130 kB gz after the UI upgrade; keep new heavy code lazy)
 ```
 Then, with the stack running (rebuild the web container or run the dev server on 5173) and demo data prepared (Operations → Prepare demo):
 ```powershell
@@ -92,8 +92,10 @@ Notes on the checks:
 - **Charts.** Categorical colours come from the validated `SLOT` order in `lib/palette.ts` (max 7 per chart; fold
   extras into a group). One y-axis per panel: a second measure uses `axis: 1` (stacked panel), never a dual axis.
   Every chart has the table toggle. New palettes must pass the dataviz palette validator against surface `#111b26`.
-- **Selectors the checks rely on:** `select[aria-label="Simulation run"]`, `input[aria-label="Simulation hour"]`, nav
-  buttons named by screen label, "API ready", "Main TRF 30 MVA", table `aria-label`s, `data-*` hooks
+- **Selectors the checks rely on:** `select[aria-label="Simulation run"]`, `[role="slider"][aria-label="Simulation hour"]` (the U1 timeline;
+  Home = hour 1, ArrowRight = next hour), nav buttons named by their full screen label ("Watershed and Reservoir",
+  "Hybrid Power Generation", "Electrical Transmission", "Water Distribution and Pumped Storage", "Operations and
+  Simulation", "Central AI", "Asset Explorer"), "API ready", "Main TRF 30 MVA", table `aria-label`s, `data-*` hooks
   (`data-ac-hour`, `data-hyd-hour`, `data-hyd-total-w`, `data-twin`, `data-frameloop`, `data-overlay`, …). Rename them
   only together with the checks.
 - **Engine field names change by decision, not silently.** DR-001 renamed `simplified_*` to `engine_*` and added
@@ -104,9 +106,20 @@ Notes on the checks:
 - **Performance:** keep heavy libraries behind `lazy()` (Cesium in `GisMap`, three in `EquipmentTwin`); import ECharts
   parts in `components/Chart.tsx` only (`echarts.use([...])` when adding a chart type). WebGL views pause off screen
   via `lib/visibility.ts` and respect `prefers-reduced-motion`.
-- **Map:** no basemap or imagery by design. The geography is fictional, so real imagery would mislead; external
-  imagery or terrain needs an explicit decision and credentials. The project's own synthetic terrain can be shown
-  once the API serves it (R1).
+- **Map basemaps (U4 policy).** The default is local and offline: the project's engineering terrain and the Natural
+  Earth II imagery bundled with CesiumJS. External providers (Esri, EOX s2cloudless, OpenTopoMap, OSM, CARTO) are
+  opt-in: the user must accept a consent notice first, they are disabled in Offline mode, and each shows its own
+  attribution. Cesium ion layers appear only when `VITE_CESIUM_ION_TOKEN` is set. The demo geography is fictional, so
+  any real imagery is labelled as context, not as the site. Licences: `docs/ui-upgrade/ASSET_LICENCES.md`.
+- **UI upgrade components (U0–U10).** `components/PhaseStage.tsx` (phase workspaces: Analytical / Site block /
+  Geographic), `PhaseViz.tsx` (reservoir sections, water balance, generation path, power flow, loading gauge),
+  `LabViz.tsx` (KPI deltas, mode heatmap, balance check), `StudioViz.tsx` (project thumbnails, lifecycle stepper),
+  `AiOrb.tsx`, `AssetViewer.tsx` (lazy three viewer for `screens/AssetExplorer.tsx`), `Presentation.tsx` (chapters over
+  real runs), `GLBoundary.tsx` (WebGL fallback), `FpsMeter.tsx`. Geometry in site blocks and the asset viewer is
+  illustrative and labelled as such; values always come from the selected run.
+- **Audio is an interface only.** `lib/audioEvents.ts` defines typed events and `registerAudioSink`; `lib/audioBridge.ts`
+  emits them. No sink, sound files or audio dependency exist yet (A0–A7 not authorised), so the audio settings are
+  disabled with an explanation.
 
 ## 5. Common tasks
 

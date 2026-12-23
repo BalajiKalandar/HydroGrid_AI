@@ -6,7 +6,7 @@ export default async function ({ page, settle, shoot, issues, selectRun, toHour,
 
   setStage('ac-verification');
   await selectRun('SCN-004 · Grid priority');
-  await page.getByRole('button', { name: 'P3 Electrical', exact: true }).click();
+  await page.getByRole('button', { name: 'Electrical Transmission', exact: true }).click();
   await settle(2000);
   const rerun = page.getByRole('button', { name: /Re-run with AC verification/ });
   if (await rerun.count()) {
@@ -26,7 +26,7 @@ export default async function ({ page, settle, shoot, issues, selectRun, toHour,
   await shoot('f4-ac-hour-detail');
 
   setStage('forecast');
-  await page.getByRole('button', { name: 'Operations', exact: true }).click();
+  await page.getByRole('button', { name: 'Operations and Simulation', exact: true }).click();
   await settle(1500);
   await toHour(10);
   if (!(await page.getByText(/needs 24 completed hours/).count())) fail('forecast', 'no insufficient-history guidance before hour 24');

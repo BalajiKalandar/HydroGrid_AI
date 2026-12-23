@@ -3,6 +3,26 @@
 Updated 2026-12-21 after the user authorized an all-Docker stack and deferred
 pgvector.
 
+## UI upgrade U0–U11 — 2026-12-23
+
+- **Not browser-regression-tested yet.** Type checks, the production build and screenshot checks passed during
+  development; the heavy suites are listed as UI-T1…UI-T20 in [HEAVY_TESTS.md](HEAVY_TESTS.md).
+- **Check scripts changed with the UI.** The hour slider and nav labels changed (see FRONTEND_GUIDE §4). The scripts
+  were updated but not re-run.
+- **Dev-only console errors** on screen switches: "Attempted to synchronously unmount a root while React was already
+  rendering" (drei `Html`) and `NotFoundError: removeChild`. Seen with the Vite dev server only; to be confirmed absent
+  in the production build (UI-T19).
+- **Assistant routing.** "Give me an overview of this run" with a run selected was routed to `knowledge` instead of the
+  run-summary path. Backend issue, not changed in the UI upgrade.
+- **Presentation chapters without data.** HG-001 has no SCN-006 or SCN-010 runs, so the chapters that need them show a
+  "no run" message instead of invented values. Create those runs to fill them.
+- **Not implemented:** GLB/glTF equipment models (the asset viewer uses illustrative procedural geometry, labelled),
+  area measurement on the map (distance and elevation only), WebXR, PWA/offline caching, audio playback (A0–A7).
+- **Geometry is illustrative.** Site-block and asset-viewer shapes are schematic; positions come from the registry and
+  terrain, values from the selected run.
+- **External basemaps** need user consent, are disabled offline, and carry their providers' terms; EOX s2cloudless is
+  CC BY-NC-SA 4.0 (non-commercial only). See [ui-upgrade/ASSET_LICENCES.md](ui-upgrade/ASSET_LICENCES.md).
+
 ## Project Studio (HG-PDS v1.0) — 2026-12-23
 
 See [PROJECT_STUDIO_API.md](PROJECT_STUDIO_API.md) and [specifications/project-studio](specifications/project-studio/).

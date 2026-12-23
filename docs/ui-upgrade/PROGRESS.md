@@ -320,3 +320,15 @@ creative direction.
   - Bottom navigation, the compact timeline and the "More" palette are unchanged from U1.
 - **PWA:** evaluated, not added. A useful offline PWA needs a cache strategy for the 4 MB Cesium chunk and the API, and
   a stale-cache policy for engineering data. Recorded as a follow-up.
+
+## U11 — acceptance and docs (2026-12-23)
+
+- **Check scripts** follow the new UI: hour control `[role="slider"][aria-label="Simulation hour"]` (Home, then
+  ArrowRight), and nav buttons by full screen label, in `tools/visual-check/check.mjs` and `tools/frontend-stack/*.mjs`.
+  Not re-run yet (HEAVY_TESTS UI-T20).
+- **After screenshots:** `screenshots/after/` holds the 13 views matching `before/` (00–12), plus
+  `13-Asset_Explorer` and `14-Presentation`. 1600×1000 at DPR 1; mobile 390×844 at DPR 2. No console errors other
+  than the known dev-only warnings.
+- **Docs:** FRONTEND_GUIDE (selectors, basemap policy, new components, audio interface, bundle size),
+  DEVELOPMENT_GUIDE (record table), FRONTEND_PROGRESS, KNOWN_ISSUES (UI upgrade section), AGENTS.md (UI rules pointer),
+  `ASSET_LICENCES.md`, `MILESTONE_REPORT.md`.

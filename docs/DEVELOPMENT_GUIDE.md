@@ -170,6 +170,8 @@ docker compose -f tools/acceptance/compose.yaml run --rm acceptance             
 | Decisions | [docs/adr](adr/), [docs/decisions](decisions/) |
 | Assistant evaluation results | [docs/evaluation](evaluation/) |
 | Docker details and endpoints | [HANDOVER.md](HANDOVER.md) |
+| UI upgrade (U0–U11): milestones, licences, screenshots | [docs/ui-upgrade](ui-upgrade/) (PROGRESS, MILESTONE_REPORT, ASSET_LICENCES) |
+| Long-running tests still to run | [HEAVY_TESTS.md](HEAVY_TESTS.md) |
 | Reference projects and what was adapted from them | §9 below, plus the progress docs |
 
 ## 9. Parent workspace and reference projects

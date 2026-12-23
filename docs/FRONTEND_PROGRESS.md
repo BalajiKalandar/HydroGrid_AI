@@ -18,6 +18,7 @@ migrations, synthetic configuration, shared contracts, `package.json` dependenci
 | Performance pass | done | Lazy screens and Cesium map, modular ECharts, map / twin render loops paused off screen or in a hidden tab, reduced-motion support |
 | DR-001 frontend follow-ups | done | Pumping loads on the plant 11 kV bus (single-line, map flows, P3 load chart), P4 water vs irrigation pumping split, F5 view on `engine_*` names |
 | F3 Engineering twins | done | Three.js / R3F twins for dam + hydropower, floating solar, pooling substation and return pumping, driven by engine steps, telemetry and alarms |
+| UI upgrade U0–U11 | built, heavy tests pending | Design tokens and themes, command palette, timeline, project DEM terrain, consent-based basemaps, site block, phase workspaces, simulation lab, AI orb, Studio gallery, asset explorer, presentation mode, quality presets; see [ui-upgrade/MILESTONE_REPORT.md](ui-upgrade/MILESTONE_REPORT.md) |
 | Project Studio (HG-PDS v1.0) | built, not browser-tested | Five Project Studio screens, header project/version selector, project-scoped queries, project twins run via jobs |
 
 ## F1 — Professional UI/UX (2026-12-22)
@@ -432,3 +433,15 @@ The screens are in `screens/ProjectStudio.tsx`, lazily loaded as one chunk. Spec
 - **Central AI.** The conversation history is kept per project, and the subtitle shows the project asset ID.
 - **Unit-count-aware views.** The single-line diagram, hydro/pumping twin panels and Asset panel render 1–4 turbines and
   return pumps from the step arrays.
+
+## UI upgrade U0–U11 (2026-12-23, on `main`)
+
+Full record: [ui-upgrade/PROGRESS.md](ui-upgrade/PROGRESS.md) and [ui-upgrade/MILESTONE_REPORT.md](ui-upgrade/MILESTONE_REPORT.md).
+Pending heavy tests: UI-T1…UI-T20 in [HEAVY_TESTS.md](HEAVY_TESTS.md).
+
+- **Selector change.** The hour control is now `[role="slider"][aria-label="Simulation hour"]` and nav buttons carry
+  their full screen labels. `tools/visual-check/check.mjs` and `tools/frontend-stack/*.mjs` were updated to match;
+  they have not been re-run yet (UI-T20).
+- **New screens:** Asset Explorer (`screens/AssetExplorer.tsx`); phase workspaces on P1–P4; Operations tabs (Simulation
+  lab / Look-ahead forecast / Demo, data and admin); presentation overlay.
+- **Audio:** typed event interface and a disabled settings panel only; no playback (A0–A7 not authorised).

@@ -8,7 +8,8 @@ const OUT = '/check/output';
 const WEB_PORT = Number(process.env.WEB_PORT ?? 5173);
 const API_PORT = Number(process.env.API_PORT ?? 3001);
 const BASE = `http://localhost:${WEB_PORT}`;
-const SCREENS = ['Overview', 'P1 Watershed', 'P2 Generation', 'P3 Electrical', 'P4 Water', 'Operations', 'Central AI'];
+// U1 navigation labels (aria-label of each nav button).
+const SCREENS = ['Overview', 'Watershed and Reservoir', 'Hybrid Power Generation', 'Electrical Transmission', 'Water Distribution and Pumped Storage', 'Operations and Simulation', 'Central AI'];
 const RUN_LABEL = process.env.RUN_LABEL ?? 'SCN-004 · Water priority';
 const HOUR = Number(process.env.HOUR ?? 8); // 1-based hour on the timeline
 
@@ -36,8 +37,10 @@ try {
   const value = await runSelect.evaluate((el, label) => [...el.options].find(o => o.text.includes(label))?.value, RUN_LABEL);
   if (value) await runSelect.selectOption(value); else issues.push({ screen, kind: 'setup', text: `run "${RUN_LABEL}" not found` });
   await settle();
-  const slider = page.locator('input[aria-label="Simulation hour"]');
+  // U1 timeline: the hour control is a role="slider" element (Home = hour 1, ArrowRight = next hour).
+  const slider = page.locator('[role="slider"][aria-label="Simulation hour"]');
   await slider.focus();
+  await slider.press('Home');
   for (let i = 1; i < HOUR; i++) await slider.press('ArrowRight');
 
   for (const name of SCREENS) {
@@ -60,7 +63,7 @@ try {
   }
   // Cross-screen selection: pick the main transformer on the single-line diagram, then view it on the map.
   screen = 'selection';
-  await page.getByRole('button', { name: 'P3 Electrical', exact: true }).click();
+  await page.getByRole('button', { name: 'Electrical Transmission', exact: true }).click();
   await settle();
   await page.locator('svg[aria-label="Single-line diagram"] text', { hasText: 'Main TRF 30 MVA' }).click();
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
@@ -82,7 +85,7 @@ try {
     await settle(5000);
     // Map labels are drawn on the Cesium canvas (not DOM text); the screenshot is reviewed instead.
     await shoot('m6-overview-leak-alarm');
-    await page.getByRole('button', { name: 'P4 Water', exact: true }).click();
+    await page.getByRole('button', { name: 'Water Distribution and Pumped Storage', exact: true }).click();
     await page.getByRole('tab', { name: 'Anomalies' }).click();
     await settle(3000);
     if (!(await page.getByText('Leak (district inflow above design demand)').count())) issues.push({ screen, kind: 'm6', text: 'leak alarm missing in Anomalies tab' });

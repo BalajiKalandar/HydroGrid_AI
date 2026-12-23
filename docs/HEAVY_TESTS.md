@@ -250,3 +250,8 @@ These are logged during development and run after U11. During development, only 
   - Keyboard-only pass: tabs, palette, timeline slider, drawers, explorer tree.
   - axe-core scan of every screen in all three themes.
   - Production build: check that the dev-only drei `unmount` warnings and the `removeChild NotFoundError` are gone.
+- **UI-T20, updated check scripts (U11):**
+  - Run `tools/visual-check/check.mjs` and the `tools/frontend-stack` checks (`check-frontend`, `check-twins`,
+    `check-hydraulics`, `check-intelligence`, `perf-measure`) against the new UI. They now use the
+    `[role="slider"]` hour control and the full nav labels; fix any other selector drift they reveal.
+  - Compare `docs/ui-upgrade/screenshots/after/` with `before/` for regressions in content (not style).

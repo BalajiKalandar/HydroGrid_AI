@@ -50,7 +50,7 @@ await main.evaluate(el => el.scrollTo(0, el.scrollHeight));
 await page.waitForTimeout(800);
 result.map_offscreen_visible_fraction = await visibleFraction('.cesium-widget');
 result.cpu_overview_map_offscreen_ms_per_s = await idleCpu();
-await page.getByRole('button', { name: 'P1 Watershed', exact: true }).click();
+await page.getByRole('button', { name: 'Watershed and Reservoir', exact: true }).click();
 await page.locator('[data-twin] canvas').first().waitFor({ timeout: 120_000 });
 await page.waitForTimeout(3000);
 await main.evaluate(el => el.scrollTo(0, el.scrollHeight));

@@ -1,7 +1,7 @@
 // F3 extension for check-frontend.mjs (FE_EXTRA=/fe/check-twins.mjs): visits the four equipment twins,
 // requires a WebGL canvas in each, clicks a component-free reset, and opens the twin modal from the Overview.
 export default async function ({ page, settle, shoot, issues, selectRun, toHour, setStage }) {
-  const screens = [['P1 Watershed', 'hydro', 'twin-p1-hydro'], ['P2 Generation', 'hydro', 'twin-p2-hydro'], ['P3 Electrical', 'substation', 'twin-p3-substation'], ['P4 Water', 'pumping', 'twin-p4-pumping']];
+  const screens = [['Watershed and Reservoir', 'hydro', 'twin-p1-hydro'], ['Hybrid Power Generation', 'hydro', 'twin-p2-hydro'], ['Electrical Transmission', 'substation', 'twin-p3-substation'], ['Water Distribution and Pumped Storage', 'pumping', 'twin-p4-pumping']];
   await selectRun('SCN-004 · Water priority');
   await toHour(8);
   for (const [button, kind, name] of screens) {
@@ -16,7 +16,7 @@ export default async function ({ page, settle, shoot, issues, selectRun, toHour,
     await shoot(name);
   }
   setStage('twin-p2-solar');
-  await page.getByRole('button', { name: 'P2 Generation', exact: true }).click();
+  await page.getByRole('button', { name: 'Hybrid Power Generation', exact: true }).click();
   await settle(1500);
   await page.getByRole('group', { name: 'Twin view' }).getByRole('button', { name: 'Floating solar plant' }).click();
   await settle(4000);
@@ -26,7 +26,7 @@ export default async function ({ page, settle, shoot, issues, selectRun, toHour,
   await shoot('twin-p2-solar');
   // Leak run: P4 pumping twin plus alarm on the Overview asset panel and the twin modal for a pump.
   setStage('twin-modal');
-  await page.getByRole('button', { name: 'P3 Electrical', exact: true }).click();
+  await page.getByRole('button', { name: 'Electrical Transmission', exact: true }).click();
   await settle(1500);
   await page.locator('svg[aria-label="Single-line diagram"] text', { hasText: 'P1 return pump' }).click();
   await page.getByRole('button', { name: 'Overview', exact: true }).click();

@@ -9,3 +9,6 @@ Read docs/specifications/01-case-study.md through 07-implementation-plan.md befo
 
 ## Working on main
 All development now happens on `main` in one working directory (frontend and backend together). Follow docs/DEVELOPMENT_GUIDE.md for setup, the per-area checklist, tests before every commit and known pitfalls. When the editor is opened on the parent `DPMS CATLOG` folder, only `HydroGrid_AI/` is writable; sibling projects are read-only references (DEVELOPMENT_GUIDE §9).
+
+## UI rules
+Before UI work read docs/FRONTEND_GUIDE.md (selectors the checks rely on, basemap consent policy, illustrative-geometry labels, no actuation controls) and docs/ui-upgrade/. External basemaps stay opt-in and off in Offline mode; audio stays an interface only until A0–A7 are authorised.

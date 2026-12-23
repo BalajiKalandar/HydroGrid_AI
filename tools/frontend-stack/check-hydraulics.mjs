@@ -4,7 +4,7 @@
 export default async function ({ page, settle, shoot, issues, selectRun, toHour, setStage }) {
   const fail = (stage, text) => issues.push({ stage, kind: 'f5', text });
   const verified = async stage => {
-    await page.getByRole('button', { name: 'P4 Water', exact: true }).click();
+    await page.getByRole('button', { name: 'Water Distribution and Pumped Storage', exact: true }).click();
     await settle(2000);
     const rerun = page.getByRole('button', { name: /Re-run with hydraulic verification/ });
     if (await rerun.count()) await rerun.click();
