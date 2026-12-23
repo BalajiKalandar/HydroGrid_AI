@@ -6,7 +6,8 @@ import {
   useScope, useVersion, type Finding, type Job, type LayerCounts, type ProjectDetail, type RequiredAssumption,
 } from '../api.ts';
 import { BUILTIN_PROJECT, useApp } from '../store.ts';
-import { Badge, Button, Card, Empty, KeyValues, PageHeader, TABLE, type BadgeTone } from '../components/ui.tsx';
+import { Badge, Button, Card, Empty, KeyValues, PageHeader, Segmented, TABLE, type BadgeTone } from '../components/ui.tsx';
+import { LifecycleRing, ProjectThumb, StudioStepper, stagesFor } from '../components/StudioViz.tsx';
 
 const LAYERS: [string, string][] = [['L1', 'File'], ['L2', 'Schema'], ['L3', 'Quality'], ['L4', 'Spatial'], ['L5', 'Engineering'], ['L6', 'Readiness']];
 const STATUS_TONE: Record<string, BadgeTone> = { twin_ready: 'green', validated: 'cyan', review_required: 'amber', uploaded: 'blue', draft: 'slate', archived: 'slate' };
@@ -19,6 +20,16 @@ const fmtValue = (v: unknown) => Array.isArray(v) ? `[${v.length} values]` : typ
 function useActiveProject() {
   const { projectId } = useScope();
   return useProject(projectId);
+}
+
+/** Lifecycle stepper for the active project (data → validated → frozen version → simulated). */
+function ActiveStepper() {
+  // The list record carries latest version, run and validation; the detail record does not.
+  const { projectId } = useScope();
+  const projects = useProjects();
+  const p = projects.data?.find(x => x.project_id === projectId);
+  if (!p) return null;
+  return <StudioStepper stages={stagesFor(p)} />;
 }
 
 function ErrorLine({ error }: { error: unknown }) {
@@ -96,6 +107,7 @@ export function NeedsVersion({ children }: { children: ReactNode }) {
 // ---------------------------------------------------------------- Projects
 export function Projects() {
   const [showArchived, setShowArchived] = useState(false);
+  const [layout, setLayout] = useState<'cards' | 'table'>('cards');
   const projects = useProjects(showArchived);
   const client = useQueryClient();
   const { projectId } = useScope();
@@ -111,10 +123,50 @@ export function Projects() {
   return (
     <div className="space-y-4">
       <PageHeader title="Projects" eyebrow="Project Studio">
+        <Segmented label="Layout" value={layout} onChange={setLayout} options={[{ id: 'cards', label: 'Gallery' }, { id: 'table', label: 'Table' }]} />
         <label className="flex items-center gap-1.5 text-sm text-ink-2"><input type="checkbox" checked={showArchived} onChange={e => setShowArchived(e.target.checked)} /> Show archived</label>
       </PageHeader>
       <Card title="Independent projects" icon={FolderKanban} subtitle="Each project has its own data, validation, versions, runs and AI context. Nothing is shared between projects.">
-        {projects.isLoading ? <Empty>Loading projects…</Empty> : (
+        {projects.isLoading ? <Empty>Loading projects…</Empty> : layout === 'cards' ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {projects.data?.map(p => {
+              const stages = stagesFor(p);
+              const active = p.project_id === projectId;
+              return (
+                <article key={p.project_id} className={`group flex flex-col gap-3 rounded-xl border bg-panel-2/60 p-3 transition-colors ${active ? 'border-accent shadow-[0_0_0_1px_var(--color-accent)]' : 'border-line hover:border-line-strong'}`}>
+                  <ProjectThumb project={p} />
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-mono text-[11px] text-ink-3">{p.project_code}</div>
+                      <h3 className="truncate font-display text-[15px] font-semibold text-ink" title={p.name}>{p.name}</h3>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {p.builtin && <Badge tone="violet">built-in</Badge>}
+                        <Badge tone={p.data_mode === 'synthetic' ? 'slate' : 'cyan'}>{p.data_mode}</Badge>
+                        <Badge tone={p.archived_at ? 'slate' : STATUS_TONE[p.status] ?? 'slate'}>{p.archived_at ? 'archived' : p.status.replace('_', ' ')}</Badge>
+                      </div>
+                    </div>
+                    <LifecycleRing stages={stages} />
+                  </div>
+                  <dl className="grid grid-cols-3 gap-2 text-[11px]">
+                    <div><dt className="text-ink-3">Datasets</dt><dd className="font-semibold tabular-nums text-ink">{p.builtin ? 'built-in' : p.dataset_count}</dd></div>
+                    <div><dt className="text-ink-3">Version</dt><dd className="font-semibold text-ink">{p.latest_version ? `v${p.latest_version}` : '—'}</dd></div>
+                    <div><dt className="text-ink-3">Latest run</dt><dd className="truncate font-semibold text-ink" title={p.latest_run ? `${p.latest_run.scenario_id} · ${p.latest_run.dispatch_mode}` : ''}>{p.latest_run ? p.latest_run.scenario_id : '—'}</dd></div>
+                  </dl>
+                  <div className="mt-auto flex items-center gap-1">
+                    <Button variant={active ? 'outline' : 'primary'} className="flex-1 !py-1 text-xs" disabled={!!p.archived_at}
+                      onClick={() => { setScope(p.project_id, p.latest_version_id ?? undefined); setScreen(p.latest_version_id ? 'overview' : 'workspace'); }}>
+                      {active ? 'Active · open' : 'Open project'}</Button>
+                    <Button variant="ghost" className="!px-2 !py-1" title="Duplicate" aria-label={`Duplicate ${p.project_code}`} disabled={!!busy}
+                      onClick={() => act(`dup-${p.project_id}`, () => projectApi.duplicate(p.project_id, { name: `${p.name} (copy)` }))}><Copy size={14} /></Button>
+                    {!p.builtin && !p.archived_at && <Button variant="ghost" className="!px-2 !py-1" title="Archive" aria-label={`Archive ${p.project_code}`} disabled={!!busy}
+                      onClick={() => { if (confirm(`Archive ${p.project_code}? Its versions and runs stay readable.`)) void act(`arc-${p.project_id}`, async () => {
+                        await projectApi.archive(p.project_id); if (p.project_id === projectId) setScope(BUILTIN_PROJECT, undefined); }); }}><Archive size={14} /></Button>}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
           <div className="overflow-x-auto"><table className={TABLE}>
             <thead><tr><th>Code</th><th>Name</th><th>Data</th><th>Status</th><th>Datasets</th><th>Validation</th><th>Version</th><th>Latest run</th><th /></tr></thead>
             <tbody>
@@ -218,6 +270,7 @@ export function DataWorkspace() {
   return (
     <div className="space-y-4">
       <PageHeader title="Data Workspace" eyebrow={p ? `${p.project_code} · ${p.name}` : 'Project Studio'} />
+      <ActiveStepper />
       <ReadOnlyNote project={p} />
       <Card title="Templates and examples" icon={Download} subtitle={`HG-PDS v${catalogue.data?.schema_version ?? '1.0'} · kit root ${catalogue.data?.kit_root ?? ''}`}>
         <div className="grid gap-2 md:grid-cols-3">
@@ -355,6 +408,7 @@ export function DataValidation() {
           onClick={() => void act('freeze', async () => { const v = await projectApi.freeze(p.project_id); setScope(p.project_id, v.version_id); })}>
           <Lock size={14} />{busy === 'freeze' ? 'Freezing…' : 'Freeze version'}</Button>}
       </PageHeader>
+      <ActiveStepper />
       <ReadOnlyNote project={p} />
       <ErrorLine error={error} />
       <Card title="Six validation layers" icon={ShieldCheck} subtitle={report ? `Report ${fmtTime(report.created_at)} · ${report.ready ? 'ready to freeze' : 'not ready'}${stale ? ' · data changed since, re-run validation' : ''}` : 'No validation run yet'}>
@@ -433,6 +487,7 @@ export function TwinConfiguration() {
   return (
     <div className="space-y-4">
       <PageHeader title="Twin Configuration" eyebrow={p ? `${p.project_code} · ${p.name}` : 'Project Studio'} />
+      <ActiveStepper />
       <Card title="Versions" icon={Lock} subtitle="Frozen versions are immutable: data, approvals and the compiled engine bundle are fixed by hash.">
         {!p?.versions.length ? <Empty>No frozen version. Validate the project and freeze a version on Data Validation.</Empty> : (
           <table className={TABLE}><thead><tr><th>Version</th><th>Label</th><th>Bundle</th><th>Runs</th><th>By</th><th>Created</th><th /></tr></thead>
@@ -514,6 +569,7 @@ export function Jobs() {
   return (
     <div className="space-y-4">
       <PageHeader title="Simulation Jobs" eyebrow={project.data ? `${project.data.project_code} · ${project.data.name}` : 'Project Studio'} />
+      <ActiveStepper />
       {builtin && <p className="rounded-md border border-line bg-panel-2 px-3 py-2 text-sm text-ink-2">HG-001 runs execute directly from the run bar; jobs here are for project twins.</p>}
       {!builtin && (
         <Card title="New job" icon={Play} subtitle={versionId ? 'Runs against the active frozen version. Hourly simulation with water and energy conservation checks.' : 'Freeze a version first.'}>

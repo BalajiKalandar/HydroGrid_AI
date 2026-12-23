@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useMemo, useState, type ComponentType } from 'react';
+import { useAudioBridge } from './lib/audioBridge.ts';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Bot, ChevronDown, ChevronsLeft, ChevronsRight, Droplets, FolderKanban, Globe, LifeBuoy, ListChecks, Network, Scale, Settings2, ShieldCheck, Upload, Waves, Zap, type LucideIcon } from 'lucide-react';
@@ -90,6 +91,7 @@ function App() {
   const acks = useAcknowledgements(runId);
   const steps = useSteps(runId);
   useGlobalKeys(steps.data?.length ?? 0);
+  useAudioBridge();
   const [studioOpen, setStudioOpen] = useState(true);
   const unacked = (anomalies.data ?? []).filter(a => !acks.data?.some(k => k.anomaly_id === a.anomaly_id)).length;
   const alarmsByPhase = useMemo(() => {

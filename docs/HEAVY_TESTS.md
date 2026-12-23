@@ -210,3 +210,15 @@ These are logged during development and run after U11. During development, only 
     production build.
   - A project at another location flies to that location.
   - A project without a version or DEM does not crash.
+- **UI-T16, Project Studio and audio readiness:**
+  - Gallery cards for HG-001 (synthetic DEM thumbnail) and a project without a version (placeholder).
+  - A project with an uploaded DEM shows its own hillshade.
+  - Lifecycle ring and stepper match the table columns; the stepper navigates.
+  - Gallery/Table switch keeps duplicate, archive and open working.
+  - Switching project clears run, hour, asset, comparison, AI pending question and forecast mark.
+  - Audio controls are disabled with the explanation, and no audio element or AudioContext is created (check in
+    DevTools).
+  - Unit-test `useAudioBridge` with a fake sink:
+    - no `alarm.raised` on scrub or jump;
+    - one event per alarm during playback;
+    - `scope.change` on switching.

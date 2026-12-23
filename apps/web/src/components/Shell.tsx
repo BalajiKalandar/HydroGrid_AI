@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
+import { audioAvailable } from '../lib/audioEvents.ts';
 import { Clock, Command, CornerDownLeft, Expand, FolderKanban, Gauge, Hash, Keyboard, Moon, Pause, Play, Search, Settings, Shrink, SlidersHorizontal, Sun, Volume2, VolumeX, Zap, type LucideIcon } from 'lucide-react';
 import { useAnomalies, useAssets, useProjects, useReady, useRuns, useSteps } from '../api.ts';
 import { useApp, type ScreenId } from '../store.ts';
@@ -194,6 +195,31 @@ export function CommandPalette({ screens }: { screens: NavScreen[] }) {
 const SHORTCUTS: [string, string][] = [['Ctrl / ⌘ + K', 'Search and commands'], ['Space', 'Play / pause the timeline'], ['← →', 'Previous / next simulated hour'],
   ['Home / End', 'First / last hour'], ['?', 'This panel'], ['Esc', 'Close dialogs']];
 
+const AUDIO_CATEGORIES = ['Alarms (by severity)', 'Voice announcements', 'AI read-aloud', 'Rain and wind ambience', 'Water and spillway', 'Turbines and generators', 'Transformers', 'Pumps'];
+
+/**
+ * Audio control layout for the A0–A7 release. Every control is disabled while no audio engine is registered, and the
+ * reason is stated; audio stays muted until a future engine exists and the user explicitly enables it.
+ */
+function AudioControls() {
+  const available = audioAvailable();
+  return (
+    <div className="space-y-2">
+      <div className="flex items-start gap-2.5 rounded-lg border border-dashed border-line-strong p-3 text-xs text-ink-3">
+        <Volume2 size={15} className="mt-0.5 shrink-0" aria-hidden />
+        <span>{available ? 'Audio engine connected.' : 'Not available yet: Intelligent Audio (A0–A7) is a separate release. These controls show the planned layout and are disabled; no sound is played and nothing is recorded.'}</span>
+      </div>
+      <fieldset disabled={!available} className="space-y-1.5 opacity-60" aria-label="Audio settings (unavailable)">
+        <label className="flex items-center justify-between text-xs text-ink-2"><span className="font-medium">Master audio</span><input type="checkbox" checked={false} readOnly aria-label="Master audio (muted)" /></label>
+        <label className="flex items-center gap-2 text-xs text-ink-2"><span className="w-24">Master volume</span><input type="range" min={0} max={100} value={0} readOnly className="flex-1" aria-label="Master volume" /></label>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1">
+          {AUDIO_CATEGORIES.map(c => <label key={c} className="flex items-center gap-1.5 text-[11px] text-ink-3"><input type="checkbox" checked={false} readOnly />{c}</label>)}
+        </div>
+      </fieldset>
+    </div>
+  );
+}
+
 /** Settings and help: theme, motion, rendering quality, external basemap consent, audio placeholder, shortcuts, data honesty notes. */
 export function SettingsDrawer() {
   const { settings, setSettings } = useShell();
@@ -221,10 +247,7 @@ export function SettingsDrawer() {
           </label>
         </Section>
         <Section title="Audio">
-          <div className="flex items-start gap-2.5 rounded-lg border border-dashed border-line-strong p-3 text-xs text-ink-3">
-            <Volume2 size={15} className="mt-0.5 shrink-0" aria-hidden />
-            <span>Intelligent Audio (alarm tones, narration, ambience) is a separate release (A0–A7). The control and event interface are in place; no sound is played in this version.</span>
-          </div>
+          <AudioControls />
         </Section>
         <Section title="Keyboard shortcuts">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">{SHORTCUTS.map(([k, v]) => [<dt key={k}><Kbd>{k}</Kbd></dt>, <dd key={`${k}d`} className="text-ink-2">{v}</dd>])}</dl>

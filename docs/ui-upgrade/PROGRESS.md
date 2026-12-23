@@ -207,3 +207,30 @@ creative direction.
   - No playback and no sink. The orb emits `ai.state`, and read-aloud emits `speech.request` only once a sink exists.
 - **Observed (backend, not changed):** "Give me an overview of this run" was routed to `knowledge` with a run
   selected, so the answer said that no run data was available. Logged in KNOWN_ISSUES at U11.
+
+## U7: Project Studio redesign and audio readiness (done)
+
+- **Projects gallery** (default; the table stays available through the Gallery/Table switch):
+  - Each card shows a thumbnail from that project's own latest-version DEM (`/api/versions/:id/terrain`, the same
+    cache key as `useTerrain`).
+  - Without a DEM it shows an honest "no frozen version" or "no DEM in this version" placeholder. HG-001 data is
+    never used for another project.
+  - A lifecycle ring counts the stages complete: data, validated, frozen version, simulated. Stages come only from the
+    project list fields.
+  - The existing open, duplicate and archive actions and their confirmations are unchanged.
+- **Lifecycle stepper** (`StudioStepper`) on Data Workspace, Data Validation, Twin Configuration and Simulation Jobs.
+  Each step opens its screen. It uses the project list record; the detail record has no latest version or run.
+- **Unchanged:** the five Studio screens, immutable versions, job progress and cancellation, HTML/CSV reports, upload
+  rejection details, approved assumptions, and scope clearing on project or version change (store `setScope`, which
+  now also clears `forecastMark`).
+- **Audio readiness** (no playback, no audio dependency):
+  - Settings → Audio shows the planned layout: master toggle, master volume, 8 categories. All controls are disabled
+    while no audio engine is registered, with an explicit "not available yet" explanation. Audio stays muted.
+  - `lib/audioEvents.ts` events: `scope.change`, `timeline.step`, `timeline.play`, `alarm.raised` (detector alarms at
+    their **detection** hour only), `alarm.acknowledged`, `ui.navigate`, `ui.toggle`, `intro.stage`, `ai.state`,
+    `speech.request`.
+  - `lib/audioBridge.ts` (`useAudioBridge`, mounted in the shell):
+    - emits `scope.change` on project, version or run switch, so a future engine can stop stale loops;
+    - emits `alarm.raised` only on a forward single-hour advance during playback, at most once per alarm per run.
+      Scrubbing or jumping never replays historical alarms.
+    - Visual alarms do not depend on it.

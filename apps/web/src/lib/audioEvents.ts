@@ -7,8 +7,12 @@ export type AiState = 'idle' | 'processing' | 'answered' | 'error' | 'unavailabl
 export type AudioEvent =
   | { type: 'ui.navigate'; screen: string }
   | { type: 'ui.toggle'; control: string; on: boolean }
+  | { type: 'scope.change'; project_id: string; version_id: string | null; run_id: string | null }
   | { type: 'timeline.step'; step: number; playing: boolean }
-  | { type: 'alarm.raised'; severity: 'info' | 'warning' | 'critical'; asset_code: string; category: string }
+  | { type: 'timeline.play'; playing: boolean }
+  /** Detector alarm at its detection hour (observable evidence only; never injected ground truth). */
+  | { type: 'alarm.raised'; severity: 'minor' | 'moderate' | 'major' | 'critical'; asset_code: string; category: string }
+  | { type: 'alarm.acknowledged'; anomaly_id: string }
   | { type: 'intro.stage'; stage: string }
   | { type: 'ai.state'; state: AiState }
   /** Read-aloud request for an assistant answer. Reserved for A0–A7: nothing speaks today. */
