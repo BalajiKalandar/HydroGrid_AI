@@ -25,6 +25,18 @@ The full rules are in [specifications/INTELLIGENT_AUDIO_SPECIFICATION.md](specif
 5. In **Central AI**, use **Read aloud** on an answer (stop, pause and resume are there too). The orb shows *Reading answer aloud* while the voice speaks.
 6. **Mute all** (or **M**) stops every sound and voice immediately.
 
+**Intro soundtrack.** The 3D intro opens on a title card. **Begin with sound** enables audio (that click is the
+gesture browsers require) and plays an original generated score, `lib/audio/introScore.ts`:
+- an evolving pad and sub bass, one chord per chapter, resolving to D major at the end;
+- wind, rain with thunder on the lightning flashes, river and penstock rush;
+- turbine spin-up and electrical shimmer and crackle;
+- a "life" arpeggio as water reaches the farms and town, and a pump heartbeat on the return;
+- booms between chapters and risers into the reveals.
+
+It follows the story clock, so pause, chapter jumps and Skip stay in sync. *Begin silently* or doing nothing keeps the
+intro silent; the **Sound** button turns the score on or off at any time. Audio stays enabled after the intro, as with
+the header control.
+
 Every alarm and state stays on screen with audio off. Equipment sounds are illustrative textures, not recordings or
 measurements.
 
@@ -59,6 +71,7 @@ measurements.
     - `manager.ts`: engine, mixer and scheduler.
     - `alarmPolicy.ts`, `mixPlan.ts`, `snapshot.ts`, `spatial.ts`, `speakable.ts`, `announce.ts`, `prefs.ts`: pure logic, tested.
     - `synth.ts`, `patterns.ts`: procedural sounds.
+    - `introScore.ts`: the intro soundtrack, started through `AudioManager.startIntroScore()`.
     - `speech.ts`, `runtime.ts`: speech and status stores.
   - `lib/audioBridge.ts` feeds the engine.
   - UI:

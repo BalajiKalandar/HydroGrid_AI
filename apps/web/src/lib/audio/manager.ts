@@ -18,6 +18,7 @@ import { audioPrefs, useAudioPrefs, useAudioRuntime } from './runtime.ts';
 import type { AcousticSnapshot } from './snapshot.ts';
 import { speakable } from './speakable.ts';
 import { SpeechManager } from './speech.ts';
+import { IntroScore } from './introScore.ts';
 import { createLoop, makeNoise, playNotes, thunder, type LoopVoice, type Note, type NoiseBank } from './synth.ts';
 
 interface Loop { plan: PlannedLoop; voice: LoopVoice; out: GainNode; pan: StereoPannerNode }
@@ -53,11 +54,12 @@ export class AudioManager implements AudioSink {
   private enabled = false;
   private scopeGen = 0;
   private cleanup: (() => void)[] = [];
+  private introScore: IntroScore | null = null;
   readonly speech = new SpeechManager();
 
   constructor(private createContext: () => AudioContext = () => new (window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)()) {
     if (typeof document !== 'undefined') {
-      const onVis = () => { this.hidden = document.hidden; if (this.hidden) this.speech.cancelAll(); this.refreshLoops(); };
+      const onVis = () => { this.hidden = document.hidden; if (this.hidden) this.speech.cancelAll(); this.introScore?.setHidden(this.hidden); this.refreshLoops(); };
       document.addEventListener('visibilitychange', onVis);
       this.cleanup.push(() => document.removeEventListener('visibilitychange', onVis));
     }
@@ -150,8 +152,24 @@ export class AudioManager implements AudioSink {
     this.pending.clear();
     if (this.repeatTimer !== null) { clearInterval(this.repeatTimer); this.repeatTimer = null; }
     this.stopThunder();
+    this.stopIntroScore(fade);
     useAudioRuntime.getState().set({ loops: 0, transients: 0 });
   }
+
+  // ---------------------------------------------------------------- intro score
+  /**
+   * Start the cinematic intro soundtrack (lib/audio/introScore.ts) on the master bus. Only after `enable()` from a
+   * user gesture; returns null while audio is off. The caller drives it with `update(t, playing)`.
+   */
+  startIntroScore(): IntroScore | null {
+    if (!this.enabled || !this.ctx || !this.master || !this.noise) return null;
+    this.introScore?.stop(0.3);
+    this.introScore = new IntroScore(this.ctx, this.master, this.noise);
+    this.introScore.setHidden(this.hidden);
+    return this.introScore;
+  }
+  stopIntroScore(fade = 1.2) { this.introScore?.stop(fade); this.introScore = null; }
+  get introScoreRunning() { return this.introScore !== null; }
 
   // ---------------------------------------------------------------- continuous loops
   private refreshLoops() {

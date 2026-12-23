@@ -90,8 +90,10 @@ function App() {
   const { screen, setScreen, navCollapsed, toggleNav, runId, step } = useApp();
   const setSettings = useShell(s => s.setSettings);
   const introReplay = useShell(s => s.intro), setIntro = useShell(s => s.setIntro);
-  const introSeen = usePrefs(s => s.introSeen), setPrefs = usePrefs(s => s.set);
-  const showIntro = introReplay || !introSeen;
+  const setPrefs = usePrefs(s => s.set);
+  // Decided once per page load: always on the first visit, then only if the user chose "every reload" in Settings.
+  const [bootIntro, setBootIntro] = useState(() => { const p = usePrefs.getState(); return !p.introSeen || p.introEveryLoad; });
+  const showIntro = introReplay || bootIntro;
   const anomalies = useAnomalies(runId);
   const acks = useAcknowledgements(runId);
   const steps = useSteps(runId);
@@ -168,7 +170,7 @@ function App() {
       <SettingsDrawer />
       <PresentationMode />
       <FpsMeter />
-      {showIntro && <Suspense fallback={null}><Intro onDone={() => { setIntro(false); setPrefs({ introSeen: true }); }} /></Suspense>}
+      {showIntro && <Suspense fallback={null}><Intro onDone={() => { setIntro(false); setBootIntro(false); setPrefs({ introSeen: true }); }} /></Suspense>}
     </div>
   );
 }

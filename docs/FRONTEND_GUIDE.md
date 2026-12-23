@@ -127,8 +127,20 @@ Notes on the checks:
 - **Visual identity (U12).** Graphite surfaces with an indigo signal accent (`--color-accent`); blue stays for water and
   amber for energy, never for chrome. 3D terrain is a pale "survey model" (contours every round number of metres,
   graphite cut faces, indigo cut line, 1 km floor grid); sections are drawing-office style (hatching, ▽ level, dashed
-  limits). The intro is the closed water–energy loop (`components/Intro.tsx`), not a globe fly-in. Keep new screens in
-  this language rather than copying third-party demos.
+  limits). The intro tells the closed water–energy loop, not a globe fly-in. Keep new screens in this language rather
+  than copying third-party demos.
+- **Intro (3D story).**
+  - `components/Intro.tsx` shows a title card ("Begin with sound" / "Begin silently"; it begins silently after 8 s),
+    then the 3D story in `components/intro/IntroWorld.tsx` (lazy chunk): clouds → rain on the catchment → runoff to
+    the upper reservoir → hydro and floating solar → substation → municipal, industrial and agricultural supply →
+    return pumping → overview.
+  - The storyboard, camera keys and shared animation levels are in `lib/introStory.ts` (tested). The diorama is
+    illustrative and not to scale; the counts shown (subcatchments, units, PV blocks, pumps) come from the registry.
+  - The first visit always plays it. Afterwards **Settings → Introduction → Play the 3D intro on every reload**
+    (`prefs.introEveryLoad`, off by default) decides; *Replay intro now* is always available.
+  - Reduced motion, no WebGL or a render error falls back to the 2D loop (`components/IntroLoop.tsx`).
+  - Hooks: `[data-intro="3d"]`, `[data-intro-chapter]`, `[data-intro-card]`, `[aria-label="Intro chapters"]`,
+    `[data-setting="intro-every-load"]`.
 - **Intelligent Audio (A0–A7).** The rules are in [AUDIO_GUIDE.md](AUDIO_GUIDE.md) and the
   [specification](specifications/INTELLIGENT_AUDIO_SPECIFICATION.md).
   - Producers emit typed events through `lib/audioEvents.ts`; `lib/audioBridge.ts` feeds the single engine in

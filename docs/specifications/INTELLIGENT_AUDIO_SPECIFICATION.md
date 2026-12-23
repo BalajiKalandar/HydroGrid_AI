@@ -42,7 +42,8 @@ evidence. It is not an engineering sensor and not a certified industrial alarm s
 | AI answered / error | Central AI request result (`ai.state`) | n/a | none | notifications | State change | no |
 | Read aloud | Displayed `answer` text of the selected answer (`speech.request`) | answer | "no permitted voice" | voice | User click | no |
 | Narration | The presentation chapter's own computed facts (same as the caption) | chapter | Skipped when the run is missing | voice | Chapter data loaded | no |
-| Intro cues | `intro.stage` (store, generate, transmit, supply, ready) | n/a | n/a | notifications | Stage change while enabled | no |
+| Intro cues | `intro.stage` (store, generate, transmit, supply, ready) | n/a | n/a | notifications | Stage change while enabled and the intro score is not playing | no |
+| Intro score | Story clock of the 3D intro (`lib/introStory.ts` levels) | n/a | n/a | master (explicit "Begin with sound" / Sound button) | Intro running with sound on | no |
 
 Not sonified:
 - injected scenario events (`active_events` truth);

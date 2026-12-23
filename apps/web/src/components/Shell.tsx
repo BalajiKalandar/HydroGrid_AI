@@ -139,7 +139,7 @@ export function CommandPalette({ screens }: { screens: NavScreen[] }) {
       { id: 'cmd:motion', group: 'Commands', label: prefs.motion === 'reduced' ? 'Allow motion' : 'Reduce motion', icon: Zap, run: () => prefs.set({ motion: prefs.motion === 'reduced' ? 'system' : 'reduced' }), keywords: 'animation accessibility' },
       { id: 'cmd:present', group: 'Commands', label: 'Start presentation mode', icon: PresentIcon, run: () => usePresentation.getState().set(true), keywords: 'jury demo tour guided' },
       { id: 'cmd:fps', group: 'Commands', label: 'Toggle performance meter (FPS)', icon: Gauge, run: () => useFps.getState().toggle(), keywords: 'fps frame rate performance' },
-      { id: 'cmd:intro', group: 'Commands', label: 'Replay cinematic intro', icon: Play, run: () => useShell.getState().setIntro(true), keywords: 'introduction globe tour' },
+      { id: 'cmd:intro', group: 'Commands', label: 'Replay cinematic intro', icon: Play, run: () => useShell.getState().setIntro(true), keywords: 'introduction 3d story rain catchment tour' },
       { id: 'cmd:settings', group: 'Commands', label: 'Settings, quality and help', icon: SlidersHorizontal, run: () => setSettings(true), keywords: 'preferences keyboard shortcuts' },
       { id: 'cmd:nav', group: 'Commands', label: app.navCollapsed ? 'Expand navigation' : 'Collapse navigation', icon: Command, run: () => app.toggleNav() },
     );
@@ -224,8 +224,13 @@ export function SettingsDrawer() {
           <p className="mt-1.5 text-xs text-ink-3">{QUALITIES.find(q => q.id === prefs.quality)?.hint}.</p>
           <PerfToggle /></Section>
         <Section title="Introduction">
-          <button className="rounded-lg border border-line-strong px-3 py-1.5 text-xs text-ink-2 hover:border-accent hover:text-ink" onClick={() => { close(); useShell.getState().setIntro(true); }}>Replay cinematic intro</button>
-          <p className="mt-1.5 text-xs text-ink-3">Shown once on first visit; it never blocks the workspace (Skip, Esc or Enter).</p>
+          <label className="flex items-start gap-2.5 text-ink-2" data-setting="intro-every-load">
+            <input type="checkbox" className="mt-1" checked={prefs.introEveryLoad} onChange={e => prefs.set({ introEveryLoad: e.target.checked })} />
+            <span>Play the 3D intro on every reload
+              <span className="block text-xs text-ink-3">The first visit always plays it. Off: later reloads open the workspace directly.</span></span>
+          </label>
+          <button className="mt-2 rounded-lg border border-line-strong px-3 py-1.5 text-xs text-ink-2 hover:border-accent hover:text-ink" onClick={() => { close(); useShell.getState().setIntro(true); }}>Replay intro now</button>
+          <p className="mt-1.5 text-xs text-ink-3">About 23 s: rain on the catchment → reservoirs → hydro and solar → substation → towns, industry and farms → return pumping. Never blocks the workspace (Skip, Esc or Enter). Reduced motion shows the 2D loop instead.</p>
         </Section>
         <Section title="Map tiles">
           <label className="flex items-start gap-2.5 text-ink-2">

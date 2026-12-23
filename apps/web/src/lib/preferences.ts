@@ -25,6 +25,8 @@ interface Prefs {
   quality: Quality;
   /** The cinematic introduction has been seen (it is then skipped on load; replay from the menu). */
   introSeen: boolean;
+  /** Play the intro on every page load. The first visit always plays it (introSeen false); afterwards the user decides. */
+  introEveryLoad: boolean;
   /** Selected GIS basemap id (lib/basemaps.ts). */
   basemap: string;
   /** Explicit consent to request external basemap tiles (tile requests reveal the viewed area to the provider). */
@@ -33,7 +35,7 @@ interface Prefs {
 }
 
 const KEY = 'hydrogrid.prefs';
-const DEFAULTS = { theme: 'cinematic' as Theme, motion: 'system' as MotionPref, quality: 'high' as Quality, introSeen: false, basemap: 'engineering', externalMaps: false };
+const DEFAULTS = { theme: 'cinematic' as Theme, motion: 'system' as MotionPref, quality: 'high' as Quality, introSeen: false, introEveryLoad: false, basemap: 'engineering', externalMaps: false };
 
 function load(): typeof DEFAULTS {
   try { return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<typeof DEFAULTS>) }; } catch { return DEFAULTS; }
