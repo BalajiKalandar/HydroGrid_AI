@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Scene-wide context: which asset is selected, which have active detector alarms, and how to pick one. */
-export interface TwinCtx { selected?: string; alarms: Set<string>; pick: (code: string) => void; hover: (code?: string) => void; hovered?: string; particles?: number; reduced?: boolean }
+export interface TwinCtx { selected?: string; alarms: Set<string>; pick: (code: string) => void; hover: (code?: string) => void; hovered?: string; particles?: number; reduced?: boolean;
+  /** Show the floating state tags (toolbar toggle). */ labels?: boolean;
+  /** Fly the camera to a world-space point (double-click on a component). */ focusOn?: (point: THREE.Vector3) => void }
 export const TwinContext = createContext<TwinCtx>({ alarms: new Set(), pick: () => {}, hover: () => {} });
 export const useTwin = () => useContext(TwinContext);
 
@@ -40,6 +42,7 @@ export function Pickable({ code, size, position, children }: { code: string; siz
   return (
     <group position={position}
       onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); t.pick(code); }}
+      onDoubleClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); t.pick(code); t.focusOn?.(e.point.clone()); }}
       onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); t.hover(code); document.body.style.cursor = 'pointer'; }}
       onPointerOut={() => { t.hover(undefined); document.body.style.cursor = 'default'; }}>
       {children}
@@ -78,7 +81,7 @@ export function FlowParticles({ path, level, color, count = 28, size = 0.18 }: {
     mesh.current.instanceMatrix.needsUpdate = true;
   });
   return (
-    <instancedMesh ref={mesh} args={[undefined, undefined, n]} visible={level > 0} frustumCulled={false}>
+    <instancedMesh ref={mesh} args={[undefined, undefined, n]} visible={level > 0 && t.particles !== 0} frustumCulled={false}>
       <sphereGeometry args={[size, 10, 8]} />
       <meshBasicMaterial color={color} toneMapped={false} />
     </instancedMesh>
@@ -156,8 +159,10 @@ function labelTexture(title: string, value: string | undefined, tone: 'default' 
 }
 
 export function Tag({ position, title, value, tone = 'default', anchor }: { position: [number, number, number]; title: string; value?: string; tone?: 'default' | 'alarm' | 'muted'; anchor?: [number, number, number] }) {
+  const t = useTwin();
   const texture = useMemo(() => labelTexture(title, value, tone), [title, value, tone]);
   useEffect(() => () => texture.dispose(), [texture]);
+  if (t.labels === false && tone !== 'alarm') return null;
   const image = texture.image as HTMLCanvasElement;
   // Constant on-screen size (sizeAttenuation off): height in view units at distance 1 (fov 38° ≈ 0.69 of the view).
   const height = value ? 0.05 : 0.03;

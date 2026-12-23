@@ -323,3 +323,27 @@ Still to run:
   - Mobile width.
   - Firefox or Edge in addition to Chrome.
   - Record Safari, iOS and Android as untested if unavailable.
+
+## Engineering twin tools (2026-12-23, pending)
+
+Toolbar on every twin:
+- fullscreen;
+- Iso, Front, Side and Top views;
+- labels and flow toggles;
+- per-twin audio (enable, then sample the selected component);
+- PNG export.
+
+Also:
+- run-long loading strip with seek;
+- double-click focus;
+- tuned orbit, pan and zoom, pan bounds and keyboard control.
+
+Done: tsc, and a headless Chrome check of the substation twin (views, labels, a strip click seeking to hour 21, no console errors).
+
+Still to run:
+- Fullscreen in a real browser for all four twins, including the asset-panel popup.
+- Keyboard-only use of the twin.
+- Touch orbit and pan on a tablet.
+- PNG export with bloom on Ultra.
+- Strip values against the Operations KPIs for HG-001 and HG-003.
+- Re-run H4.

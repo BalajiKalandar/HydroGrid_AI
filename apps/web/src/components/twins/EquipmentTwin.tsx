@@ -1,9 +1,9 @@
-import { Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
-import { Camera, Orbit, RotateCcw } from 'lucide-react';
+import { Camera, ImageDown, Maximize, Minimize, Orbit, RotateCcw, Tags, Volume2, VolumeX, Waves } from 'lucide-react';
 import { renderBudget, usePrefs } from '../../lib/preferences.ts';
 import { imageUrl, useAnomalies, useAssets, useInspection, useObservations, useSourceIds } from '../../api.ts';
 import { useApp } from '../../store.ts';
@@ -20,6 +20,9 @@ import { SolarScene } from './SolarScene.tsx';
 import { SubstationScene } from './SubstationScene.tsx';
 import { PumpingScene } from './PumpingScene.tsx';
 import { SpatialAudio } from '../SpatialAudio.tsx';
+import { getAudioManager } from '../../lib/audio/manager.ts';
+import { useAudioRuntime } from '../../lib/audio/runtime.ts';
+import { CameraFly, LoadStrip, PAN_BOUNDS, Snapshot, ToolButton, viewGoal, VIEWS, type FlyGoal, type ViewId } from './TwinTools.tsx';
 
 /** Representative positions of audible equipment in each twin scene (scene units, not metres) for spatial audio. */
 const AUDIO_SOURCES: Record<TwinKind, { code: string; position: [number, number, number] }[]> = {
@@ -75,7 +78,7 @@ function Studio() {
 /**
  * Engineering digital twin of one equipment group. Representative geometry (not to scale); every state
  * shown comes from the selected engine step, registry ratings, simulated sensor observations or detector
- * alarms. Clicking a component selects that registry asset on every screen.
+ * alarms. Clicking a component selects that registry asset on every screen; double-clicking flies to it.
  */
 export default function EquipmentTwin({ kind, step, height = 420, panel = true }: { kind: TwinKind; step: Step; height?: number; panel?: boolean }) {
   const { assetId, setAsset, runId, step: hour } = useApp();
@@ -84,9 +87,17 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const [hovered, setHovered] = useState<string>();
   const [orbit, setOrbit] = useState(false);
+  const [labels, setLabels] = useState(true);
+  const [flow, setFlow] = useState(true);
+  const [view, setView] = useState<ViewId | undefined>('iso');
+  const [full, setFull] = useState(false);
+  const [note, setNote] = useState<string>();
+  const fly = useRef<FlyGoal | null>(null);
+  const snap = useRef<(() => string) | null>(null);
   const quality = usePrefs(p => p.quality);
   const budget = renderBudget(quality);
   const ids = useSourceIds();
+  const audio = useAudioRuntime(s => s.status);
   const byCode = useMemo(() => new Map((assets.data?.features ?? []).map(f => [f.properties.asset_code, f])), [assets.data]);
   const design = useMemo<Design>(() => Object.fromEntries((assets.data?.features ?? []).map(f => [f.properties.asset_code, f.properties.design_parameters])), [assets.data]);
   const selectedCode = (assets.data?.features ?? []).find(f => f.id === assetId)?.properties.asset_code;
@@ -96,57 +107,138 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   const focus = selectedCode && codes.includes(selectedCode) ? selectedCode : codes.find(c => /TRB|FPV001|TRF001|PMP001/.test(c))!;
 
   const cam = CAMERA[kind];
+  const wrap = useRef<HTMLDivElement>(null);
   // Animate only while visible; reduced motion renders on demand (orbiting and state changes still redraw).
   const frame = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(frame);
   const reducedMotion = useReducedMotion();
   const frameloop = !onScreen ? 'never' : reducedMotion ? 'demand' : 'always';
-  const ctx = useMemo(() => ({ selected: selectedCode, alarms, hovered, hover: setHovered, particles: budget.particles, reduced: reducedMotion,
+  const goTo = useCallback((v: ViewId) => { fly.current = viewGoal(v, cam); setView(v); }, [cam]);
+  const focusOn = useCallback((p: THREE.Vector3) => {
+    const c = controls.current;
+    if (!c) return;
+    const dir = c.object.position.clone().sub(c.target).normalize();
+    const target = p.clone().clamp(PAN_BOUNDS[kind].min, PAN_BOUNDS[kind].max);
+    fly.current = { target, position: target.clone().add(dir.multiplyScalar(14)) };
+    setView(undefined);
+  }, [kind]);
+  const ctx = useMemo(() => ({ selected: selectedCode, alarms, hovered, hover: setHovered, particles: flow ? budget.particles : 0, reduced: reducedMotion, labels, focusOn,
     pick: (code: string) => { const id = byCode.get(code)?.id; if (id) setAsset(id); } }),
-  [selectedCode, alarms, hovered, byCode, setAsset, budget.particles, reducedMotion]);
+  [selectedCode, alarms, hovered, byCode, setAsset, budget.particles, reducedMotion, labels, flow, focusOn]);
+
+  useEffect(() => {
+    const on = () => setFull(document.fullscreenElement === wrap.current);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(undefined), 4500); return () => clearTimeout(t); }, [note]);
+  // Arrow keys pan the view while the canvas has focus.
+  useEffect(() => { const c = controls.current; if (c && frame.current) c.listenToKeyEvents(frame.current); return () => c?.stopListenToKeyEvents(); }, []);
+
+  const toggleFull = () => (document.fullscreenElement ? void document.exitFullscreen() : void wrap.current?.requestFullscreen?.().catch(() => setNote('Fullscreen is not available in this browser.')));
+  const reset = () => goTo('iso');
+  const listen = async () => {
+    const m = getAudioManager();
+    if (audio !== 'enabled') {
+      await m.enable();
+      setNote(useAudioRuntime.getState().status === 'enabled' ? 'Audio on · the mix now follows this twin camera. Press again to hear the selected component.' : 'The browser blocked audio; try again or check site sound settings.');
+      return;
+    }
+    const r = m.audition(focus);
+    setNote(r === 'playing' ? `${ids[focus] ?? focus}: 4 s illustrative sample of this hour (not a recording or measurement).` : r === 'idle' ? `${ids[focus] ?? focus} is not operating this hour: silent.`
+      : r === 'none' ? 'No operating sound is modelled for this component.' : 'Enable audio first.');
+  };
+  const save = () => {
+    const url = snap.current?.();
+    if (!url) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `hydrogrid-${kind}-twin-hour-${hour + 1}.png`;
+    a.click();
+    setNote('Image saved (representative geometry, not to scale).');
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.target !== frame.current || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    const v = VIEWS.find(x => x.key === k);
+    if (v) goTo(v.id);
+    else if (k === 'f') toggleFull();
+    else if (k === 'r') reset();
+    else if (k === 'l') setLabels(x => !x);
+    else if (k === 'o' && !reducedMotion) setOrbit(x => !x);
+    else return;
+    e.preventDefault();
+  };
+  const bounds = PAN_BOUNDS[kind];
+
   const scene = kind === 'hydro' ? <HydroScene s={hydroState(step, design)} /> : kind === 'solar' ? <SolarScene s={solarState(step, design)} />
     : kind === 'substation' ? <SubstationScene s={substationState(step, design)} /> : <PumpingScene s={pumpingState(step, design)} />;
   return (
-    <div className={`grid gap-3 ${panel ? 'xl:grid-cols-[1fr_300px]' : ''}`}>
-      <div ref={frame} className="relative overflow-hidden rounded-md border border-line" style={{ height, background: 'radial-gradient(120% 100% at 50% 0%, #20242b, #0b0c0f 70%)' }} data-twin={kind} data-frameloop={frameloop}>
-        <Canvas frameloop={frameloop} shadows={budget.shadows} dpr={budget.dpr} gl={{ antialias: budget.antialias, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
-          camera={{ position: cam.position, fov: 38 }} onPointerMissed={() => setHovered(undefined)} aria-label={`${TWIN_TITLE[kind]} 3D view`}>
-          <fog attach="fog" args={['#0d0f12', 70, 150]} />
-          <hemisphereLight args={['#cfd8ea', '#1a1712', budget.env ? 0.45 : 0.95]} />
-          <directionalLight position={[18, 26, 14]} intensity={1.6} color="#fff3e0" castShadow={budget.shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03}
-            shadow-camera-left={-32} shadow-camera-right={32} shadow-camera-top={32} shadow-camera-bottom={-32} />
-          <directionalLight position={[-20, 10, -18]} intensity={0.6} color="#8ea2ff" />
-          {budget.env && <Studio />}
-          <TwinContext.Provider value={ctx}>
-            <SpatialAudio owner="twin" sources={AUDIO_SOURCES[kind]} refDistance={12} maxDistance={90}>
-              <Suspense fallback={null}>{scene}</Suspense>
-            </SpatialAudio>
-          </TwinContext.Provider>
-          {budget.env && <ContactShadows position={[0, 0.02, 3]} scale={70} opacity={0.45} blur={2.2} far={14} resolution={512} frames={1} color="#000000" />}
-          <OrbitControls ref={controls} target={cam.target} enableDamping maxPolarAngle={Math.PI / 2.1} minDistance={8} maxDistance={90} makeDefault autoRotate={orbit && !reducedMotion} autoRotateSpeed={0.45} />
-          <CameraRig to={cam.position} target={cam.target} reduced={reducedMotion} controls={controls} />
-          {budget.bloom && !reducedMotion && <EffectComposer multisampling={0}><Bloom intensity={0.55} luminanceThreshold={0.82} luminanceSmoothing={0.2} mipmapBlur /><Vignette offset={0.3} darkness={0.55} /></EffectComposer>}
-        </Canvas>
-        <div className="pointer-events-none absolute left-2 top-2 flex flex-wrap gap-1">
-          <Badge>{TWIN_TITLE[kind]}</Badge>
-          {active.length > 0 && <Badge tone="red">{active.length} active alarm{active.length > 1 ? 's' : ''}</Badge>}
+    <div ref={wrap} className={full ? 'flex h-full flex-col gap-3 overflow-hidden bg-canvas p-3' : 'space-y-2'} data-twin-wrap={kind}>
+      <div className={`grid min-h-0 gap-3 ${full ? 'flex-1 grid-cols-[1fr_320px]' : panel ? 'xl:grid-cols-[1fr_300px]' : ''}`}>
+        <div ref={frame} tabIndex={0} onKeyDown={onKey} aria-label={`${TWIN_TITLE[kind]} 3D view. Drag to orbit, right-drag or arrow keys to pan, scroll to zoom. Keys 1 to 4 views, F fullscreen, L labels, O orbit, R reset.`}
+          className="relative overflow-hidden rounded-md border border-line outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          style={{ height: full ? '100%' : height, background: 'radial-gradient(120% 100% at 50% 0%, #20242b, #0b0c0f 70%)' }} data-twin={kind} data-frameloop={frameloop}>
+          <Canvas frameloop={frameloop} shadows={budget.shadows} dpr={budget.dpr} gl={{ antialias: budget.antialias, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+            camera={{ position: cam.position, fov: 38 }} onPointerMissed={() => setHovered(undefined)} aria-label={`${TWIN_TITLE[kind]} 3D view`}>
+            <fog attach="fog" args={['#0d0f12', 70, 150]} />
+            <hemisphereLight args={['#cfd8ea', '#1a1712', budget.env ? 0.45 : 0.95]} />
+            <directionalLight position={[18, 26, 14]} intensity={1.6} color="#fff3e0" castShadow={budget.shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03}
+              shadow-camera-left={-32} shadow-camera-right={32} shadow-camera-top={32} shadow-camera-bottom={-32} />
+            <directionalLight position={[-20, 10, -18]} intensity={0.6} color="#8ea2ff" />
+            {budget.env && <Studio />}
+            <TwinContext.Provider value={ctx}>
+              <SpatialAudio owner="twin" sources={AUDIO_SOURCES[kind]} refDistance={12} maxDistance={90}>
+                <Suspense fallback={null}>{scene}</Suspense>
+              </SpatialAudio>
+            </TwinContext.Provider>
+            {budget.env && <ContactShadows position={[0, 0.02, 3]} scale={70} opacity={0.45} blur={2.2} far={14} resolution={512} frames={1} color="#000000" />}
+            <OrbitControls ref={controls} target={cam.target} makeDefault
+              enableDamping dampingFactor={0.075} rotateSpeed={0.55} panSpeed={0.75} zoomSpeed={0.85} keyPanSpeed={14}
+              screenSpacePanning zoomToCursor minDistance={6} maxDistance={95} minPolarAngle={0.02} maxPolarAngle={Math.PI / 2.08}
+              autoRotate={orbit && !reducedMotion} autoRotateSpeed={0.45}
+              onStart={() => { fly.current = null; setView(undefined); }}
+              onChange={e => { const t = e?.target.target; if (t && !bounds.containsPoint(t)) t.clamp(bounds.min, bounds.max); }} />
+            <CameraRig to={cam.position} target={cam.target} reduced={reducedMotion} controls={controls} />
+            <CameraFly goal={fly} controls={controls} reduced={reducedMotion} />
+            <Snapshot api={snap} />
+            {budget.bloom && !reducedMotion && <EffectComposer multisampling={0}><Bloom intensity={0.55} luminanceThreshold={0.82} luminanceSmoothing={0.2} mipmapBlur /><Vignette offset={0.3} darkness={0.55} /></EffectComposer>}
+          </Canvas>
+          <div className="pointer-events-none absolute left-2 top-2 flex flex-wrap gap-1">
+            <Badge>{TWIN_TITLE[kind]}</Badge>
+            {active.length > 0 && <Badge tone="red">{active.length} active alarm{active.length > 1 ? 's' : ''}</Badge>}
+            {full && <Badge>hour {hour + 1}</Badge>}
+          </div>
+          <div className="absolute right-2 top-2 flex flex-col items-end gap-1">
+            <div className="flex gap-1" role="toolbar" aria-label="3D twin tools">
+              <ToolButton label={audio === 'enabled' ? 'Listen to the selected component' : 'Enable audio for this twin'} pressed={audio === 'enabled'} onClick={() => void listen()}>
+                {audio === 'enabled' ? <Volume2 size={13} /> : <VolumeX size={13} />}
+              </ToolButton>
+              <ToolButton label="Labels" title="Show or hide state labels (L)" pressed={labels} onClick={() => setLabels(!labels)}><Tags size={13} /></ToolButton>
+              <ToolButton label="Flow animation" title="Show or hide flow particles" pressed={flow} onClick={() => setFlow(!flow)}><Waves size={13} /></ToolButton>
+              <ToolButton label="Auto orbit" title="Slow auto orbit (O)" pressed={orbit} disabled={reducedMotion} onClick={() => setOrbit(!orbit)}><Orbit size={13} /></ToolButton>
+              <ToolButton label="Save image" title="Save this view as PNG" onClick={save}><ImageDown size={13} /></ToolButton>
+              <ToolButton label="Reset 3D view" title="Reset view (R)" onClick={reset}><RotateCcw size={13} /></ToolButton>
+              <ToolButton label={full ? 'Exit fullscreen' : 'Fullscreen'} title={full ? 'Exit fullscreen (F or Esc)' : 'Fullscreen (F)'} pressed={full} onClick={toggleFull}>
+                {full ? <Minimize size={13} /> : <Maximize size={13} />}
+              </ToolButton>
+            </div>
+            <div className="flex overflow-hidden rounded-md border border-line-strong bg-panel/90 text-[10px] backdrop-blur" role="group" aria-label="Camera views">
+              {VIEWS.map(v => (
+                <button key={v.id} type="button" onClick={() => goTo(v.id)} aria-pressed={view === v.id} title={`${v.label} view (${v.key})`}
+                  className={`px-2 py-1 ${view === v.id ? 'bg-accent/20 text-accent' : 'text-ink-2 hover:text-ink'}`}>{v.label}</button>
+              ))}
+            </div>
+          </div>
+          {note && <div className="pointer-events-none absolute left-1/2 top-12 max-w-[80%] -translate-x-1/2 rounded-md border border-line-strong bg-panel/95 px-3 py-1.5 text-[11px] text-ink-2 shadow-lg" role="status">{note}</div>}
+          <div className="pointer-events-none absolute bottom-2 left-2 right-2 text-[10px] text-ink-3">
+            Representative geometry, not to scale · drag to orbit, right-drag or arrows to pan, scroll to zoom toward the cursor · click selects, double-click flies to a component · speeds follow load / flow fraction of the registry rating (visual cue)
+            {hovered && <span className="ml-2 font-mono text-accent">{ids[hovered] ?? hovered}</span>}
+          </div>
         </div>
-        <div className="absolute right-2 top-2 flex gap-1">
-          <button onClick={() => setOrbit(!orbit)} aria-pressed={orbit} disabled={reducedMotion}
-            className={`grid h-7 w-7 place-items-center rounded-md border bg-panel/90 hover:text-ink disabled:opacity-40 ${orbit ? 'border-accent text-accent' : 'border-line-strong text-ink-2'}`} aria-label="Auto orbit" title="Slow auto orbit">
-            <Orbit size={13} />
-          </button>
-          <button onClick={() => { controls.current?.object.position.set(...cam.position); controls.current?.target.set(...cam.target); controls.current?.update(); }}
-            className="grid h-7 w-7 place-items-center rounded-md border border-line-strong bg-panel/90 text-ink-2 hover:text-ink" aria-label="Reset 3D view" title="Reset view">
-            <RotateCcw size={13} />
-          </button>
-        </div>
-        <div className="pointer-events-none absolute bottom-2 left-2 right-2 text-[10px] text-ink-3">
-          Representative geometry, not to scale · drag to orbit, scroll to zoom, click a component to select it · rotation and particle speed follow load / flow fraction of the registry rating (visual cue, not shaft speed)
-          {hovered && <span className="ml-2 font-mono text-accent">{ids[hovered] ?? hovered}</span>}
-        </div>
+        {(panel || full) && <div className={full ? 'min-h-0 overflow-y-auto' : ''}><TwinPanel kind={kind} step={step} focus={focus} /></div>}
       </div>
-      {panel && <TwinPanel kind={kind} step={step} focus={focus} />}
+      <LoadStrip kind={kind} design={design} />
     </div>
   );
 }
