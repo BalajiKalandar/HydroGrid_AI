@@ -107,9 +107,9 @@ Notes on the checks:
   parts in `components/Chart.tsx` only (`echarts.use([...])` when adding a chart type). WebGL views pause off screen
   via `lib/visibility.ts` and respect `prefers-reduced-motion`.
 - **Map basemaps (U4 policy).** The default is local and offline: the project's engineering terrain and the Natural
-  Earth II imagery bundled with CesiumJS. External providers (Esri, EOX s2cloudless, OpenTopoMap, OSM, CARTO) are
+  Earth II imagery bundled with CesiumJS. External providers (Esri imagery, hybrid, topographic, streets, terrain and gray canvases; EOX s2cloudless; OpenTopoMap; OSM; CARTO Dark Matter, Positron and Voyager) are
   opt-in: the user must accept a consent notice first, they are disabled in Offline mode, and each shows its own
-  attribution. Cesium ion layers appear only when `VITE_CESIUM_ION_TOKEN` is set. The demo geography is fictional, so
+  attribution. Cesium ion layers (Cesium's default Bing, Sentinel-2, Blue Marble and Earth at night imagery) appear only when `VITE_CESIUM_ION_TOKEN` is set. The gallery groups providers as Local, Esri, Open data and Cesium ion. The demo geography is fictional, so
   any real imagery is labelled as context, not as the site. Licences: `docs/ui-upgrade/ASSET_LICENCES.md`.
 - **UI upgrade components (U0–U10).** `components/PhaseStage.tsx` (phase workspaces: Analytical / Site block /
   Geographic), `PhaseViz.tsx` (reservoir sections, water balance, generation path, power flow, loading gauge),

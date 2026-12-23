@@ -3,7 +3,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
-import { Camera, ImageDown, Maximize, Minimize, Orbit, RotateCcw, Tags, Volume2, VolumeX, Waves } from 'lucide-react';
+import { Camera, ImageDown, ListTree, Maximize, Minimize, Orbit, RotateCcw, Tags, Volume2, VolumeX, Waves } from 'lucide-react';
 import { renderBudget, usePrefs } from '../../lib/preferences.ts';
 import { imageUrl, useAnomalies, useAssets, useInspection, useObservations, useSourceIds } from '../../api.ts';
 import { useApp } from '../../store.ts';
@@ -13,6 +13,7 @@ import { hydroState, pumpingState, solarState, substationState, TWIN_ASSETS, TWI
 import type { Step } from '../../lib/types.ts';
 import { liveValues } from '../AssetPanel.tsx';
 import { Badge, Status } from '../ui.tsx';
+import { ComponentList } from '../ComponentList.tsx';
 import { TwinContext } from './primitives.tsx';
 import { useOnScreen, useReducedMotion } from '../../lib/visibility.ts';
 import { HydroScene } from './HydroScene.tsx';
@@ -92,6 +93,10 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   const [view, setView] = useState<ViewId | undefined>('iso');
   const [full, setFull] = useState(false);
   const [note, setNote] = useState<string>();
+  const [list, setList] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const registry = useRef(new Map<string, THREE.Object3D>());
+  const register = useCallback((code: string, obj: THREE.Object3D | null) => { if (obj) registry.current.set(code, obj); else registry.current.delete(code); }, []);
   const fly = useRef<FlyGoal | null>(null);
   const snap = useRef<(() => string) | null>(null);
   const quality = usePrefs(p => p.quality);
@@ -123,8 +128,14 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
     setView(undefined);
   }, [kind]);
   const ctx = useMemo(() => ({ selected: selectedCode, alarms, hovered, hover: setHovered, particles: flow ? budget.particles : 0, reduced: reducedMotion, labels, focusOn,
-    pick: (code: string) => { const id = byCode.get(code)?.id; if (id) setAsset(id); } }),
-  [selectedCode, alarms, hovered, byCode, setAsset, budget.particles, reducedMotion, labels, flow, focusOn]);
+    pick: (code: string) => { const id = byCode.get(code)?.id; if (id) setAsset(id); }, register, showAll: list && showAll }),
+  [selectedCode, alarms, hovered, byCode, setAsset, budget.particles, reducedMotion, labels, flow, focusOn, register, list, showAll]);
+  /** Component list: select the registry asset and fly to the centre of its 3D group. */
+  const goToComponent = (code: string) => {
+    ctx.pick(code);
+    const obj = registry.current.get(code);
+    if (obj) focusOn(new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3()));
+  };
 
   useEffect(() => {
     const on = () => setFull(document.fullscreenElement === wrap.current);
@@ -165,6 +176,7 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
     else if (k === 'f') toggleFull();
     else if (k === 'r') reset();
     else if (k === 'l') setLabels(x => !x);
+    else if (k === 'c') setList(x => !x);
     else if (k === 'o' && !reducedMotion) setOrbit(x => !x);
     else return;
     e.preventDefault();
@@ -176,7 +188,7 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   return (
     <div ref={wrap} className={full ? 'flex h-full flex-col gap-3 overflow-hidden bg-canvas p-3' : 'space-y-2'} data-twin-wrap={kind}>
       <div className={`grid min-h-0 gap-3 ${full ? 'flex-1 grid-cols-[1fr_320px]' : panel ? 'xl:grid-cols-[1fr_300px]' : ''}`}>
-        <div ref={frame} tabIndex={0} onKeyDown={onKey} aria-label={`${TWIN_TITLE[kind]} 3D view. Drag to orbit, right-drag or arrow keys to pan, scroll to zoom. Keys 1 to 4 views, F fullscreen, L labels, O orbit, R reset.`}
+        <div ref={frame} tabIndex={0} onKeyDown={onKey} aria-label={`${TWIN_TITLE[kind]} 3D view. Drag to orbit, right-drag or arrow keys to pan, scroll to zoom. Keys 1 to 4 views, F fullscreen, C components, L labels, O orbit, R reset.`}
           className="relative overflow-hidden rounded-md border border-line outline-none focus-visible:ring-2 focus-visible:ring-accent"
           style={{ height: full ? '100%' : height, background: 'radial-gradient(120% 100% at 50% 0%, #20242b, #0b0c0f 70%)' }} data-twin={kind} data-frameloop={frameloop}>
           <Canvas frameloop={frameloop} shadows={budget.shadows} dpr={budget.dpr} gl={{ antialias: budget.antialias, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
@@ -214,6 +226,7 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
               <ToolButton label={audio === 'enabled' ? 'Listen to the selected component' : 'Enable audio for this twin'} pressed={audio === 'enabled'} onClick={() => void listen()}>
                 {audio === 'enabled' ? <Volume2 size={13} /> : <VolumeX size={13} />}
               </ToolButton>
+              <ToolButton label="Components" title="List and highlight the selectable components (C)" pressed={list} onClick={() => setList(!list)}><ListTree size={13} /></ToolButton>
               <ToolButton label="Labels" title="Show or hide state labels (L)" pressed={labels} onClick={() => setLabels(!labels)}><Tags size={13} /></ToolButton>
               <ToolButton label="Flow animation" title="Show or hide flow particles" pressed={flow} onClick={() => setFlow(!flow)}><Waves size={13} /></ToolButton>
               <ToolButton label="Auto orbit" title="Slow auto orbit (O)" pressed={orbit} disabled={reducedMotion} onClick={() => setOrbit(!orbit)}><Orbit size={13} /></ToolButton>
@@ -230,6 +243,9 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
               ))}
             </div>
           </div>
+          {list && <ComponentList title={TWIN_TITLE[kind]} testId={kind} selected={selectedCode} hovered={hovered} onHover={setHovered} onPick={goToComponent}
+            showAll={showAll} onShowAll={setShowAll}
+            items={codes.map(code => ({ id: code, name: byCode.get(code)?.properties.name ?? code, tag: ids[code] ?? code.split('-').pop()!, alarm: alarms.has(code) }))} />}
           {note && <div className="pointer-events-none absolute left-1/2 top-12 max-w-[80%] -translate-x-1/2 rounded-md border border-line-strong bg-panel/95 px-3 py-1.5 text-[11px] text-ink-2 shadow-lg" role="status">{note}</div>}
           <div className="pointer-events-none absolute bottom-2 left-2 right-2 text-[10px] text-ink-3">
             Representative geometry, not to scale · drag to orbit, right-drag or arrows to pan, scroll to zoom toward the cursor · click selects, double-click flies to a component · speeds follow load / flow fraction of the registry rating (visual cue)

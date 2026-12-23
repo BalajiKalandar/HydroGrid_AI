@@ -8,7 +8,8 @@ import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Grid, Line, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { Label3D, LabelLayerProvider, LabelOverlay, LabelProjector } from './Labels3D.tsx';
-import { Camera, Eye, Grid3x3, Layers3, Lightbulb, Maximize, Ruler, ScanLine, Square } from 'lucide-react';
+import { Camera, Eye, Grid3x3, Layers3, Lightbulb, ListTree, Maximize, Ruler, ScanLine, Square } from 'lucide-react';
+import { ComponentList } from './ComponentList.tsx';
 import type { AssetFeature, Step } from '../lib/types.ts';
 import { PHASE_COLOR } from '../lib/palette.ts';
 import { renderBudget, usePrefs } from '../lib/preferences.ts';
@@ -35,6 +36,9 @@ export default function AssetViewer({ asset, neighbours, step, sourceIds, onSele
   const [isolate, setIsolate] = useState(false);
   const [measure, setMeasure] = useState(false);
   const [points, setPoints] = useState<THREE.Vector3[]>([]);
+  const [list, setList] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [hoverId, setHover] = useState<string>();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => { setPoints([]); }, [asset.id, measure]);
@@ -49,7 +53,7 @@ export default function AssetViewer({ asset, neighbours, step, sourceIds, onSele
       <LabelLayerProvider>
       <Canvas ref={canvas} dpr={budget.dpr} gl={{ antialias: budget.antialias, preserveDrawingBuffer: true, localClippingEnabled: true }} camera={{ fov: 38, position: [12, 9, 13] }}
         aria-label={`3D view of ${asset.properties.name} and connected assets`}>
-        <Scene {...{ asset, neighbours, step, sourceIds, onSelect, preset, wire, ghost, light, section, exploded, isolate, measure }} onMeasure={p => setPoints(ps => (ps.length >= 2 ? [p] : [...ps, p]))} points={points} />
+        <Scene {...{ asset, neighbours, step, sourceIds, onSelect, preset, wire, ghost, light, section, exploded, isolate, measure, hoverId, setHover }} showAll={list && showAll} onMeasure={p => setPoints(ps => (ps.length >= 2 ? [p] : [...ps, p]))} points={points} />
         <LabelProjector />
       </Canvas>
       <LabelOverlay />
@@ -60,6 +64,7 @@ export default function AssetViewer({ asset, neighbours, step, sourceIds, onSele
           {(['iso', 'top', 'front', 'side'] as Preset[]).map(p => <button key={p} className={`${tool(preset === p)} w-auto px-2 text-[11px] font-medium capitalize`} onClick={() => setPreset(p)} aria-pressed={preset === p}>{p}</button>)}
         </div>
         <div className="flex gap-1.5">
+          <button className={tool(list)} onClick={() => setList(!list)} aria-pressed={list} aria-label="Components" title="List and highlight the asset and its connected components"><ListTree size={14} /></button>
           <button className={tool(wire)} onClick={() => setWire(!wire)} aria-pressed={wire} aria-label="Wireframe" title="Solid / wireframe"><Grid3x3 size={14} /></button>
           <button className={tool(ghost)} onClick={() => setGhost(!ghost)} aria-pressed={ghost} aria-label="Transparent materials" title="Transparent materials"><Eye size={14} /></button>
           <button className={tool(exploded)} onClick={() => setExploded(!exploded)} aria-pressed={exploded} aria-label="Exploded view" title="Exploded: spread connected assets"><Layers3 size={14} /></button>
@@ -70,6 +75,10 @@ export default function AssetViewer({ asset, neighbours, step, sourceIds, onSele
           <button className={tool(false)} onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void wrap.current?.requestFullscreen())} aria-label="Fullscreen" title="Fullscreen"><Maximize size={14} /></button>
         </div>
       </div>
+      {list && <ComponentList title="Asset viewer" testId="asset" className="left-3 top-3" selected={asset.id} hovered={hoverId} onHover={setHover}
+        onPick={id => { setHover(undefined); if (id !== asset.id) onSelect(id); }} showAll={showAll} onShowAll={setShowAll}
+        items={[{ f: asset, group: 'Selected asset', rel: '' }, ...neighbours.map(n => ({ f: n.f, group: 'Connected (registry graph)', rel: `${n.direction === 'out' ? '→' : '←'} ` }))]
+          .map(({ f, group, rel }) => ({ id: f.id, name: f.properties.name, tag: `${rel}${sourceIds[f.properties.asset_code] ?? f.properties.asset_code.split('-').pop()}`, group }))} />}
       <div className="absolute bottom-3 right-3 w-52 rounded-lg border border-line-strong bg-panel/85 p-2.5 text-[11px] text-ink-2 backdrop-blur">
         <label className="flex items-center justify-between"><span className="inline-flex items-center gap-1"><ScanLine size={12} />Section plane</span><span className="tabular-nums text-ink-3">{section >= 1 ? 'off' : `${Math.round(section * 100)} %`}</span></label>
         <input type="range" min={0.05} max={1} step={0.01} value={section} onChange={e => setSection(Number(e.target.value))} className="w-full" aria-label="Section plane position" />
@@ -86,6 +95,13 @@ export default function AssetViewer({ asset, neighbours, step, sourceIds, onSele
 interface SceneProps extends Omit<AssetViewerProps, 'height'> {
   preset: Preset; wire: boolean; ghost: boolean; light: Light; section: number; exploded: boolean; isolate: boolean; measure: boolean;
   onMeasure: (p: THREE.Vector3) => void; points: THREE.Vector3[];
+  hoverId?: string; setHover: (id?: string) => void; showAll: boolean;
+}
+
+/** Ground ring that outlines a component when hovered in the list or 3D, or when "highlight all" is on. */
+function HighlightRing({ r, on, strong }: { r: number; on: boolean; strong: boolean }) {
+  if (!on) return null;
+  return <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ keepMaterial: true }}><ringGeometry args={[r, r + 0.18, 48]} /><meshBasicMaterial color={strong ? '#e2e8f0' : '#8ea2ff'} transparent opacity={strong ? 1 : 0.7} /></mesh>;
 }
 
 function Scene(p: SceneProps) {
@@ -136,6 +152,7 @@ function Scene(p: SceneProps) {
       <group>
         <mesh position={[0, -0.05, 0]} receiveShadow userData={{ keepMaterial: true }}><cylinderGeometry args={[2.6, 2.8, 0.1, 48]} /><meshStandardMaterial color="#0f2236" metalness={0.3} roughness={0.6} /></mesh>
         <mesh position={[0, 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} userData={{ keepMaterial: true }}><ringGeometry args={[2.55, 2.7, 64]} /><meshBasicMaterial color="#22d3ee" /></mesh>
+        <HighlightRing r={2.9} on={p.hoverId === p.asset.id || p.showAll} strong={p.hoverId === p.asset.id} />
         <group scale={2.2}><AssetGlyph type={pr.asset_type} code={pr.asset_code} color={PHASE_COLOR[pr.phase_id]} step={p.step} isDay={isDay} /></group>
         <Label3D position={[0, 4.6, 0]}>
           <div className="pointer-events-none whitespace-nowrap rounded border border-accent/60 bg-[#0e1014]/90 px-2 py-0.5 text-[11px] font-semibold text-indigo-100">{p.sourceIds[pr.asset_code] ?? pr.asset_code} · {pr.asset_type}</div>
@@ -144,7 +161,8 @@ function Scene(p: SceneProps) {
       {!p.isolate && placed.map(n => (
         <group key={n.f.id}>
           <Line points={[[0, 0.3, 0], [n.pos[0], 0.3, n.pos[2]]]} color={n.direction === 'out' ? '#22d3ee' : '#a78bfa'} lineWidth={1.5} dashed dashSize={0.4} gapSize={0.25} />
-          <group position={n.pos} onClick={e => { e.stopPropagation(); if (!p.measure) p.onSelect(n.f.id); }} onPointerOver={() => { document.body.style.cursor = 'pointer'; }} onPointerOut={() => { document.body.style.cursor = 'default'; }}>
+          <group position={n.pos} onClick={e => { e.stopPropagation(); if (!p.measure) p.onSelect(n.f.id); }} onPointerOver={e => { e.stopPropagation(); p.setHover(n.f.id); document.body.style.cursor = 'pointer'; }} onPointerOut={() => { p.setHover(undefined); document.body.style.cursor = 'default'; }}>
+            <HighlightRing r={1.7} on={p.hoverId === n.f.id || p.showAll} strong={p.hoverId === n.f.id} />
             <group scale={1.3}><AssetGlyph type={n.f.properties.asset_type} code={n.f.properties.asset_code} color={PHASE_COLOR[n.f.properties.phase_id]} step={p.step} isDay={isDay} /></group>
             <Label3D position={[0, 3, 0]}>
               <div className="pointer-events-none whitespace-nowrap rounded border border-white/15 bg-[#0e1014]/80 px-1.5 py-0.5 text-[10px] text-slate-100">

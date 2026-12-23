@@ -15,7 +15,7 @@ import { istLabel } from '../lib/format.ts';
 import { useRegistryGraph, useScope, useTerrain } from '../api.ts';
 import { syntheticTerrainProvider } from '../lib/terrainProvider.ts';
 import { sampleHeight, type VersionTerrain } from '../lib/terrain.ts';
-import { BASEMAPS, basemapById } from '../lib/basemaps.ts';
+import { BASEMAP_GROUPS, BASEMAPS, basemapById, ionConfigured } from '../lib/basemaps.ts';
 import { hillshadeDataUrl, profile } from '../lib/demImagery.ts';
 import { renderBudget, usePrefs } from '../lib/preferences.ts';
 import { useApp } from '../store.ts';
@@ -322,7 +322,11 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
         let errors = 0;
         provider.errorEvent.addEventListener(() => { if (++errors === 8 && !cancelled) setBasemapFailed(basemap.id); });
         v.imageryLayers.addImageryProvider(provider);
-        void addHillshade(0.28);
+        void addHillshade(0.28).then(async () => {
+          if (!basemap.overlay || cancelled) return;
+          const top = await basemap.overlay();
+          if (!cancelled) { v.imageryLayers.addImageryProvider(top); v.scene.requestRender(); }
+        }).catch(() => { /* labels are optional; the base imagery stays */ });
       }).catch(() => { if (!cancelled) setBasemapFailed(basemap.id); });
     } else void addHillshade(1);
     v.scene.requestRender();
@@ -662,8 +666,12 @@ function BasemapGallery({ current, wanted, failed, hillshade, setHillshade, hasD
   const offline = prefs.quality === 'offline';
   return (
     <div className="w-72 rounded-lg border border-line-strong bg-panel/95 p-2.5 text-xs text-ink-2 shadow-xl backdrop-blur" role="dialog" aria-label="Basemap gallery">
-      <div className="mb-2 grid grid-cols-2 gap-1.5">
-        {BASEMAPS.map(b => {
+      <div className="mb-2 max-h-[340px] space-y-2 overflow-y-auto pr-0.5">
+        {BASEMAP_GROUPS.map(g => ({ g, list: BASEMAPS.filter(b => b.group === g) })).filter(x => x.list.length).map(({ g, list }) => (
+        <div key={g}>
+        <div className="mb-1 text-[9.5px] font-semibold uppercase tracking-wider text-ink-3">{g}</div>
+        <div className="grid grid-cols-2 gap-1.5">
+        {list.map(b => {
           const locked = b.external && (!prefs.externalMaps || offline);
           const active = current === b.id;
           return (
@@ -675,6 +683,10 @@ function BasemapGallery({ current, wanted, failed, hillshade, setHillshade, hasD
             </button>
           );
         })}
+        </div>
+        </div>
+        ))}
+        {!ionConfigured && <p className="text-[10px] text-ink-3">Cesium ion layers (Bing aerial and road, Blue Marble, Earth at night) appear when VITE_CESIUM_ION_TOKEN is configured.</p>}
       </div>
       <label className="flex items-start gap-2 border-t border-line pt-2">
         <input type="checkbox" className="mt-0.5" checked={prefs.externalMaps} disabled={offline} onChange={e => prefs.set({ externalMaps: e.target.checked })} />

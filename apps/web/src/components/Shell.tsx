@@ -230,7 +230,7 @@ export function SettingsDrawer() {
         <Section title="Map tiles">
           <label className="flex items-start gap-2.5 text-ink-2">
             <input type="checkbox" className="mt-1" checked={prefs.externalMaps} disabled={prefs.quality === 'offline'} onChange={e => prefs.set({ externalMaps: e.target.checked })} />
-            <span>Allow external basemap tiles (OpenStreetMap, Esri imagery, CARTO, OpenTopoMap, EOX Sentinel‑2).
+            <span>Allow external basemap tiles (Esri imagery and basemaps, OpenStreetMap, CARTO, OpenTopoMap, EOX Sentinel‑2).
               <span className="block text-xs text-ink-3">Tile requests tell the provider which area you are viewing. Off by default; the engineering basemap works fully offline. No project data is sent.</span></span>
           </label>
         </Section>

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { Label3D, LabelLayerProvider, LabelOverlay, LabelProjector } from './Labels3D.tsx';
-import { Boxes, Eye, Layers3, Moon, Rotate3d, ScanLine, Square, Sun, Tag, TreePine } from 'lucide-react';
+import { Boxes, Eye, Layers3, ListTree, Moon, Rotate3d, ScanLine, Square, Sun, Tag, TreePine } from 'lucide-react';
+import { ComponentList } from './ComponentList.tsx';
 import type { AssetFeature, Step } from '../lib/types.ts';
 import type { VersionTerrain } from '../lib/terrain.ts';
 import { frameFor, pointInRing, rng, sampleTerrain, scatter, SEGMENTS, sunAt, surfaceAt, toXZ, toY, waterLevels, type Ring, type SiteFrame, type TerrainSample } from '../lib/siteModel.ts';
@@ -47,6 +48,12 @@ export default function SiteBlock(props: SiteBlockProps) {
   const [labels, setLabels] = useState(true);
   const [trees, setTrees] = useState(false);
   const [night, setNight] = useState<'sim' | 'day' | 'night'>('sim');
+  const [list, setList] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [hoverId, setHover] = useState<string>();
+  const [focus, setFocus] = useState<{ id: string; n: number }>();
+  const listed = useMemo(() => features.filter(f => f.properties.asset_type !== 'catchment' && f.properties.asset_type !== 'reservoir' && (!props.focusPhase || f.properties.phase_id === props.focusPhase))
+    .sort((a, b) => a.properties.phase_id - b.properties.phase_id || a.properties.name.localeCompare(b.properties.name)), [features, props.focusPhase]);
   const frameRef = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(frameRef);
   const reduced = useReducedMotion();
@@ -75,7 +82,8 @@ export default function SiteBlock(props: SiteBlockProps) {
           : <PerspectiveCamera makeDefault fov={36} near={0.5} far={span * 12} position={[span * 0.9, span * 0.7, span * 0.95]} />}
         <SpatialAudio owner="site" refDistance={span * 0.35} maxDistance={span * 4}>
           <Scene {...props} frame={frame} sample={sample} reservoirs={reservoirs} isDay={isDay} sunAngle={sun} clip={clip} underground={underground}
-            exploded={exploded} labels={labels} trees={trees} particles={budget.particles} reduced={reduced} preset={preset} shadows={budget.shadows} />
+            exploded={exploded} labels={labels} trees={trees} particles={budget.particles} reduced={reduced} preset={preset} shadows={budget.shadows}
+            hoverId={hoverId} setHover={setHover} showAll={list && showAll} focus={focus} />
         </SpatialAudio>
         {budget.bloom && !reduced && <EffectComposer multisampling={0}><Bloom intensity={isDay ? 0.35 : 0.9} luminanceThreshold={0.72} mipmapBlur /></EffectComposer>}
         <LabelProjector />
@@ -95,11 +103,16 @@ export default function SiteBlock(props: SiteBlockProps) {
           <button className={tool(underground)} onClick={() => setUnderground(!underground)} aria-pressed={underground} aria-label="Underground utility view" title="Underground: translucent terrain, buried pipelines"><Eye size={14} /></button>
           <button className={tool(exploded)} onClick={() => setExploded(!exploded)} aria-pressed={exploded} aria-label="Exploded view" title="Exploded: lift infrastructure layers"><Layers3 size={14} /></button>
           <button className={tool(trees)} onClick={() => setTrees(!trees)} aria-pressed={trees} aria-label="Vegetation" title="Illustrative vegetation"><TreePine size={14} /></button>
+          <button className={tool(list)} onClick={() => setList(!list)} aria-pressed={list} aria-label="Components" title="List and highlight the selectable components"><ListTree size={14} /></button>
           <button className={tool(labels)} onClick={() => setLabels(!labels)} aria-pressed={labels} aria-label="Labels" title="Facility labels"><Tag size={14} /></button>
           <button className={tool(night !== 'sim')} onClick={() => setNight(night === 'sim' ? (isDay ? 'night' : 'day') : 'sim')} aria-label="Lighting" title={night === 'sim' ? 'Lighting follows simulated hour (click to override)' : 'Lighting override (click to follow simulation)'}>
             {isDay ? <Sun size={14} /> : <Moon size={14} />}</button>
         </div>
       </div>
+      {list && <ComponentList title="Site block" testId="site" className="right-3 top-[6.5rem]" selected={props.selectedId} hovered={hoverId} onHover={setHover}
+        onPick={id => { props.onSelect(id); setFocus(f => ({ id, n: (f?.n ?? 0) + 1 })); }} showAll={showAll} onShowAll={setShowAll}
+        items={listed.map(f => ({ id: f.id, name: f.properties.name, tag: props.sourceIds[f.properties.asset_code] ?? f.properties.asset_code.split('-').pop()!,
+          alarm: props.alarms.has(f.properties.asset_code), group: PHASE_GROUP[f.properties.phase_id] ?? `Phase ${f.properties.phase_id}` }))} />}
       <div className="absolute bottom-3 right-3 w-56 rounded-lg border border-line-strong bg-panel/85 p-2.5 text-[11px] text-ink-2 backdrop-blur">
         <label className="flex items-center justify-between gap-2"><span className="inline-flex items-center gap-1"><ScanLine size={12} />Cross-section</span><span className="tabular-nums text-ink-3">{clip >= 1 ? 'off' : `${Math.round(clip * 100)} %`}</span></label>
         <input type="range" min={0.05} max={1} step={0.01} value={clip} onChange={e => setClip(Number(e.target.value))} className="w-full" aria-label="Cross-section position" />
@@ -121,6 +134,46 @@ interface SceneProps extends SiteBlockProps {
   clip: number; underground: boolean; exploded: boolean; labels: boolean; trees?: boolean; particles: number; reduced: boolean; preset: CamPreset; shadows: boolean;
   /** Illustrative glyph scale: equipment is drawn larger than life so it stays readable on a multi-kilometre block. */
   S?: number;
+  /** Component list: shared hover, "highlight all" and fly-to request. */
+  hoverId?: string; setHover?: (id?: string) => void; showAll?: boolean; focus?: { id: string; n: number };
+}
+
+const PHASE_GROUP: Record<number, string> = { 1: 'P1 · Watershed and reservoir', 2: 'P2 · Hydro and floating solar', 3: 'P3 · Transmission', 4: 'P4 · Water distribution and pumping' };
+
+/** Ground position of a feature (point, line midpoint or polygon centroid) in scene units. */
+function featurePoint(f: AssetFeature, frame: SiteFrame, sample: TerrainSample): THREE.Vector3 {
+  const g = f.geometry;
+  const [lon, lat] = g.type === 'Point' ? g.coordinates : g.type === 'LineString' ? g.coordinates[Math.floor(g.coordinates.length / 2)] : centroid(g.coordinates[0] as Ring);
+  const [x, z] = toXZ(frame, lon, lat);
+  return new THREE.Vector3(x, toY(frame, surfaceAt(frame, sample, lon, lat)), z);
+}
+
+/** Eases the orbit target to the requested component and moves the camera in, keeping the current viewing direction. */
+function FocusFly({ p, controls }: { p: SceneProps; controls: RefObject<ComponentRef<typeof OrbitControls> | null> }) {
+  const { camera, invalidate } = useThree();
+  const goal = useRef<{ target: THREE.Vector3; position: THREE.Vector3; t: number } | null>(null);
+  const span = Math.max(p.frame.width, p.frame.depth);
+  useEffect(() => {
+    const f = p.focus && p.features.find(x => x.id === p.focus!.id);
+    const c = controls.current;
+    if (!f || !c) return;
+    const target = featurePoint(f, p.frame, p.sample);
+    const dir = camera.position.clone().sub(c.target).normalize();
+    goal.current = { target, position: target.clone().add(dir.multiplyScalar(span * 0.35)), t: p.reduced ? 1 : 0 };
+    invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.focus?.n]);
+  useFrame((_, dt) => {
+    const g = goal.current, c = controls.current;
+    if (!g || !c) return;
+    g.t = Math.min(1, g.t + dt / 0.9);
+    const k = g.t >= 1 ? 1 : 1 - Math.pow(1 - g.t, 3) * 0.9;
+    c.target.lerp(g.target, k);
+    camera.position.lerp(g.position, k);
+    c.update();
+    if (g.t >= 1) goal.current = null; else invalidate();
+  });
+  return null;
 }
 
 function Scene(p: SceneProps) {
@@ -156,6 +209,7 @@ function Scene(p: SceneProps) {
       {/* Atmospheric haze: thickens with the step's rainfall (simulated forcing), darker at night. */}
       <fog attach="fog" args={[isDay ? '#1c2026' : '#07080b', span * 1.3, span * Math.max(1.6, 4.2 - Math.min(2.4, (p.step?.rainfall_mm ?? 0) * 0.35))]} />
       <OrbitControls ref={controls} makeDefault enableDamping maxPolarAngle={Math.PI * 0.49} minDistance={span * 0.15} maxDistance={span * 4} />
+      <FocusFly p={p} controls={controls} />
       <ambientLight intensity={isDay ? 0.55 : 0.12} color={isDay ? '#dbeafe' : '#334a7a'} />
       <hemisphereLight args={[isDay ? '#bfe3ff' : '#1b2a4a', '#3b2a1a', isDay ? 0.55 : 0.15]} />
       <directionalLight position={isDay ? sunPos : [span * -0.6, span, span * 0.4]} intensity={isDay ? 1.9 * Math.max(0.25, sunAngle.elevation) + 0.4 : 0.25} color={isDay ? (sunAngle.elevation < 0.3 ? '#ffc58a' : '#fff6e5') : '#8aa4ff'}
@@ -306,7 +360,9 @@ const centroid = (ring: Ring): [number, number] => { const pts = ring.slice(0, -
 function Infrastructure(p: SceneProps) {
   const { frame, sample, features, step, selectedId, onSelect, sourceIds, alarms, labels, reservoirs, isDay } = p;
   const S = p.S ?? 1;
-  const [hover, setHover] = useState<string>();
+  const [ownHover, setOwnHover] = useState<string>();
+  const hover = p.setHover ? p.hoverId : ownHover;
+  const setHover = p.setHover ?? setOwnHover;
   const ground = (lon: number, lat: number) => toY(frame, surfaceAt(frame, sample, lon, lat));
   const pick = (id: string) => (e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); onSelect(id); };
   const over = (id: string) => (e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); setHover(id); document.body.style.cursor = 'pointer'; };
@@ -326,16 +382,17 @@ function Infrastructure(p: SceneProps) {
         const pr = f.properties, g = f.geometry, code = pr.asset_code;
         const color = PHASE_COLOR[pr.phase_id];
         const sel = f.id === selectedId, hov = f.id === hover, alarm = alarms.has(code);
-        const ring = sel ? '#22d3ee' : alarm ? '#f43f5e' : hov ? '#e2e8f0' : undefined;
+        const ring = sel ? '#22d3ee' : alarm ? '#f43f5e' : hov ? '#e2e8f0' : p.showAll ? '#8ea2ff' : undefined;
+        const lit = sel || hov || !!p.showAll;
         const handlers = { onClick: pick(f.id), onPointerOver: over(f.id), onPointerOut: out };
         if (pr.asset_type === 'catchment' || pr.asset_type === 'reservoir') return null;
         if (p.focusPhase && pr.phase_id !== p.focusPhase) return null;
-        if (g.type === 'LineString') return <Pipeline key={f.id} f={f} frame={frame} ground={ground} step={step} sel={sel || hov} reduced={p.reduced} handlers={handlers} underground={p.underground} S={S} />;
+        if (g.type === 'LineString') return <Pipeline key={f.id} f={f} frame={frame} ground={ground} step={step} sel={lit} reduced={p.reduced} handlers={handlers} underground={p.underground} S={S} />;
         if (g.type === 'Polygon') {
           const ring2 = g.coordinates[0] as Ring;
-          if (pr.asset_type === 'solar') return <SolarBlock key={f.id} ring={ring2} frame={frame} level={reservoirs.find(r => pointInRing(...centroid(ring2), r.ring))?.level} ground={ground} frac={solarFrac} sel={sel || hov} handlers={handlers} />;
-          if (pr.asset_type === 'consumer') return /AZN/.test(code) ? <Fields key={f.id} ring={ring2} frame={frame} ground={ground} seed={hash(code)} sel={sel || hov} handlers={handlers} />
-            : <Town key={f.id} ring={ring2} frame={frame} ground={ground} seed={hash(code)} isDay={isDay} sel={sel || hov} handlers={handlers} served={servedFrac(step)} S={S} />;
+          if (pr.asset_type === 'solar') return <SolarBlock key={f.id} ring={ring2} frame={frame} level={reservoirs.find(r => pointInRing(...centroid(ring2), r.ring))?.level} ground={ground} frac={solarFrac} sel={lit} handlers={handlers} />;
+          if (pr.asset_type === 'consumer') return /AZN/.test(code) ? <Fields key={f.id} ring={ring2} frame={frame} ground={ground} seed={hash(code)} sel={lit} handlers={handlers} />
+            : <Town key={f.id} ring={ring2} frame={frame} ground={ground} seed={hash(code)} isDay={isDay} sel={lit} handlers={handlers} served={servedFrac(step)} S={S} />;
           return null;
         }
         const [lon, lat] = g.coordinates;

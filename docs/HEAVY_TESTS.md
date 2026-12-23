@@ -283,6 +283,7 @@ These are logged during development and run after U11. During development, only 
 - **AUD-T4:** pass.
   - 1 AudioContext and at most 8 loops over 20 navigation cycles.
   - **Not audio:** the app-wide DOM grows by about 3,800 nodes and 200 listeners per navigation cycle (2.1k → 78.7k nodes, heap 48 → 99 MB). Needs a separate investigation.
+  - **Investigated 2026-12-23: dev-server only.** Per-screen isolation (Overview → screen → Overview, forced GC) on the Vite dev server: +650 to +1,650 detached nodes per visit on every screen, live DOM constant. Heap-snapshot retainer chain: `window.__registerBeforePerformReactRefresh` → React Refresh `helpersByRoot` → react-three-fiber root → `WebGLRenderer.domElement` → the old screen root (`div.hg-rise`). React Refresh never sees the R3F root's unmount commit, so every Canvas root (and its screen) stays referenced. The same test on a production build (`vite build` + `vite preview`): **0 nodes and 0 listeners per visit** on all screens tested. No application fix needed. Follow-up **UI-T1**: a 50-cycle production run to tell the remaining +0.1–0.4 MB heap per visit (query caches or a real leak) apart.
 - **AUD-T6:** GIS, site and twin owners correct, and pan and gain follow the camera.
   - The asset-panel twin dialog was trapped by an ancestor's backdrop-filter (fixed).
   - "Spatial off" left a stale owner (fixed).

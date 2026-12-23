@@ -27,12 +27,13 @@ in code and labelled illustrative.
 
 | Provider | Licence / terms | Restriction to note |
 |---|---|---|
-| Esri World Imagery | Esri terms of use, attribution required | Check Esri terms before commercial or high-volume use |
+| Esri World Imagery, World Imagery hybrid (with Reference/World_Boundaries_and_Places), World Topo Map, World Street Map, World Terrain Base, Light and Dark Gray Canvas | Esri terms of use, attribution required | Check Esri terms before commercial or high-volume use |
 | EOX Sentinel-2 cloudless 2020 | CC BY-NC-SA 4.0 | **Non-commercial only**; attribution "Sentinel-2 cloudless by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020)" |
 | OpenTopoMap | CC BY-SA 3.0 (map style), data © OpenStreetMap contributors | Fair-use tile policy |
 | OpenStreetMap standard tiles | Data ODbL; tile usage policy | Not for heavy use; attribution required |
-| CARTO basemaps | CARTO terms, data © OpenStreetMap contributors | Attribution required; free tier limits |
-| Cesium ion (only if `VITE_CESIUM_ION_TOKEN` is set) | Cesium ion terms | Token is the user's; never committed |
+| CARTO basemaps (Dark Matter, Positron, Voyager) | CARTO terms, data © OpenStreetMap contributors | Attribution required; free tier limits |
+| Cesium ion (only if `VITE_CESIUM_ION_TOKEN` is set): Bing aerial, aerial with labels, road; Sentinel-2; Blue Marble; Earth at night (Cesium's default imagery) | Cesium ion terms; Bing Maps terms through ion | Token is the user's; never committed. Usage counts against the token's ion quota |
+| Not included: Google map tiles (`mt*.google.com`) | Google Maps Platform terms | Direct tile URLs are not permitted; Google requires the keyed Map Tiles API, a paid service |
 
 Each provider shows its attribution on the map while active. Tile requests reveal the viewed area to the provider,
 which is why consent is asked first; project files are never uploaded.

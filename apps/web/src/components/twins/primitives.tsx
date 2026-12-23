@@ -7,7 +7,9 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 /** Scene-wide context: which asset is selected, which have active detector alarms, and how to pick one. */
 export interface TwinCtx { selected?: string; alarms: Set<string>; pick: (code: string) => void; hover: (code?: string) => void; hovered?: string; particles?: number; reduced?: boolean;
   /** Show the floating state tags (toolbar toggle). */ labels?: boolean;
-  /** Fly the camera to a world-space point (double-click on a component). */ focusOn?: (point: THREE.Vector3) => void }
+  /** Fly the camera to a world-space point (double-click on a component). */ focusOn?: (point: THREE.Vector3) => void;
+  /** Component list: every pickable group registers itself so the list can fly to it. */ register?: (code: string, obj: THREE.Object3D | null) => void;
+  /** Component list "highlight all": outline every selectable component. */ showAll?: boolean }
 export const TwinContext = createContext<TwinCtx>({ alarms: new Set(), pick: () => {}, hover: () => {} });
 export const useTwin = () => useContext(TwinContext);
 
@@ -33,14 +35,18 @@ export function Pickable({ code, size, position, children }: { code: string; siz
   const alarm = t.alarms.has(code);
   const selected = t.selected === code;
   const hovered = t.hovered === code;
+  const group = useRef<THREE.Group>(null);
   const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(size[0] * 1.08, size[1] * 1.08, size[2] * 1.08)), [size]);
+  useEffect(() => () => edges.dispose(), [edges]);
+  const { register } = t;
+  useEffect(() => { register?.(code, group.current); return () => register?.(code, null); }, [register, code]);
   useFrame(({ clock }) => {
     if (!halo.current) return;
     const m = halo.current.material as THREE.LineBasicMaterial;
-    m.opacity = alarm ? 0.45 + 0.55 * Math.abs(Math.sin(clock.elapsedTime * 3)) : selected ? 1 : hovered ? 0.6 : 0;
+    m.opacity = alarm ? 0.45 + 0.55 * Math.abs(Math.sin(clock.elapsedTime * 3)) : selected ? 1 : hovered ? 0.85 : t.showAll ? 0.4 : 0;
   });
   return (
-    <group position={position}
+    <group ref={group} position={position}
       onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); t.pick(code); }}
       onDoubleClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); t.pick(code); t.focusOn?.(e.point.clone()); }}
       onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); t.hover(code); document.body.style.cursor = 'pointer'; }}
