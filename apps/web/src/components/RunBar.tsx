@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, Plus, SkipBack, SkipForward, Trash2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from './Auth.tsx';
-import { deleteRun, errorText, useAnomalies, useCreateRun, useRuns, useScenarios, useSteps } from '../api.ts';
+import { deleteRun, errorText, useAnomalies, useCreateRun, usePlantRatings, useRuns, useScenarios, useSteps } from '../api.ts';
 import { useApp } from '../store.ts';
 import { activeAt } from '../lib/health.ts';
 import { EVENT_CATALOG, eventLabel, eventProblems, LEAK_MAX_M3_S, MAX_CUSTOM_EVENTS, newEvent, withType, type CustomEvent, type EventType } from '../lib/customEvents.ts';
@@ -59,6 +59,7 @@ function NewRunForm({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<Mode>('water_priority');
   const [hours, setHours] = useState(48);
   const [fraction, setFraction] = useState(0.5);
+  const ratings = usePlantRatings();
   const [ac, setAc] = useState(false);
   const [hyd, setHyd] = useState(false);
   const [events, setEvents] = useState<CustomEvent[]>([]);
@@ -98,7 +99,7 @@ function NewRunForm({ onDone }: { onDone: () => void }) {
         </label>
       </div>
       {mode === 'manual' && (
-        <label className="mb-2 block text-xs text-ink-2">Requested pump fraction: <b className="text-ink">{Math.round(fraction * 100)}%</b> of 10 MW (engine limits still apply)
+        <label className="mb-2 block text-xs text-ink-2">Requested pump fraction: <b className="text-ink">{Math.round(fraction * 100)}%</b> {ratings.pumpCapacityW ? `of ${(ratings.pumpCapacityW / 1e6).toFixed(1)} MW ` : ''}(engine limits still apply)
           <input type="range" min={0} max={1} step={0.05} value={fraction} onChange={e => setFraction(Number(e.target.value))} className="w-full" />
         </label>
       )}

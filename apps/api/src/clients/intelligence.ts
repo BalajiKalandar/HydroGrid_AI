@@ -28,7 +28,8 @@ export interface IntelligenceClient {
   registry(): Promise<v1.RegistryPayload>;
   run(request: v1.RunRequest): Promise<v1.SimulationResult>;
   inspectionCatalog(): Promise<v1.InspectionCatalog>;
-  assess(request: z.infer<typeof v1.assessRequest>): Promise<v1.AiAssessment>;
+  /** versionId: a Project Studio version (evidence graph); call on forBundle(...) so simulations use its bundle. */
+  assess(request: z.infer<typeof v1.assessRequest>, versionId?: string): Promise<v1.AiAssessment>;
   forecast(request: v1.ForecastInput): Promise<v1.ForecastResult>;
   knowledgeCorpus(known: Record<string, string>): Promise<v1.KnowledgeCorpus>;
   embedQuery(text: string): Promise<{ model: string; vector: number[] }>;
@@ -125,10 +126,11 @@ export function intelligenceClient(baseUrl: string, timeoutMs: number, fetchImpl
     async inspectionCatalog() {
       return validated(v1.inspectionCatalog, await call("/inspection/catalog"));
     },
-    async assess(request) {
+    async assess(request, versionId) {
       // Deterministic assistant; it reads evidence back from this API and never actuates anything.
       return validated(v1.aiAssessment, await call("/assistant/assess", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request),
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify(versionId ? { ...request, version_id: versionId } : request),
       }));
     },
     async knowledgeCorpus(known) {

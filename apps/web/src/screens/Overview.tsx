@@ -1,6 +1,6 @@
 import { Suspense, lazy, useMemo } from 'react';
 import { Activity, AlertOctagon, BatteryCharging, Database, Gauge } from 'lucide-react';
-import { useAnomalies, useAssets } from '../api.ts';
+import { useAnomalies, useAssets, usePlantRatings } from '../api.ts';
 import { activeAt, CATEGORY_LABEL } from '../lib/health.ts';
 import { useApp } from '../store.ts';
 import { AssetPanel } from '../components/AssetPanel.tsx';
@@ -83,13 +83,14 @@ export function Overview() {
 
 /** Live values at the selected hour, straight from the engine step record. */
 function SystemNow({ s }: { s: Step }) {
+  const r = usePlantRatings();
   const rows: { label: string; value: string; color: string; frac?: number }[] = [
-    { label: 'Hydro', value: mw(s.hydro_power_w), color: ENTITY.hydro, frac: s.hydro_power_w / 12e6 },
-    { label: 'Floating solar', value: mw(s.solar_ac_w), color: ENTITY.solar, frac: s.solar_ac_w / 8e6 },
-    { label: 'Return pumps', value: mw(s.pump_power_w), color: ENTITY.pump, frac: s.pump_power_w / 10e6 },
+    { label: 'Hydro', value: mw(s.hydro_power_w), color: ENTITY.hydro, frac: s.hydro_power_w / (r.hydroCapacityW ?? 12e6) },
+    { label: 'Floating solar', value: mw(s.solar_ac_w), color: ENTITY.solar, frac: s.solar_ac_w / (r.solarAcW ?? 8e6) },
+    { label: 'Return pumps', value: mw(s.pump_power_w), color: ENTITY.pump, frac: s.pump_power_w / (r.pumpCapacityW ?? 10e6) },
     s.import_w > 0
-      ? { label: 'Grid import', value: mw(s.import_w), color: ENTITY.import, frac: s.import_w / 15e6 }
-      : { label: 'Grid export', value: mw(s.export_w), color: ENTITY.export, frac: s.export_w / 25e6 },
+      ? { label: 'Grid import', value: mw(s.import_w), color: ENTITY.import, frac: s.import_w / (r.importLimitW ?? 15e6) }
+      : { label: 'Grid export', value: mw(s.export_w), color: ENTITY.export, frac: s.export_w / (r.exportLimitW ?? 25e6) },
   ];
   return (
     <Card icon={Gauge} title="System now" subtitle="Selected hour · bar = share of rated capacity / limit" bodyClassName="p-3 space-y-2.5">

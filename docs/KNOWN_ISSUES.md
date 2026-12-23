@@ -42,8 +42,7 @@ See [PROJECT_STUDIO_API.md](PROJECT_STUDIO_API.md) and [specifications/project-s
   inspection images.
 - Central AI (`/api/assistant/ask`) names the project, its data mode and its project asset IDs; engine slot codes in
   the answer text are replaced by the project's IDs. Chat history in the browser is kept per project.
-- `POST /api/runs/:id/forecast` runs against the run's own version bundle. `POST /api/assistant` (B1 assess) is not
-  bundle-scoped and answers **409** for project runs.
+- `POST /api/runs/:id/forecast` and `POST /api/assistant` (B1 assess) run against the run's own version bundle.
 - Project reports (`GET /api/versions/:id/report`) are HTML for print / save as PDF, plus CSV; no server-side PDF.
 - `POST /api/assistant/ask` answers **409** for a non-built-in project without a frozen version, so it never falls back
   to HG-001 evidence.
@@ -57,9 +56,9 @@ See [PROJECT_STUDIO_API.md](PROJECT_STUDIO_API.md) and [specifications/project-s
 
 **Uploads and tooling.**
 
-- An L1-rejected project upload returns **201** with `status: "rejected"`, not 422.
 - The API dev container has no hot reload; rebuild or restart it after API changes.
-- No automated tests exist for Project Studio yet (see HEAVY_TESTS).
+- Project Studio has automated tests in `services/intelligence/tests/test_pds.py` and the API integration suite
+  (version report). The remaining manual acceptance checks are listed in HEAVY_TESTS.
 
 ## Forecast schedule and DR-002 follow-ups — 2026-12-22
 

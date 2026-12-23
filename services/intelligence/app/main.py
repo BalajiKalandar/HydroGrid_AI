@@ -103,12 +103,13 @@ class AssessRequest(Contract):
     question: str = Field(min_length=1, max_length=2000)
     simulation_run_id: UUID
     step_index: int | None = Field(default=None, ge=0, le=71)
+    version_id: UUID | None = None  # Project Studio version (internal; set by the API for project runs)
 
 
 @app.post("/assistant/assess")
 def assistant_assess(request: AssessRequest):
     """Optional LLM explanation over persisted evidence, with deterministic fallback. Never actuates."""
-    evidence = HttpEvidence(os.environ.get('API_URL', 'http://api:3001'))
+    evidence = HttpEvidence(os.environ.get('API_URL', 'http://api:3001'), version_id=str(request.version_id) if request.version_id else None)
     try:
         result = assess(request.question, str(request.simulation_run_id), request.step_index, evidence)
     except urllib.error.HTTPError as error:

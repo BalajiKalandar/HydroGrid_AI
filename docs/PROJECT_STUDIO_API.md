@@ -80,9 +80,9 @@ parses it (L1–L4), and each matching dataset replaces the draft row for its ki
   - `rejected`: a ZIP entry failed L1.
 
   The `project_files.status` row and the response `status` are `partial` when there are conflicts or unmatched entries.
-- **201, rejected**: `{file_id, status: "rejected", rejection, datasets: []}` when intelligence rejects the whole file at
-  L1 (intelligence answers 422 `{detail: {rejected}}`). The file is recorded with `status = rejected`, and no dataset
-  changes. **An L1 rejection is therefore a 201 with `status: "rejected"`, not an HTTP 422.**
+- **422, rejected**: `{file_id, status: "rejected", rejection, datasets: []}` when intelligence rejects the whole file at
+  L1. The file is still recorded with `status = rejected` (so the reason stays visible in the file list), and no
+  dataset changes. The body has the same shape as a 201, so clients can show it the same way.
 - **422 `{error: "project"}`**: unsupported file name (`^[\w .()-]{1,200}$`, no leading dot), empty body, more than
   100 MB, or the intelligence build has no HG-PDS support.
 - **413**: the body exceeds the `express.raw` limit. **403** for the built-in project, **409** for an archived project.
@@ -190,8 +190,9 @@ How `POST /api/assistant/ask` resolves its scope:
 - Intelligence receives `project_id`, `version_id` and `builtin`.
 
 `GET /api/runs/:id/*` is addressed by run ID and is not project-filtered. `POST /api/runs/:id/forecast` uses the run's
-version bundle (same request and response as for HG-001). `POST /api/assistant` (B1 assess) answers **409** for runs
-outside built-in HG-001.
+version bundle (same request and response as for HG-001). `POST /api/assistant` (B1 assess) also runs in the run's
+version bundle: its what-if simulation uses the project's plant, and dependency tracing reads that version's registry
+graph. There are no inspection images for projects.
 
 ### Version report
 

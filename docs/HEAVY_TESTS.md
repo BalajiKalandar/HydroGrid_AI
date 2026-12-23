@@ -78,3 +78,34 @@ Append one line per commit that skipped heavy tests, and clear the list after a 
   - Still open: PS-H3 cancel of a *running* job (the 72 h test job finished before the cancel arrived; queued cancel,
     rerun and parallel jobs pass), API restart mid-job, other dispatch modes for every scenario, the 500-entry and
     400 MB-uncompressed limits, upload search isolation (needs authentication on), PS-H6 browser walk-through.
+
+**Batch 2026-12-23 (2)**: pending Project Studio items and older type-check-only features. Run on the live stack with
+throwaway ZT-020/ZT-021 projects, plus an isolated auth-enabled API (separate container, port 3011, throwaway database
+`hydrogrid_authcheck`, MQTT off, separate upload bucket). All of these were deleted afterwards, except that the
+`hydrogrid-authcheck-*` MinIO buckets remain and are empty.
+
+- **Main stack, 34/34:**
+  - B1 assess on a project run.
+  - L1 rejection answers 422 and is still recorded.
+  - ZIP limits: 500 entries accepted, 501 rejected; a ZIP expanding to 405 MiB (62.8 MiB compressed, ratio about 7)
+    rejected.
+  - Cancel of a running comparison: cancelled while at `validation`, persisted nothing.
+  - API restart mid-job: the job is marked failed; the rerun completes.
+  - All 10 HG-003 scenarios at 72 h in water-priority and grid-priority: all conserve, worst residual 1.8e-8.
+- **Auth instance, 49/49:**
+  - Login, bad password or token, viewer read-only (403 on writes, user list and audit), role change, password
+    change, user delete, audit log.
+  - Uploads: CSV with plot, text PDF with search, download, delete.
+  - Upload search and list isolation between projects.
+  - Leak run alarms and acknowledgement with user.
+  - What-if comparison (event stored on its runs); comparison and run delete.
+- **Web unit tests (including the run report):** 31/31.
+- **PS-H6 browser walk-through:** headless Chrome over the DevTools protocol, all five Project Studio screens plus
+  operational screens on HG-001 and on a project, and switching back. 24/24 after fixing two test-script checks.
+  - It found hard-coded HG-001 ratings: "6 MW" units, "10 blocks", 15/25 MW grid limits, Overview bar scales, and "of
+    10 MW" in the manual pump fraction.
+  - It also found slot codes in the 3D twin card, hover label and alarm list.
+  - All are fixed: ratings now come from the registry (`usePlantRatings`), and project registries now carry the solar
+    plant's AC/DC capacity.
+- **Still open:** cancelling a comparison while it is inside the engine stage. Cancellation is checked between stages,
+  and the cancel arrived during `validation`.

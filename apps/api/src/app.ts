@@ -339,9 +339,11 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
   // Central AI: deterministic assistant over persisted evidence; assessments are stored, nothing is actuated
   app.post("/api/assistant", route(async (req, res) => {
     const request = v1.assessRequest.parse(req.body);
-    const assessed = found(await getRun(pool, request.simulation_run_id), "Run") as { project_id?: string };
-    if (assessed.project_id !== BUILTIN_PROJECT) throw new ProjectError(409, "Run assessment is available for the built-in HG-001 project only; use Central AI");
-    const assessment = await intelligence.assess(request);
+    const assessed = found(await getRun(pool, request.simulation_run_id), "Run") as { project_id?: string; version_id?: string | null };
+    // Project runs: simulate inside the run's own version bundle and read that version's registry graph.
+    const assessment = assessed.project_id && assessed.project_id !== BUILTIN_PROJECT && assessed.version_id
+      ? await (await scopedIntelligence(deps, assessed.version_id)).client.assess(request, assessed.version_id)
+      : await intelligence.assess(request);
     await persistAssessment(pool, assessment);
     res.json(assessment);
   }));
@@ -457,7 +459,9 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const id = uuid.parse(req.params.projectId);
     const filename = z.string().min(1).max(200).parse(req.query.filename);
     const data = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-    res.status(201).json(await serialised(`project:${id}`, () => ingestFile(deps, id, filename, data, user(res))));
+    const result = await serialised(`project:${id}`, () => ingestFile(deps, id, filename, data, user(res)));
+    // An L1-rejected file is still recorded (with its reason) but the request is unprocessable: 422, same body.
+    res.status(result.status === "rejected" ? 422 : 201).json(result);
   }));
   app.get("/api/projects/:projectId/datasets/preview", route(async (req, res) => {
     const path = z.string().min(1).max(200).parse(req.query.path);

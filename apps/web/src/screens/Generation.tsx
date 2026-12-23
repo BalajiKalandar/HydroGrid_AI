@@ -1,3 +1,4 @@
+import { usePlantRatings } from '../api.ts';
 import { Gauge, Sun, Zap } from 'lucide-react';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
 import { PhaseTabs } from '../components/PhaseTabs.tsx';
@@ -15,6 +16,7 @@ const unitKind = (s: string): StatusKind => (s === 'running' ? 'ok' : s === 'fau
 
 function Monitoring() {
   const { run, series, current, step } = useRunData();
+  const ratings = usePlantRatings();
   if (!run || !series || !current) return null;
   const e = run.summary.energy_wh as Record<string, number>;
   return (
@@ -31,13 +33,13 @@ function Monitoring() {
         <div className="grid gap-3 sm:grid-cols-3">
           {current.hydro_unit_status.map((s, i) => (
             <div key={i} className="rounded-md border border-line bg-panel-2 px-3 py-2">
-              <div className="flex items-center justify-between"><span className="text-[13px] font-medium text-ink">Hydro unit {i + 1} · 6 MW</span><Status kind={unitKind(s)}>{s}</Status></div>
+              <div className="flex items-center justify-between"><span className="text-[13px] font-medium text-ink">Hydro unit {i + 1}{ratings.turbineRatingW(`HG001-P2-TRB${String(i + 1).padStart(3, '0')}`) ? ` · ${mw(ratings.turbineRatingW(`HG001-P2-TRB${String(i + 1).padStart(3, '0')}`)!)}` : ''}</span><Status kind={unitKind(s)}>{s}</Status></div>
               <div className="mt-1 text-lg font-semibold tabular-nums text-ink">{mw(current.hydro_unit_power_w[i])}</div>
               <div className="text-xs text-ink-3">{(current.hydro_unit_flow_m3_s[i] ?? 0).toFixed(2)} m³/s</div>
             </div>
           ))}
           <div className="rounded-md border border-line bg-panel-2 px-3 py-2">
-            <div className="flex items-center justify-between"><span className="text-[13px] font-medium text-ink">Floating PV · 10 blocks</span><Status kind={current.solar_ac_w > 0 ? 'ok' : 'off'}>{current.solar_ac_w > 0 ? 'generating' : 'no output'}</Status></div>
+            <div className="flex items-center justify-between"><span className="text-[13px] font-medium text-ink">Floating PV{ratings.solarBlocks ? ` · ${ratings.solarBlocks} blocks` : ''}</span><Status kind={current.solar_ac_w > 0 ? 'ok' : 'off'}>{current.solar_ac_w > 0 ? 'generating' : 'no output'}</Status></div>
             <div className="mt-1 text-lg font-semibold tabular-nums text-ink">{mw(current.solar_ac_w)}</div>
             <div className="text-xs text-ink-3">DC {mw(current.solar_dc_w)} · clipped {mw(current.solar_clipped_w)}</div>
           </div>

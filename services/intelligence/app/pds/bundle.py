@@ -1446,6 +1446,11 @@ def _design_parameters(ctx):
     gc = ctx.doc('03_electrical/grid_connection.json') or {}
     if gc.get('asset_id'):
         put(gc['asset_id'], import_limit_w=gc.get('import_limit_w'), export_limit_w=gc.get('export_limit_w'))
+    # Plant-level solar capacity (as HG-001's SPP001): DC from the modules, AC from the inverters.
+    mods, inv = ctx.rows('02_generation/solar_modules.csv'), ctx.rows('02_generation/inverters.csv')
+    for plant in (a['asset_id'] for a in ctx.rows('00_common/assets.csv') if a.get('asset_type') == 'solar_plant' and a.get('asset_id')):
+        put(plant, dc_capacity_w=sum((m.get('module_count') or 0) * (m.get('module_rated_power_w') or 0) for m in mods) or None,
+            ac_capacity_w=sum(i.get('ac_rating_w') or 0 for i in inv) or None)
     return d
 
 

@@ -2,7 +2,7 @@ import { Suspense, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { Camera, RotateCcw } from 'lucide-react';
-import { imageUrl, useAnomalies, useAssets, useInspection, useObservations } from '../../api.ts';
+import { imageUrl, useAnomalies, useAssets, useInspection, useObservations, useSourceIds } from '../../api.ts';
 import { useApp } from '../../store.ts';
 import { activeAt, CATEGORY_LABEL, healthAt } from '../../lib/health.ts';
 import { reasonsForPhase } from '../../lib/reasons.ts';
@@ -35,6 +35,7 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   const anomalies = useAnomalies(runId);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const [hovered, setHovered] = useState<string>();
+  const ids = useSourceIds();
   const byCode = useMemo(() => new Map((assets.data?.features ?? []).map(f => [f.properties.asset_code, f])), [assets.data]);
   const design = useMemo<Design>(() => Object.fromEntries((assets.data?.features ?? []).map(f => [f.properties.asset_code, f.properties.design_parameters])), [assets.data]);
   const selectedCode = (assets.data?.features ?? []).find(f => f.id === assetId)?.properties.asset_code;
@@ -75,7 +76,7 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
         </button>
         <div className="pointer-events-none absolute bottom-2 left-2 right-2 text-[10px] text-ink-3">
           Representative geometry, not to scale · drag to orbit, scroll to zoom, click a component to select it · rotation and particle speed follow load / flow fraction of the registry rating (visual cue, not shaft speed)
-          {hovered && <span className="ml-2 font-mono text-accent">{hovered}</span>}
+          {hovered && <span className="ml-2 font-mono text-accent">{ids[hovered] ?? hovered}</span>}
         </div>
       </div>
       {panel && <TwinPanel kind={kind} step={step} focus={focus} />}
@@ -84,6 +85,7 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
 }
 
 function TwinPanel({ kind, step, focus }: { kind: TwinKind; step: Step; focus: string }) {
+  const sourceIds = useSourceIds();
   const { runId, step: hour } = useApp();
   const assets = useAssets();
   const anomalies = useAnomalies(runId);
@@ -101,7 +103,7 @@ function TwinPanel({ kind, step, focus }: { kind: TwinKind; step: Step; focus: s
   return (
     <aside className="space-y-2.5 rounded-md border border-line bg-panel-2 p-3 text-xs">
       <div>
-        <div className="font-mono text-[11px] text-accent">{focus}</div>
+        <div className="font-mono text-[11px] text-accent">{sourceIds[focus] ?? focus}{sourceIds[focus] && <span className="ml-2 text-ink-3" title="Engine slot code">{focus}</span>}</div>
         <div className="text-[13px] font-medium text-ink">{feature?.properties.name ?? '…'}</div>
         <div className="mt-1 flex flex-wrap gap-1">
           {feature && <Badge>{feature.properties.asset_type}</Badge>}
@@ -128,7 +130,7 @@ function TwinPanel({ kind, step, focus }: { kind: TwinKind; step: Step; focus: s
       <div className={section}>
         <div className="mb-1 font-semibold uppercase tracking-wider text-ink-3">Detector alarms (this group)</div>
         {active.length ? active.map(a => (
-          <div key={a.anomaly_id} className="mb-1"><Status kind="alarm" pulse>{a.severity}</Status> <span className="text-ink">{CATEGORY_LABEL[a.category]}</span> <span className="font-mono text-[10px] text-ink-3">{a.asset_code}</span></div>
+          <div key={a.anomaly_id} className="mb-1"><Status kind="alarm" pulse>{a.severity}</Status> <span className="text-ink">{CATEGORY_LABEL[a.category]}</span> <span className="font-mono text-[10px] text-ink-3">{sourceIds[a.asset_code] ?? a.asset_code}</span></div>
         )) : <Status kind="ok">none active this hour</Status>}
       </div>
       <div className={section}>

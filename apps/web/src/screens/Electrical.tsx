@@ -1,3 +1,4 @@
+import { usePlantRatings } from '../api.ts';
 import { Activity, Cable, PlugZap } from 'lucide-react';
 import { AcVerification } from '../components/AcVerification.tsx';
 import { TwinCard } from '../components/twins/TwinCard.tsx';
@@ -15,14 +16,15 @@ export function Electrical() {
 
 function Monitoring() {
   const { run, steps, series, current, step } = useRunData();
+  const ratings = usePlantRatings();
   if (!run || !steps || !series || !current) return null;
   const unserved = Object.values(current.load_unserved_w).reduce((a, b) => a + b, 0);
   const dist = current.distribution_transformer_loading_fraction;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Stat accent={ENTITY.import} label="Import · limit 15 MW" value={mw(current.import_w)} tone={current.import_w >= 15e6 - 1 ? 'warn' : 'default'} />
-        <Stat accent={ENTITY.export} label="Export · limit 25 MW" value={mw(current.export_w)} tone={current.export_w >= 25e6 - 1 ? 'warn' : 'default'} />
+        <Stat accent={ENTITY.import} label={ratings.importLimitW ? `Import · limit ${mw(ratings.importLimitW)}` : 'Import'} value={mw(current.import_w)} tone={ratings.importLimitW && current.import_w >= ratings.importLimitW - 1 ? 'warn' : 'default'} />
+        <Stat accent={ENTITY.export} label={ratings.exportLimitW ? `Export · limit ${mw(ratings.exportLimitW)}` : 'Export'} value={mw(current.export_w)} tone={ratings.exportLimitW && current.export_w >= ratings.exportLimitW - 1 ? 'warn' : 'default'} />
         <Stat label="Losses" value={mw(current.losses_w)} hint="2% surrogate" />
         <Stat label="Unserved load" value={mw(unserved)} tone={unserved > 0 ? 'bad' : 'good'} />
         <Stat label="Main TRF loading" value={pct(current.main_transformer_loading_fraction)} tone={current.main_transformer_loading_fraction >= 1 ? 'bad' : current.main_transformer_loading_fraction >= 0.8 ? 'warn' : 'default'} />

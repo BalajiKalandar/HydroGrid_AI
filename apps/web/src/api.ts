@@ -322,7 +322,9 @@ export function uploadProjectFile(projectId: string, file: File, onProgress: (fr
     xhr.onload = () => {
       let body: unknown = null;
       try { body = JSON.parse(xhr.responseText); } catch { /* non-JSON error */ }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(body as never); else reject(new ApiError(xhr.status, body));
+      // 422 with status "rejected" is a recorded L1 rejection: show it like any other upload result.
+      if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 422 && (body as { status?: string } | null)?.status === 'rejected')) resolve(body as never);
+      else reject(new ApiError(xhr.status, body));
     };
     xhr.onerror = () => reject(new Error('Network error during upload'));
     xhr.send(file);
@@ -330,6 +332,26 @@ export function uploadProjectFile(projectId: string, file: File, onProgress: (fr
 }
 
 /** Engine slot code → the project's own asset ID (empty for the built-in HG-001 project, whose codes are its IDs). */
+/** Plant ratings of the active twin, from its registry design parameters (never HG-001 constants). */
+export function usePlantRatings() {
+  const assets = useAssets();
+  const dp = (code: string) => (assets.data?.features.find(f => f.properties.asset_code === code)?.properties.design_parameters ?? {}) as Record<string, number | undefined>;
+  const codes = (assets.data?.features ?? []).map(f => f.properties.asset_code);
+  const units = (re: RegExp) => codes.filter(c => re.test(c)).sort();
+  const turbines = units(/^HG001-P2-TRB\d{3}$/), pumps = units(/^HG001-P4-PMP\d{3}$/);
+  const sum = (xs: (number | undefined)[]) => xs.every(x => typeof x === 'number') && xs.length ? xs.reduce((a, x) => a + (x as number), 0) : undefined;
+  return {
+    loaded: !!assets.data,
+    turbineRatingW: (code: string) => dp(code).rated_power_w,
+    hydroCapacityW: sum(turbines.map(c => dp(c).rated_power_w)),
+    pumpCapacityW: sum(pumps.map(c => dp(c).rated_power_w)),
+    solarBlocks: units(/^HG001-P2-FPV\d{3}$/).length,
+    solarAcW: dp('HG001-P2-SPP001').ac_capacity_w,
+    importLimitW: dp('HG001-P3-GRD001').import_limit_w,
+    exportLimitW: dp('HG001-P3-GRD001').export_limit_w,
+  };
+}
+
 export function useSourceIds(): Record<string, string> {
   const { versionId, builtin } = useScope();
   const v = useVersion(builtin ? undefined : versionId);
