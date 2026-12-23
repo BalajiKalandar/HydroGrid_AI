@@ -4,7 +4,9 @@ import type { v1 } from '@hydrogrid/contracts';
 import { getSession, setSession, type Session } from './lib/session.ts';
 import { BUILTIN_VERSION, useApp } from './store.ts';
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3001';
+// 'auto': the API on port 3001 of whatever host served the page, so LAN sharing survives a change of network address.
+const RAW_BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://localhost:3001';
+const BASE = RAW_BASE === 'auto' && typeof location !== 'undefined' ? `${location.protocol}//${location.hostname}:3001` : RAW_BASE;
 
 export class ApiError extends Error {
   constructor(public status: number, public body: unknown) { super(`API ${status}`); }
