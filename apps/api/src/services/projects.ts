@@ -41,7 +41,7 @@ export async function getProject(pool: pg.Pool, projectId: string) {
                        registry_dataset_version, (SELECT count(*)::int FROM simulation_runs s WHERE s.version_id = v.version_id) AS run_count
                   FROM project_versions v WHERE project_id = $1 ORDER BY version_number DESC`, [projectId]),
     pool.query(`SELECT path, file_id, source, format, row_count, sha256, findings, updated_at,
-                       CASE WHEN format IN ('geojson','json') THEN NULL ELSE content->'meta' END AS meta
+                       CASE WHEN format IN ('geojson','json') THEN NULL ELSE (content->'meta') - 'display_grid' END AS meta
                   FROM project_datasets WHERE project_id = $1 ORDER BY path`, [projectId]),
     pool.query(`SELECT file_id, filename, size_bytes, sha256, status, rejection, dataset_paths, uploaded_by, uploaded_at
                   FROM project_files WHERE project_id = $1 ORDER BY uploaded_at DESC LIMIT 200`, [projectId]),

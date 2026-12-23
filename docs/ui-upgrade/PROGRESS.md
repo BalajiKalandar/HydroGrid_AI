@@ -45,3 +45,38 @@ creative direction.
   - Forecast boundary. Runs contain only simulated steps, and forecasts are a separate overlay, which U6 adds to the
     timeline.
   - The cinematic intro (U4) and basemaps (U2).
+
+## U2: advanced Cesium GIS (done)
+
+- **Project and version terrain (priority):**
+  - The parser (`pds/parse.py` `_display_grid`) resamples every uploaded DEM bilinearly onto an EPSG:4326 grid of at
+    most 129×129 cells, with NoData as null.
+  - The compiled bundle carries this grid as `display/terrain.json`. It is hashed in the manifest and never read by the
+    engine.
+  - `GET /api/versions/:id/terrain` returns one of three answers:
+    - `builtin_synthetic`: HG-001's synthetic DEM;
+    - `project_dem`: the version's own uploaded DEM;
+    - `flat_fallback`: no grid, with an explicit reason ("no uploaded DEM", or "frozen before DEM display support",
+      which means re-freeze).
+  - HG-001 geometry is never borrowed. The project detail response omits the grid to keep payloads small.
+- **Web:**
+  - `useTerrain` is version-scoped.
+  - The relief base is the DEM floor, or the floor of the registry elevations when there is no DEM. The hard-coded
+    400 m is gone.
+  - 3D terrain comes from the version DEM.
+  - In 2D and as an overlay, there is a local DEM hillshade with hypsometric tint (`lib/demImagery.ts`).
+- **Basemap gallery** (`lib/basemaps.ts`):
+  - Local engineering basemap.
+  - Opt-in providers: Esri World Imagery, EOX Sentinel-2 cloudless 2020, OpenTopoMap, OpenStreetMap and CARTO Dark.
+    They need consent and are blocked by the Offline preset.
+  - Cesium ion is offered only when `VITE_CESIUM_ION_TOKEN` is set.
+  - After 8 tile errors the map falls back to the engineering basemap and shows a notice.
+  - Provider credits appear in the legend and in Cesium's credit bar while a provider is active.
+- **GIS tools:**
+  - Distance measurement (geodesic) and a DEM cross-section profile (two points; NoData gaps; not exaggerated).
+  - Cursor readout of latitude, longitude and DEM height.
+  - North-up reset and PNG snapshot.
+  - The legend states the terrain source (CRS and resolution for project DEMs).
+- **Not done:**
+  - Ion World Terrain is deliberately not offered: it would replace the project DEM.
+  - Versions frozen before U2 show the flat fallback until they are re-frozen.

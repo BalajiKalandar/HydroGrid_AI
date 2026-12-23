@@ -143,3 +143,25 @@ These are logged during development and run after U11. During development, only 
   - Reduced motion stops pulse, ring and rise animations.
 - **UI-T7, regression:** the full pytest, API, web and contracts suites; the production build; the PS-H6 browser
   walk-through updated for the new navigation labels.
+- **UI-T8, project DEM (U2):**
+  - On a disposable project (HG-003 kit): upload, validate, freeze. Then `/api/versions/:id/terrain` returns
+    `project_dem`, and its bounds match the DEM's `bounds_wgs84`.
+  - 2D hillshade and 3D relief render at the project location.
+  - The cross-section matches the DEM values.
+  - A version without a DEM returns `flat_fallback` with its reason, and the map shows the flat notice.
+  - No HG-001 geometry appears on another project.
+  - Clean up afterwards with the SQL cleanup script.
+- **UI-T9, parser test:** `_display_grid` keeps NoData as null, caps the grid at 129, handles rotated UTM bounds, and a
+  DEM with every cell NoData yields no grid. Add it to `test_pds.py`.
+- **UI-T10, basemaps:**
+  - Consent off: external entries are locked.
+  - Offline preset: consent is forced off.
+  - Each provider loads with its credit shown.
+  - Blocking the tile host (DevTools request blocking) gives the fallback notice and the engineering basemap.
+  - With `VITE_CESIUM_ION_TOKEN` empty, no ion entry; with a token, the ion entry loads.
+- **UI-T11, GIS tools:**
+  - Measurement distance against a known geodesic.
+  - Profile with NoData gaps.
+  - Snapshot PNG is not blank (requires `v.render()` before `toDataURL`).
+  - North-up in 2D and 3D.
+  - The cursor readout stays within the DEM bounds.

@@ -60,12 +60,12 @@ export function HeaderContext() {
   const active = activeAt(anomalies.data ?? [], step).length;
   const api = ready.data?.ready ? { c: 'bg-ok', t: 'Online' } : ready.isLoading ? { c: 'bg-accent', t: 'Connecting' } : { c: 'bg-crit', t: 'Not ready' };
   return (
-    <div className="flex min-w-0 items-center gap-4">
+    <div className="flex min-w-0 items-center gap-3.5">
       {s && <Chip label={playing ? 'Simulated time · playing' : 'Simulated time'}>
         <span className="tabular-nums">{istLabel(s.timestamp_utc)}</span>
       </Chip>}
       <Chip label="System"><span className="inline-flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${api.c}`} aria-hidden />API {api.t}</span></Chip>
-      <Chip label="Alarms now" title="Detector alarms active at the selected hour (simulated evidence)">
+      <Chip label="Alarms" title="Detector alarms active at the selected hour (simulated evidence)">
         {active > 0 ? <span className="inline-flex items-center gap-1.5 text-red-300"><span className="hg-ring h-2 w-2 rounded-full bg-crit" aria-hidden />{active} active</span>
           : <span className="text-ink-2">None</span>}
       </Chip>

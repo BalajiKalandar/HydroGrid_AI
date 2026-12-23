@@ -58,9 +58,12 @@ export const useRegistryGraph = () => {
   return useQuery({ queryKey: ['registry-graph', versionId], staleTime: Infinity,
     queryFn: () => api<RegistryGraph>(versioned(versionId, '/api/registry/graph', 'graph')) });
 };
-/** Terrain relief exists for the built-in HG-001 DEM only; project twins render flat. */
-export const useTerrain = (enabled = true) => useQuery({ queryKey: ['terrain'], enabled: enabled && useScope().builtin, staleTime: Infinity, retry: 1,
-  queryFn: () => api<import('./lib/terrain.ts').TerrainGrid>('/api/geography/terrain') });
+/** U2: display terrain of the active version (HG-001 synthetic DEM, the project's own uploaded DEM, or an explicit flat fallback). */
+export const useTerrain = (enabled = true) => {
+  const { versionId } = useScope();
+  return useQuery({ queryKey: ['terrain', versionId], enabled: enabled && !!versionId, staleTime: Infinity, retry: 1,
+    queryFn: () => api<import('./lib/terrain.ts').VersionTerrain>(`/api/versions/${versionId}/terrain`) });
+};
 export const useRuns = () => {
   const { projectId, versionId, builtin } = useScope();
   return useQuery({ queryKey: ['runs', projectId, versionId],

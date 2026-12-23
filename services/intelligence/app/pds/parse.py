@@ -283,6 +283,32 @@ def read_geojson(path, data, name):
     return doc, findings
 
 
+DISPLAY_GRID_MAX = 129
+
+
+def _display_grid(src, bounds):
+    """Display-only copy of an uploaded DEM: resampled (bilinear) onto a regular EPSG:4326 grid of at most 129 cells a side,
+    rows north -> south, NoData kept as null. The engine never reads it; the source raster stays authoritative."""
+    import numpy as np
+    from rasterio.enums import Resampling
+    from rasterio.transform import from_bounds
+    from rasterio.warp import reproject
+    west, south, east, north = bounds
+    aspect = (east - west) / max(north - south, 1e-12)
+    w = max(2, min(DISPLAY_GRID_MAX, src.width, round(DISPLAY_GRID_MAX * min(1.0, aspect))))
+    h = max(2, min(DISPLAY_GRID_MAX, src.height, round(DISPLAY_GRID_MAX * min(1.0, 1 / aspect))))
+    out = np.full((h, w), np.nan, dtype='float64')
+    reproject(source=src.read(1).astype('float64'), destination=out, src_transform=src.transform, src_crs=src.crs,
+              src_nodata=src.nodata, dst_transform=from_bounds(west, south, east, north, w, h), dst_crs='EPSG:4326',
+              dst_nodata=np.nan, resampling=Resampling.bilinear)
+    finite = out[np.isfinite(out)]
+    return {'crs': 'EPSG:4326', 'west': west, 'south': south, 'east': east, 'north': north, 'width': w, 'height': h,
+            'heights_m': [None if not np.isfinite(v) else round(float(v), 1) for v in out.ravel()],
+            'min_m': float(finite.min()) if finite.size else None, 'max_m': float(finite.max()) if finite.size else None,
+            'source_crs': src.crs.to_string(), 'source_resolution_m': [abs(src.res[0]), abs(src.res[1])],
+            'source_size': [src.width, src.height], 'resampling': 'bilinear'}
+
+
 def read_raster(data, name):
     import rasterio
     from rasterio.io import MemoryFile
@@ -298,6 +324,8 @@ def read_raster(data, name):
                     'resolution_m': [abs(src.res[0]), abs(src.res[1])], 'nodata': src.nodata, 'bounds_wgs84': list(bounds),
                     'min_m': float(band.min()) if valid else None, 'max_m': float(band.max()) if valid else None,
                     'valid_fraction': valid / (src.width * src.height)}
+            if valid:
+                meta['display_grid'] = _display_grid(src, bounds)
     except rasterio.errors.RasterioIOError:
         raise Rejected(f'{name}: not a readable GeoTIFF')
     f = []

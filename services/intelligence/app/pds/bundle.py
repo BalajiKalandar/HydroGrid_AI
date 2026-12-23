@@ -808,6 +808,11 @@ def compile_kit(datasets, project_code, approvals, version_label='v1'):
               'config/weather.json': weather}
     if series:
         bundle['config/forcing_series.json'] = series
+    grid = ((ctx.d.get('01_watershed/dem.tif') or {}).get('meta') or {}).get('display_grid')
+    if grid:
+        # Display-only terrain for this version's GIS views (never read by the engine); hashed with the bundle.
+        bundle['display/terrain.json'] = {**grid, 'provenance': 'project_upload', 'vertical_datum_id': man.get('vertical_datum'),
+                                          'note': f'{project_code} uploaded DEM resampled for display; heights as uploaded.'}
 
     # ---------------- assumptions ----------------
     proposed = {a['parameter']: a for a in (ctx.doc('00_common/assumptions.json') or []) if isinstance(a, dict) and a.get('parameter')}

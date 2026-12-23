@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Cesium from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
-import { Box, Layers, Map as MapIcon, Maximize2, Pause, Play, ShieldCheck } from 'lucide-react';
+import { Box, Camera, Compass, Layers, Map as MapIcon, Maximize2, Mountain, Pause, Play, Ruler, ShieldCheck, Spline, X } from 'lucide-react';
 import type { AssetFeature, Step } from '../lib/types.ts';
 import { PHASE_COLOR, PHASE_NAME, POWER_FLOW, WATER_FLOW, stateStyle } from '../lib/gisStyle.ts';
 import { ENTITY, STATUS } from '../lib/palette.ts';
@@ -12,15 +12,18 @@ import { AC_LIMITS, acOf } from '../lib/acflow.ts';
 import { HYD_LIMITS, hydOf } from '../lib/hydraulics.ts';
 import { BAND_COLOR, BAND_WORD, linkMark, overlayFor, type Overlay, type OverlayBand, type OverlayMode } from '../lib/verificationOverlay.ts';
 import { istLabel } from '../lib/format.ts';
-import { useRegistryGraph, useTerrain } from '../api.ts';
+import { useRegistryGraph, useScope, useTerrain } from '../api.ts';
 import { syntheticTerrainProvider } from '../lib/terrainProvider.ts';
+import { sampleHeight, type VersionTerrain } from '../lib/terrain.ts';
+import { BASEMAPS, basemapById } from '../lib/basemaps.ts';
+import { hillshadeDataUrl, profile } from '../lib/demImagery.ts';
+import { usePrefs } from '../lib/preferences.ts';
 import { useApp } from '../store.ts';
 import { liveValues } from './AssetPanel.tsx';
 
-// Local GeoJSON only: no Cesium ion, terrain or imagery credentials are used (architecture: optional).
+// Registry GeoJSON drawn over the version's own DEM. External basemaps are opt-in (lib/basemaps.ts); the engineering basemap is local.
 const LAYER_OFFSET: Record<string, number> = { catchment: 0, consumer: 5, reservoir: 10, solar: 15 };
 const LINK_OFFSET = 35;
-const RELIEF_BASE_M = 400; // lower bound of the synthetic terrain elevation range (geography.json)
 const PHYSICAL = new Set(['electrical_connects', 'hydraulic_connects', 'mechanical_connects']);
 const INK = Cesium.Color.fromCssColorString('#e6edf3');
 const LABEL_BG = Cesium.Color.fromCssColorString('#0a1018').withAlpha(0.86);
@@ -31,6 +34,7 @@ const IDLE_LINK = Cesium.Color.fromCssColorString('#5b6f84').withAlpha(0.55);
 const FACILITY = new Set(['HG001-P2-HPS001', 'HG001-P2-SPP001', 'HG001-P3-SUB001', 'HG001-P4-RPS001', 'HG001-P4-WTP001', 'HG001-P3-GRD001', 'HG001-P4-IND001']);
 
 type View = '2d' | '3d';
+type Tool = 'none' | 'measure' | 'profile';
 interface LayerState { catchments: boolean; water: boolean; power: boolean; labels: boolean }
 interface LinkRef { entity: Cesium.Entity; source: string; target: string; type: string; positions: [number, number, number][]; lengthKm: number }
 interface Hover { x: number; y: number; title: string; subtitle: string; rows: [string, string][]; note?: string }
@@ -46,7 +50,26 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   const links = useRef<LinkRef[]>([]);
   const graph = useRegistryGraph();
   const [view, setView] = useState<View>('2d');
-  const terrain = useTerrain(view === '3d');
+  const terrain = useTerrain();
+  const grid = terrain.data?.grid ?? undefined;
+  const { builtin } = useScope();
+  const prefs = usePrefs();
+  const [basemapOpen, setBasemapOpen] = useState(false);
+  const [basemapFailed, setBasemapFailed] = useState<string>();
+  const [hillshade, setHillshade] = useState(true);
+  const [tool, setTool] = useState<Tool>('none');
+  const [toolPoints, setToolPoints] = useState<[number, number][]>([]);
+  const readout = useRef<HTMLDivElement>(null);
+  const toolSource = useRef<Cesium.CustomDataSource | null>(null);
+  // Relief base: the floor of the version DEM (or of the registry elevations when there is no DEM), so heights start at 0.
+  const reliefBase = useMemo(() => {
+    if (grid?.min_m != null) return Math.floor(grid.min_m / 10) * 10;
+    const z = features.map(f => f.properties.elevation_m).filter(Number.isFinite);
+    return z.length ? Math.floor(Math.min(...z) / 10) * 10 : 0;
+  }, [grid, features]);
+  const wanted = basemapById(prefs.basemap);
+  const blocked = wanted.external && (!prefs.externalMaps || prefs.quality === 'offline');
+  const basemap = blocked || basemapFailed === wanted.id ? basemapById('engineering') : wanted;
   const [exaggeration, setExaggeration] = useState(3);
   const [layers, setLayers] = useState<LayerState>({ catchments: true, water: true, power: true, labels: true });
   const [layersOpen, setLayersOpen] = useState(false);
@@ -56,8 +79,8 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   const overlay = useMemo(() => overlayFor(overlayMode, step), [overlayMode, step]);
   const [hoverAt, setHover] = useState<{ id: string; x: number; y: number }>();
   const { playing, setPlaying } = useApp();
-  const latest = useRef({ step, onSelect, features });
-  latest.current = { step, onSelect, features };
+  const latest = useRef({ step, onSelect, features, tool, grid });
+  latest.current = { step, onSelect, features, tool, grid };
   const pickedOnMap = useRef(false);
 
   const byCode = useMemo(() => new Map(features.map(f => [f.properties.asset_code, f])), [features]);
@@ -81,6 +104,11 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
     (v.cesiumWidget.creditContainer as HTMLElement).style.display = 'none';
     const handler = new Cesium.ScreenSpaceEventHandler(v.scene.canvas);
     handler.setInputAction((click: Cesium.ScreenSpaceEventHandler.PositionedEvent) => {
+      if (latest.current.tool !== 'none') {
+        const ll = lonLatAt(v, click.position);
+        if (ll) setToolPoints(pts => latest.current.tool === 'profile' && pts.length >= 2 ? [ll] : [...pts, ll]);
+        return;
+      }
       const picked = v.scene.pick(click.position);
       const id = picked?.id instanceof Cesium.Entity ? String(picked.id.id) : undefined;
       if (id?.startsWith('link:')) return; // links are not assets
@@ -91,14 +119,25 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
     handler.setInputAction((move: Cesium.ScreenSpaceEventHandler.MotionEvent) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        // Cursor readout: position and, inside the DEM, its elevation (written to the DOM directly; no re-render).
+        const ll = lonLatAt(v, move.endPosition);
+        if (readout.current) {
+          const g = latest.current.grid;
+          const z = ll && g ? sampleHeight(g, ll[0], ll[1]) : undefined;
+          readout.current.textContent = ll ? `${ll[1].toFixed(5)}°, ${ll[0].toFixed(5)}°${z !== undefined ? ` · ${z.toFixed(0)} m DEM` : ''}` : '';
+        }
+        if (latest.current.tool !== 'none') { v.canvas.style.cursor = 'crosshair'; return; }
         const picked = v.scene.pick(move.endPosition);
         const id = picked?.id instanceof Cesium.Entity ? String(picked.id.id) : undefined;
         v.canvas.style.cursor = id && !id.startsWith('link:') ? 'pointer' : 'default';
         setHover(id ? { id, x: move.endPosition.x, y: move.endPosition.y } : undefined);
       });
     }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+    const tools = new Cesium.CustomDataSource('gis-tools');
+    void v.dataSources.add(tools);
+    toolSource.current = tools;
     viewer.current = v;
-    return () => { cancelAnimationFrame(frame); handler.destroy(); v.destroy(); viewer.current = null; };
+    return () => { cancelAnimationFrame(frame); handler.destroy(); v.destroy(); viewer.current = null; toolSource.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -141,7 +180,7 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       rows: [['Phase', `P${p.phase_id} ${PHASE_NAME[p.phase_id]}`], ['Type', p.asset_type], ...(s ? liveValues(p.asset_code, s) : []), ...(mark?.rows ?? [])] };
   }
 
-  const relief = (elevation: number, offset: number) => (view === '3d' ? Math.max(0, elevation - RELIEF_BASE_M) * exaggeration : 0) + offset;
+  const relief = (elevation: number, offset: number) => (view === '3d' ? Math.max(0, elevation - reliefBase) * exaggeration : 0) + offset;
 
   // Build asset and link entities (positions depend on view and relief exaggeration).
   useEffect(() => {
@@ -195,17 +234,57 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
     }
     fit(v, view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [features, graph.data, view, exaggeration, byCode, codeById]);
+  }, [features, graph.data, view, exaggeration, byCode, codeById, reliefBase]);
 
-  // R1: synthetic terrain surface in 3D, with the same base and exaggeration as the asset relief; flat ellipsoid in 2D.
+  // Terrain surface in 3D from the version's own DEM (same base and exaggeration as the asset relief); flat in 2D or without a DEM.
   useEffect(() => {
     const v = viewer.current;
     if (!v) return;
-    const g = terrain.data;
-    v.terrainProvider = view === '3d' && g ? syntheticTerrainProvider(g, RELIEF_BASE_M, exaggeration) : new Cesium.EllipsoidTerrainProvider();
-    v.scene.globe.enableLighting = view === '3d' && !!g;
+    v.terrainProvider = view === '3d' && grid ? syntheticTerrainProvider(grid, reliefBase, exaggeration) : new Cesium.EllipsoidTerrainProvider();
+    v.scene.globe.enableLighting = view === '3d' && !!grid;
     v.scene.requestRender();
-  }, [view, exaggeration, terrain.data]);
+  }, [view, exaggeration, grid, reliefBase]);
+
+  // Basemap: engineering (local hillshade of the version DEM) or an opt-in external provider; repeated tile failures fall back.
+  useEffect(() => {
+    const v = viewer.current;
+    if (!v) return;
+    let cancelled = false;
+    v.imageryLayers.removeAll();
+    (v.cesiumWidget.creditContainer as HTMLElement).style.display = basemap.external ? '' : 'none';
+    const addHillshade = async (alpha: number) => {
+      const url = grid && hillshade ? hillshadeDataUrl(grid, prefs.theme === 'light' ? 'light' : 'dark') : undefined;
+      if (!url || !grid) return;
+      const provider = await Cesium.SingleTileImageryProvider.fromUrl(url, { rectangle: Cesium.Rectangle.fromDegrees(grid.west, grid.south, grid.east, grid.north) });
+      if (!cancelled) { const layer = v.imageryLayers.addImageryProvider(provider); layer.alpha = alpha; v.scene.requestRender(); }
+    };
+    if (basemap.make) {
+      Promise.resolve(basemap.make()).then(provider => {
+        if (cancelled) return;
+        let errors = 0;
+        provider.errorEvent.addEventListener(() => { if (++errors === 8 && !cancelled) setBasemapFailed(basemap.id); });
+        v.imageryLayers.addImageryProvider(provider);
+        void addHillshade(0.28);
+      }).catch(() => { if (!cancelled) setBasemapFailed(basemap.id); });
+    } else void addHillshade(1);
+    v.scene.requestRender();
+    return () => { cancelled = true; };
+  }, [basemap, grid, hillshade, prefs.theme]);
+
+  // Measurement and cross-section tools draw into their own data source, untouched by the asset rebuild.
+  useEffect(() => {
+    const src = toolSource.current;
+    if (!src) return;
+    src.entities.removeAll();
+    if (tool === 'none' || !toolPoints.length) { viewer.current?.scene.requestRender(); return; }
+    const color = tool === 'measure' ? Cesium.Color.fromCssColorString('#fbbf24') : Cesium.Color.fromCssColorString('#22d3ee');
+    toolPoints.forEach(([lon, lat], i) => src.entities.add({ position: Cesium.Cartesian3.fromDegrees(lon, lat), point: { pixelSize: 8, color, outlineColor: Cesium.Color.BLACK, outlineWidth: 1, disableDepthTestDistance: Number.POSITIVE_INFINITY, heightReference: Cesium.HeightReference.CLAMP_TO_GROUND },
+      label: i ? { text: `${(pathLength(toolPoints.slice(0, i + 1)) / 1000).toFixed(2)} km`, font: '600 11px Inter, sans-serif', showBackground: true, backgroundColor: LABEL_BG, pixelOffset: new Cesium.Cartesian2(0, -16), disableDepthTestDistance: Number.POSITIVE_INFINITY } : undefined }));
+    if (toolPoints.length > 1) src.entities.add({ polyline: { positions: Cesium.Cartesian3.fromDegreesArray(toolPoints.flat()), width: 2.5, clampToGround: true, material: new Cesium.PolylineDashMaterialProperty({ color, dashLength: 14 }) } });
+    viewer.current?.scene.requestRender();
+  }, [tool, toolPoints]);
+  useEffect(() => { setToolPoints([]); }, [tool]);
+  const section = useMemo(() => (tool === 'profile' && grid && toolPoints.length === 2 ? profile(grid, toolPoints[0], toolPoints[1], sampleHeight) : undefined), [tool, grid, toolPoints]);
 
   // Scene mode follows the view toggle.
   useEffect(() => {
@@ -319,7 +398,7 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
   // Tooltip content is derived on every render so it always reflects the current run and hour.
   const hover = hoverAt ? describe(hoverAt.id, hoverAt) : undefined;
   const time = step ? istLabel(step.timestamp_utc) : undefined;
-  const tool = 'grid h-8 w-8 place-items-center rounded-md border border-line-strong bg-panel/90 text-ink-2 backdrop-blur hover:border-accent hover:text-ink';
+  const toolBtn = 'grid h-8 w-8 place-items-center rounded-lg border border-line-strong bg-panel/85 text-ink-2 backdrop-blur hover:border-accent hover:text-ink disabled:opacity-40';
   return (
     <div className="relative h-full overflow-hidden rounded-lg border border-line bg-panel" style={{ minHeight: height }} onMouseLeave={() => setHover(undefined)}>
       <div ref={container} className="absolute inset-0" />
@@ -345,11 +424,19 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       {/* Camera and layer controls */}
       <div className="absolute right-3 top-3 flex flex-col items-end gap-1.5">
         <div className="flex gap-1.5">
-          <button className={`${tool} ${view === '2d' ? 'border-accent text-ink' : ''}`} onClick={() => setView('2d')} aria-label="2D map" title="2D map"><MapIcon size={15} /></button>
-          <button className={`${tool} ${view === '3d' ? 'border-accent text-ink' : ''}`} onClick={() => setView('3d')} aria-label="3D relief" title="3D relief (registry elevations, exaggerated)"><Box size={15} /></button>
-          <button className={tool} onClick={() => viewer.current && fit(viewer.current, view)} aria-label="Fit to case area" title="Fit to case area"><Maximize2 size={15} /></button>
-          <button className={`${tool} ${layersOpen ? 'border-accent text-ink' : ''}`} onClick={() => setLayersOpen(!layersOpen)} aria-label="Layers" title="Layers"><Layers size={15} /></button>
+          <button className={`${toolBtn} ${view === '2d' ? 'border-accent text-ink' : ''}`} onClick={() => setView('2d')} aria-label="2D map" title="2D map"><MapIcon size={15} /></button>
+          <button className={`${toolBtn} ${view === '3d' ? 'border-accent text-ink' : ''}`} onClick={() => setView('3d')} aria-label="3D relief" title="3D relief (registry elevations, exaggerated)"><Box size={15} /></button>
+          <button className={toolBtn} onClick={() => viewer.current && fit(viewer.current, view)} aria-label="Fit to case area" title="Fit to case area"><Maximize2 size={15} /></button>
+          <button className={toolBtn} onClick={() => northUp(viewer.current)} aria-label="Reset north up" title="Reset north up"><Compass size={15} /></button>
+          <button className={`${toolBtn} ${basemapOpen ? 'border-accent text-ink' : ''}`} onClick={() => { setBasemapOpen(!basemapOpen); setLayersOpen(false); }} aria-label="Basemap" title="Basemap gallery"><Mountain size={15} /></button>
+          <button className={`${toolBtn} ${layersOpen ? 'border-accent text-ink' : ''}`} onClick={() => { setLayersOpen(!layersOpen); setBasemapOpen(false); }} aria-label="Layers" title="Layers"><Layers size={15} /></button>
         </div>
+        <div className="flex gap-1.5">
+          <button className={`${toolBtn} ${tool === 'measure' ? 'border-solar text-ink' : ''}`} aria-pressed={tool === 'measure'} onClick={() => setTool(tool === 'measure' ? 'none' : 'measure')} aria-label="Measure distance" title="Measure distance (click points)"><Ruler size={15} /></button>
+          <button className={`${toolBtn} ${tool === 'profile' ? 'border-accent text-ink' : ''}`} aria-pressed={tool === 'profile'} disabled={!grid} onClick={() => setTool(tool === 'profile' ? 'none' : 'profile')} aria-label="Terrain cross-section" title={grid ? 'Terrain cross-section (click two points)' : 'No DEM for this version'}><Spline size={15} /></button>
+          <button className={toolBtn} onClick={() => snapshot(viewer.current)} aria-label="Save map image" title="Save map image (PNG)"><Camera size={15} /></button>
+        </div>
+        {basemapOpen && <BasemapGallery current={basemap.id} wanted={wanted.id} failed={basemapFailed} hillshade={hillshade} setHillshade={setHillshade} hasDem={!!grid} onPick={id => { setBasemapFailed(undefined); prefs.set({ basemap: id }); }} />}
         {layersOpen && (
           <div className="w-60 rounded-md border border-line-strong bg-panel/95 p-2.5 text-xs text-ink-2 backdrop-blur">
             {([['catchments', 'Catchments'], ['water', 'Water network'], ['power', 'Electrical network'], ['labels', 'State labels']] as [keyof LayerState, string][]).map(([k, label]) => (
@@ -386,7 +473,22 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       )}
       {overlay && <OverlayList overlay={overlay} selectedCode={features.find(f => f.id === selectedId)?.properties.asset_code}
         onPick={code => { const id = byCode.get(code)?.id; if (id) onSelect(id); }} />}
-      <Legend view={view} overlay={overlay} terrainShown={!!terrain.data} />
+      <Legend view={view} overlay={overlay} terrain={terrain.data} builtin={builtin} basemapCredit={basemap.external ? basemap.credit : undefined} />
+      {tool !== 'none' && (
+        <div className="absolute left-1/2 top-3 flex -translate-x-1/2 items-center gap-2 rounded-lg border border-line-strong bg-panel/90 px-3 py-1.5 text-[11px] text-ink-2 backdrop-blur">
+          {tool === 'measure' ? <><Ruler size={13} className="text-solar" />{toolPoints.length > 1 ? <b className="tabular-nums text-ink">{(pathLength(toolPoints) / 1000).toFixed(2)} km</b> : 'Click points to measure'}</>
+            : <><Spline size={13} className="text-accent" />{toolPoints.length < 2 ? `Click ${2 - toolPoints.length} point${toolPoints.length ? '' : 's'} for a cross-section` : 'Click again to start a new section'}</>}
+          <button className="ml-1 rounded p-0.5 hover:bg-panel-3 hover:text-ink" aria-label="Close tool" onClick={() => setTool('none')}><X size={12} /></button>
+        </div>
+      )}
+      {section && <CrossSection section={section} grid={grid!} onClose={() => setToolPoints([])} />}
+      {(basemapFailed === wanted.id || (terrain.data && !terrain.data.available)) && (
+        <div className="absolute left-3 top-[58px] max-w-[380px] rounded-md border border-warn/40 bg-panel/90 px-2.5 py-1.5 text-[11px] text-ink-2 backdrop-blur" role="status">
+          {basemapFailed === wanted.id && <div><b className="text-warn">{wanted.label} unavailable.</b> Tile requests failed; showing the local engineering basemap.</div>}
+          {terrain.data && !terrain.data.available && <div><b className="text-warn">Flat terrain.</b> {terrain.data.reason}</div>}
+        </div>
+      )}
+      <div ref={readout} className="pointer-events-none absolute bottom-3 right-3 rounded bg-panel/80 px-2 py-0.5 font-mono text-[10.5px] text-ink-2 empty:hidden" aria-hidden />
     </div>
   );
 }
@@ -419,7 +521,7 @@ function OverlayList({ overlay, selectedCode, onPick }: { overlay: Overlay; sele
   );
 }
 
-function Legend({ view, overlay, terrainShown }: { view: View; overlay?: Overlay; terrainShown: boolean }) {
+function Legend({ view, overlay, terrain, builtin, basemapCredit }: { view: View; overlay?: Overlay; terrain?: VersionTerrain; builtin: boolean; basemapCredit?: string }) {
   const [open, setOpen] = useState(true);
   const line = (color: string, dashed = false) => <i className="inline-block h-0 w-5 border-t-2" style={{ borderColor: color, borderStyle: dashed ? 'dashed' : 'solid' }} />;
   return (
@@ -449,8 +551,10 @@ function Legend({ view, overlay, terrainShown }: { view: View; overlay?: Overlay
           </div>
           )}
           <div className="mt-1 text-ink-3">
-            Fictional synthetic geography (EPSG:4326 display of EPSG:32643 data); no basemap. Links are schematic registry connections; animation speed follows engine flow.
-            {view === '3d' && (terrainShown ? ' 3D relief: synthetic procedural terrain and registry elevations (synthetic datum), both exaggerated; not surveyed.' : ' 3D relief places assets at registry elevations (synthetic datum), exaggerated; terrain surface unavailable.')}
+            {builtin ? 'Fictional synthetic geography (EPSG:4326 display of EPSG:32643 data).' : 'Project geometry as uploaded (EPSG:4326 display).'} Links are schematic registry connections; animation speed follows engine flow.
+            {' '}Terrain: {terrain?.source === 'project_dem' ? `project DEM as uploaded${terrain.grid?.source_crs ? ` (${terrain.grid.source_crs}` : ''}${terrain.grid?.source_resolution_m ? `, ${terrain.grid.source_resolution_m[0]} m` : ''}${terrain.grid?.source_crs ? ')' : ''}, resampled for display`
+              : terrain?.source === 'builtin_synthetic' ? 'synthetic procedural DEM (not surveyed)' : 'flat (no DEM for this version)'}{view === '3d' && terrain?.available ? ', vertically exaggerated' : ''}.
+            {basemapCredit && <span className="mt-0.5 block text-[10px]">Basemap: {basemapCredit}</span>}
           </div>
         </>
       )}
@@ -492,4 +596,103 @@ function anchor(f: AssetFeature | undefined, side: 'in' | 'out'): [number, numbe
 function centroid(ring: number[][]): [number, number] {
   const points = ring.slice(0, -1);
   return [points.reduce((a, p) => a + p[0], 0) / points.length, points.reduce((a, p) => a + p[1], 0) / points.length];
+}
+
+/** Basemap gallery: local engineering basemap always works; external providers need consent and are off in Offline quality. */
+function BasemapGallery({ current, wanted, failed, hillshade, setHillshade, hasDem, onPick }: { current: string; wanted: string; failed?: string; hillshade: boolean; setHillshade: (v: boolean) => void; hasDem: boolean; onPick: (id: string) => void }) {
+  const prefs = usePrefs();
+  const offline = prefs.quality === 'offline';
+  return (
+    <div className="w-72 rounded-lg border border-line-strong bg-panel/95 p-2.5 text-xs text-ink-2 shadow-xl backdrop-blur" role="dialog" aria-label="Basemap gallery">
+      <div className="mb-2 grid grid-cols-2 gap-1.5">
+        {BASEMAPS.map(b => {
+          const locked = b.external && (!prefs.externalMaps || offline);
+          const active = current === b.id;
+          return (
+            <button key={b.id} onClick={() => onPick(b.id)} title={b.hint} aria-pressed={active}
+              className={`overflow-hidden rounded-md border text-left transition-colors ${active ? 'border-accent ring-1 ring-accent/40' : 'border-line hover:border-line-strong'} ${locked ? 'opacity-55' : ''}`}>
+              <span className="block h-9" style={{ background: b.swatch }} />
+              <span className="block px-1.5 py-1 leading-tight"><span className="block truncate text-[11px] font-medium text-ink">{b.label}</span>
+                <span className="block truncate text-[9.5px] text-ink-3">{failed === b.id ? 'unavailable' : locked ? (offline ? 'offline preset' : 'needs consent') : wanted === b.id && !active ? 'pending' : b.external ? 'external tiles' : 'local'}</span></span>
+            </button>
+          );
+        })}
+      </div>
+      <label className="flex items-start gap-2 border-t border-line pt-2">
+        <input type="checkbox" className="mt-0.5" checked={prefs.externalMaps} disabled={offline} onChange={e => prefs.set({ externalMaps: e.target.checked })} />
+        <span>Allow external tiles<span className="block text-[10px] text-ink-3">{offline ? 'Disabled by the Offline quality preset.' : 'The provider sees which area is viewed; no project data is sent.'}</span></span>
+      </label>
+      <label className={`mt-1.5 flex items-center gap-2 ${hasDem ? '' : 'opacity-50'}`}>
+        <input type="checkbox" checked={hillshade} disabled={!hasDem} onChange={e => setHillshade(e.target.checked)} />DEM hillshade {hasDem ? '' : '(no DEM)'}
+      </label>
+    </div>
+  );
+}
+
+/** Terrain cross-section along the drawn line, straight from the version DEM (no smoothing, gaps where NoData). */
+function CrossSection({ section, grid, onClose }: { section: ReturnType<typeof profile>; grid: NonNullable<VersionTerrain['grid']>; onClose: () => void }) {
+  const W = 420, H = 130, pad = { l: 40, r: 8, t: 10, b: 20 };
+  const zs = section.points.map(p => p.z).filter((z): z is number => z != null);
+  if (!zs.length) return null;
+  const lo = Math.min(...zs), hi = Math.max(...zs), span = Math.max(1, hi - lo);
+  const x = (d: number) => pad.l + (d / Math.max(1, section.length)) * (W - pad.l - pad.r);
+  const y = (z: number) => pad.t + (1 - (z - lo) / span) * (H - pad.t - pad.b);
+  const segs: string[] = [];
+  let cur: string[] = [];
+  for (const p of section.points) { if (p.z == null) { if (cur.length) segs.push(cur.join(' ')); cur = []; } else cur.push(`${x(p.d).toFixed(1)},${y(p.z).toFixed(1)}`); }
+  if (cur.length) segs.push(cur.join(' '));
+  const area = segs.map(s => { const pts = s.split(' '); return `M${pts[0].split(',')[0]},${H - pad.b} L${s.replace(/ /g, ' L')} L${pts[pts.length - 1].split(',')[0]},${H - pad.b} Z`; }).join(' ');
+  return (
+    <div className="absolute bottom-14 left-1/2 w-[440px] max-w-[92%] -translate-x-1/2 rounded-lg border border-line-strong bg-panel/95 p-2.5 shadow-xl backdrop-blur" role="figure" aria-label="Terrain cross-section">
+      <div className="mb-1 flex items-center justify-between text-[11px]">
+        <span className="font-semibold text-ink">Terrain cross-section · {(section.length / 1000).toFixed(2)} km</span>
+        <span className="text-ink-3">{lo.toFixed(0)}–{hi.toFixed(0)} m · {grid.provenance === 'project_upload' ? 'project DEM' : 'synthetic DEM'}</span>
+        <button className="rounded p-0.5 text-ink-3 hover:text-ink" aria-label="Close cross-section" onClick={onClose}><X size={12} /></button>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
+        <defs><linearGradient id="xs-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#a16207" stopOpacity="0.85" /><stop offset="1" stopColor="#422006" stopOpacity="0.9" /></linearGradient></defs>
+        {[0, 0.5, 1].map(t => <g key={t}><line x1={pad.l} x2={W - pad.r} y1={y(lo + span * t)} y2={y(lo + span * t)} stroke="currentColor" className="text-line" strokeDasharray="3 3" />
+          <text x={pad.l - 4} y={y(lo + span * t) + 3} textAnchor="end" fontSize="9" className="fill-ink-3">{(lo + span * t).toFixed(0)}</text></g>)}
+        <path d={area} fill="url(#xs-fill)" />
+        {segs.map((sg, i) => <polyline key={i} points={sg} fill="none" stroke="#fbbf24" strokeWidth="1.5" />)}
+        <text x={pad.l} y={H - 5} fontSize="9" className="fill-ink-3">0 km</text>
+        <text x={W - pad.r} y={H - 5} fontSize="9" textAnchor="end" className="fill-ink-3">{(section.length / 1000).toFixed(2)} km</text>
+      </svg>
+      <p className="text-[10px] text-ink-3">Sampled bilinearly from the display DEM ({grid.width}×{grid.height}); heights as in the source, not exaggerated.</p>
+    </div>
+  );
+}
+
+/** Longitude/latitude under a screen position (globe surface in 3D, ellipsoid in 2D). */
+function lonLatAt(v: Cesium.Viewer, pos: Cesium.Cartesian2): [number, number] | undefined {
+  const ray = v.camera.getPickRay(pos);
+  const c = (v.scene.mode === Cesium.SceneMode.SCENE3D && ray ? v.scene.globe.pick(ray, v.scene) : undefined) ?? v.camera.pickEllipsoid(pos, v.scene.globe.ellipsoid);
+  if (!c) return undefined;
+  const g = Cesium.Cartographic.fromCartesian(c);
+  return [Cesium.Math.toDegrees(g.longitude), Cesium.Math.toDegrees(g.latitude)];
+}
+
+function pathLength(points: [number, number][]) {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const geo = new Cesium.EllipsoidGeodesic(Cesium.Cartographic.fromDegrees(...points[i - 1]), Cesium.Cartographic.fromDegrees(...points[i]));
+    total += geo.surfaceDistance;
+  }
+  return total;
+}
+
+function northUp(v: Cesium.Viewer | null) {
+  if (!v) return;
+  const c = v.camera;
+  c.flyTo({ destination: c.positionWC.clone(), orientation: { heading: 0, pitch: v.scene.mode === Cesium.SceneMode.SCENE3D ? c.pitch : -Cesium.Math.PI_OVER_TWO, roll: 0 }, duration: 0.6 });
+}
+
+/** PNG of the current map view (rendered synchronously so the WebGL buffer is still populated). */
+function snapshot(v: Cesium.Viewer | null) {
+  if (!v) return;
+  v.render();
+  const a = document.createElement('a');
+  a.href = v.canvas.toDataURL('image/png');
+  a.download = `hydrogrid-map-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.png`;
+  a.click();
 }

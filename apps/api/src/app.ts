@@ -518,6 +518,24 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     const phase = req.query.phase === undefined ? undefined : z.coerce.number().int().min(1).max(4).parse(req.query.phase);
     res.json(await assetsGeoJson(pool, phase, versionCase(v)));
   }));
+  // U2: display terrain scoped to the version. HG-001 serves its synthetic DEM; a project serves the grid resampled from its own
+  // uploaded DEM at freeze time. Never another project's geometry: without a project DEM the answer says so and the map stays flat.
+  app.get("/api/versions/:versionId/terrain", route(async (req, res) => {
+    const v = await version(req.params.versionId);
+    res.set("Cache-Control", "private, max-age=3600");
+    if (v.builtin) {
+      if (!intelligence.terrain) throw new NotFound("terrain not available");
+      if (!geoCache.has("terrain")) geoCache.set("terrain", await intelligence.terrain());
+      return void res.json({ available: true, source: "builtin_synthetic", grid: geoCache.get("terrain") });
+    }
+    const b = v.bundle as Record<string, unknown> | null;
+    const grid = b?.["display/terrain.json"];
+    if (grid) return void res.json({ available: true, source: "project_dem", grid });
+    const demDeclared = (b?.["geography.json"] as { dem_resolution_m?: number | null } | undefined)?.dem_resolution_m != null;
+    res.json({ available: false, source: "flat_fallback", grid: null,
+      reason: demDeclared ? "This version was frozen before DEM display support. Freeze a new version to render its uploaded DEM."
+        : "This version has no uploaded DEM (01_watershed/dem.tif)." });
+  }));
   app.get("/api/versions/:versionId/graph", route(async (req, res) => res.json(await registryGraph(pool, versionCase(await version(req.params.versionId))))));
   app.post("/api/projects/:projectId/jobs", route(async (req, res) => {
     const id = uuid.parse(req.params.projectId);
