@@ -106,6 +106,13 @@ Notes on the checks:
 - **Performance:** keep heavy libraries behind `lazy()` (Cesium in `GisMap`, three in `EquipmentTwin`); import ECharts
   parts in `components/Chart.tsx` only (`echarts.use([...])` when adding a chart type). WebGL views pause off screen
   via `lib/visibility.ts` and respect `prefers-reduced-motion`.
+- **Twin water preview.** The dam and floating-solar twins have a water preview panel (`[data-water-preview]`):
+  upper-reservoir level Live / High / Low, spillways Live / Spill (dam) and an illustrative sea state Calm / Moderate /
+  Rough (solar; the twin has no wind series). Live draws the run hour (storage ÷ registry capacity, `upper_spill_m3`,
+  `lower_spill_m3`). Any other setting is a visual preview: the panel and the scene labels say "visual only" and show
+  the engine value beside it; it never changes the run, the panels or the KPIs. Floats follow the rendered water
+  surface through `waveAt()` (same function as the `Water` shader). Spillway 1 discharges to the lower reservoir;
+  Spillway 2 (on the lower dam) discharges downstream out of the system.
 - **Map basemaps (U4 policy).** The default is local and offline: the project's engineering terrain and the Natural
   Earth II imagery bundled with CesiumJS. External providers (Esri imagery, hybrid, topographic, streets, terrain and gray canvases; EOX s2cloudless; OpenTopoMap; OSM; CARTO Dark Matter, Positron and Voyager) are
   opt-in: the user must accept a consent notice first, they are disabled in Offline mode, and each shows its own

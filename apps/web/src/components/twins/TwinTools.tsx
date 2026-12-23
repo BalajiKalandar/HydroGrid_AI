@@ -34,7 +34,7 @@ export function viewGoal(view: ViewId, preset: { position: Vec3; target: Vec3 })
 
 /** Pan limits per twin (scene units) so the plant cannot be dragged out of view. */
 export const PAN_BOUNDS: Record<TwinKind, THREE.Box3> = {
-  hydro: new THREE.Box3(new THREE.Vector3(-26, -1, -22), new THREE.Vector3(26, 14, 24)),
+  hydro: new THREE.Box3(new THREE.Vector3(-26, -1, -22), new THREE.Vector3(26, 14, 36)),
   solar: new THREE.Box3(new THREE.Vector3(-26, -1, -20), new THREE.Vector3(26, 10, 24)),
   substation: new THREE.Box3(new THREE.Vector3(-22, -1, -16), new THREE.Vector3(26, 12, 20)),
   pumping: new THREE.Box3(new THREE.Vector3(-22, -1, -18), new THREE.Vector3(26, 14, 18)),

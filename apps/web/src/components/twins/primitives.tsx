@@ -187,7 +187,9 @@ export function Tag({ position, title, value, tone = 'default', anchor }: { posi
 export function Water({ size, position, color = C.water, opacity = 0.88, amp = 0.05 }: { size: [number, number]; position: [number, number, number]; color?: string; opacity?: number; amp?: number }) {
   const t = useTwin();
   const uniforms = useRef({ uTime: { value: 0 }, uAmp: { value: amp } });
-  useFrame((_, dt) => { if (!t.reduced) uniforms.current.uTime.value += dt; });
+  uniforms.current.uAmp.value = amp;
+  // Scene clock (not a per-mesh accumulator) so floating bodies can follow the same surface with waveAt().
+  useFrame(state => { if (!t.reduced) uniforms.current.uTime.value = state.clock.elapsedTime; });
   const segs: [number, number] = [Math.min(96, Math.max(8, Math.round(size[0] * 2))), Math.min(96, Math.max(8, Math.round(size[1] * 2)))];
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={position} receiveShadow>
@@ -205,6 +207,14 @@ export function Water({ size, position, color = C.water, opacity = 0.88, amp = 0
         }} />
     </mesh>
   );
+}
+
+/**
+ * CPU copy of the Water vertex wave (plane-local x, y = world x, posZ − world z) so floats can heave and tilt with
+ * the rendered surface. Returns displacement in model units for the given amplitude.
+ */
+export function waveAt(x: number, y: number, t: number, amp: number) {
+  return (Math.sin(x * 0.9 + t * 1.3) * 0.6 + Math.sin(y * 1.3 - t * 0.9) * 0.4 + Math.sin((x + y) * 2.1 + t * 2.0) * 0.2) * amp;
 }
 
 /** Procedural canvas textures (generated once per page; no image files). */

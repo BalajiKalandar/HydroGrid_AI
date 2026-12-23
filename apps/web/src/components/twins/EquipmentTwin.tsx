@@ -17,6 +17,7 @@ import { ComponentList } from '../ComponentList.tsx';
 import { TwinContext } from './primitives.tsx';
 import { useOnScreen, useReducedMotion } from '../../lib/visibility.ts';
 import { HydroScene } from './HydroScene.tsx';
+import { LIVE_PREVIEW, type TwinPreview } from './waterFx.tsx';
 import { SolarScene } from './SolarScene.tsx';
 import { SubstationScene } from './SubstationScene.tsx';
 import { PumpingScene } from './PumpingScene.tsx';
@@ -95,6 +96,8 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   const [note, setNote] = useState<string>();
   const [list, setList] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [preview, setPreview] = useState<TwinPreview>(LIVE_PREVIEW);
+  useEffect(() => setPreview(LIVE_PREVIEW), [kind]);
   const registry = useRef(new Map<string, THREE.Object3D>());
   const register = useCallback((code: string, obj: THREE.Object3D | null) => { if (obj) registry.current.set(code, obj); else registry.current.delete(code); }, []);
   const fly = useRef<FlyGoal | null>(null);
@@ -182,8 +185,14 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
     e.preventDefault();
   };
   const bounds = PAN_BOUNDS[kind];
+  /** Water preview: on the dam twin, fly to where the change is visible (reservoir from upstream, or the spillways). */
+  const changePreview = (v: TwinPreview) => {
+    if (kind === 'hydro' && v.level !== preview.level && v.level !== 'live') { fly.current = { target: new THREE.Vector3(2, 4, -8), position: new THREE.Vector3(14, 28, -33) }; setView(undefined); }
+    else if (kind === 'hydro' && v.spill && !preview.spill) { fly.current = { target: new THREE.Vector3(12, 2, 14), position: new THREE.Vector3(44, 20, 36) }; setView(undefined); }
+    setPreview(v);
+  };
 
-  const scene = kind === 'hydro' ? <HydroScene s={hydroState(step, design)} /> : kind === 'solar' ? <SolarScene s={solarState(step, design)} />
+  const scene = kind === 'hydro' ? <HydroScene s={hydroState(step, design)} preview={preview} /> : kind === 'solar' ? <SolarScene s={solarState(step, design)} preview={preview} />
     : kind === 'substation' ? <SubstationScene s={substationState(step, design)} /> : <PumpingScene s={pumpingState(step, design)} />;
   return (
     <div ref={wrap} className={full ? 'flex h-full flex-col gap-3 overflow-hidden bg-canvas p-3' : 'space-y-2'} data-twin-wrap={kind}>
@@ -246,6 +255,7 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
           {list && <ComponentList title={TWIN_TITLE[kind]} testId={kind} selected={selectedCode} hovered={hovered} onHover={setHovered} onPick={goToComponent}
             showAll={showAll} onShowAll={setShowAll}
             items={codes.map(code => ({ id: code, name: byCode.get(code)?.properties.name ?? code, tag: ids[code] ?? code.split('-').pop()!, alarm: alarms.has(code) }))} />}
+          {(kind === 'hydro' || kind === 'solar') && <WaterPreview kind={kind} value={preview} onChange={changePreview} />}
           {note && <div className="pointer-events-none absolute left-1/2 top-12 max-w-[80%] -translate-x-1/2 rounded-md border border-line-strong bg-panel/95 px-3 py-1.5 text-[11px] text-ink-2 shadow-lg" role="status">{note}</div>}
           <div className="pointer-events-none absolute bottom-2 left-2 right-2 text-[10px] text-ink-3">
             Representative geometry, not to scale · drag to orbit, right-drag or arrows to pan, scroll to zoom toward the cursor · click selects, double-click flies to a component · speeds follow load / flow fraction of the registry rating (visual cue)
@@ -255,6 +265,42 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
         {(panel || full) && <div className={full ? 'min-h-0 overflow-y-auto' : ''}><TwinPanel kind={kind} step={step} focus={focus} /></div>}
       </div>
       <LoadStrip kind={kind} design={design} />
+    </div>
+  );
+}
+
+/** Segmented control row for the water preview panel. */
+function Seg<T extends string>({ label, options, value, onChange }: { label: string; options: [T, string, string][]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="w-16 shrink-0 text-ink-3">{label}</span>
+      <div className="flex overflow-hidden rounded border border-line-strong" role="group" aria-label={label}>
+        {options.map(([v, text, title]) => (
+          <button key={v} type="button" onClick={() => onChange(v)} aria-pressed={value === v} title={title}
+            className={`px-2 py-0.5 ${value === v ? 'bg-accent/20 text-accent' : 'text-ink-2 hover:text-ink'}`}>{text}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Water preview: shows the scene at high / low upper-reservoir water, with spillways passing water, or in a rougher
+ * sea state. Purely visual — it never changes the run, and the panel and labels say so whenever it is active.
+ */
+function WaterPreview({ kind, value, onChange }: { kind: 'hydro' | 'solar'; value: TwinPreview; onChange: (v: TwinPreview) => void }) {
+  const active = value.level !== 'live' || value.spill || (kind === 'solar' && value.waves !== LIVE_PREVIEW.waves);
+  return (
+    <div className="absolute right-2 top-[4.6rem] space-y-1 rounded-md border border-line-strong bg-panel/90 p-2 text-[10px] backdrop-blur" data-water-preview={kind}>
+      <Seg label="Upper level" value={value.level} onChange={level => onChange({ ...value, level })}
+        options={[['live', 'Live', 'Level from the selected run hour'], ['high', 'High', 'Preview: full supply level (visual only)'], ['low', 'Low', 'Preview: drawn-down level (visual only)']]} />
+      {kind === 'hydro' && <Seg label="Spillways" value={value.spill ? 'spill' : 'live'} onChange={v => onChange({ ...value, spill: v === 'spill' })}
+        options={[['live', 'Live', 'Spill from the selected run hour'], ['spill', 'Spill', 'Preview: both spillways passing water (visual only)']]} />}
+      {kind === 'solar' && <Seg label="Waves" value={value.waves} onChange={waves => onChange({ ...value, waves })}
+        options={[['calm', 'Calm', 'Illustrative sea state'], ['moderate', 'Moderate', 'Illustrative sea state (default)'], ['rough', 'Rough', 'Illustrative sea state']]} />}
+      <div className={active ? 'font-semibold text-warn' : 'text-ink-3'}>
+        {active ? 'Visual preview only · run values unchanged' : kind === 'solar' ? 'Live level · waves illustrative (no wind series)' : 'Live level and spill from this hour'}
+      </div>
     </div>
   );
 }

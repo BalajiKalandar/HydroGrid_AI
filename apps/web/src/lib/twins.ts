@@ -27,7 +27,7 @@ export function twinKindFor(code: string | undefined): TwinKind | undefined {
 
 /** Asset codes rendered as components of each twin (for click-to-select and alarm halos). */
 export const TWIN_ASSETS: Record<TwinKind, string[]> = {
-  hydro: ['HG001-P1-DAM001', 'HG001-P1-INT001', 'HG001-P1-PST001', 'HG001-P2-HPS001', 'HG001-P2-TRB001', 'HG001-P2-TRB002', 'HG001-P2-GEN001', 'HG001-P2-GEN002', 'HG001-P1-SPW001'],
+  hydro: ['HG001-P1-DAM001', 'HG001-P1-INT001', 'HG001-P1-PST001', 'HG001-P2-HPS001', 'HG001-P2-TRB001', 'HG001-P2-TRB002', 'HG001-P2-GEN001', 'HG001-P2-GEN002', 'HG001-P1-SPW001', 'HG001-P1-DAM002', 'HG001-P1-SPW002'],
   solar: [...Array.from({ length: 10 }, (_, i) => `HG001-P2-FPV${String(i + 1).padStart(3, '0')}`), 'HG001-P2-SPP001', 'HG001-P2-WST001'],
   substation: ['HG001-P3-BUS001', 'HG001-P3-TRF001', 'HG001-P3-BUS002', 'HG001-P3-TRF002', 'HG001-P3-TRF003', 'HG001-P3-GRD001', 'HG001-P3-FDR001', 'HG001-P3-FDR002', 'HG001-P3-FDR003'],
   pumping: ['HG001-P4-RPS001', 'HG001-P4-PMP001', 'HG001-P4-PMP002', 'HG001-P4-RPL001'],
@@ -58,17 +58,18 @@ export function hydroState(step: Step, design: Design = {}) {
     upper_level_m: step.upper_level_end_m, lower_level_m: step.lower_level_end_m,
     upper_fill: frac(step.upper_storage_end_m3, rating(design, 'HG001-P1-RES001', 'capacity_m3', 1e8)),
     lower_fill: frac(step.lower_storage_end_m3, rating(design, 'HG001-P1-RES002', 'capacity_m3', 1e7)),
-    gross_head_m: step.gross_head_m, net_head_m: step.hydro_net_head_m, spill_m3: step.upper_spill_m3,
+    gross_head_m: step.gross_head_m, net_head_m: step.hydro_net_head_m, spill_m3: step.upper_spill_m3, lower_spill_m3: step.lower_spill_m3,
   };
 }
 
 export function solarState(step: Step, design: Design = {}) {
+  const upper_fill = frac(step.upper_storage_end_m3, rating(design, 'HG001-P1-RES001', 'capacity_m3', 1e8));
   const blocks = step.solar_block_ac_w.map((ac, i) => {
     const code = `HG001-P2-FPV${String(i + 1).padStart(3, '0')}`;
     const cap = rating(design, code, 'ac_capacity_w', 8e5);
     return { code, ac_w: ac, capacity_w: cap, output: frac(ac, cap) };
   });
-  return { blocks, ac_w: step.solar_ac_w, dc_w: step.solar_dc_w, clipped_w: step.solar_clipped_w, curtailed_w: step.curtailed_solar_w,
+  return { blocks, upper_fill, upper_level_m: step.upper_level_end_m, ac_w: step.solar_ac_w, dc_w: step.solar_dc_w, clipped_w: step.solar_clipped_w, curtailed_w: step.curtailed_solar_w,
     poa_w_m2: step.poa_w_m2, cell_temperature_c: step.solar_cell_temperature_c, irradiance: Math.max(0, Math.min(1, step.poa_w_m2 / 1000)) };
 }
 
