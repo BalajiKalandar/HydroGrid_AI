@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { Boxes, MessageSquareText, Volume2, X } from 'lucide-react';
 import { useAsset, useAssets, useSourceIds } from '../api.ts';
@@ -46,6 +47,12 @@ export function AssetPanel({ step }: { step?: Step }) {
   const detail = useAsset(assetId);
   const feature = assets.data?.features.find(f => f.id === assetId);
   const [twinOpen, setTwinOpen] = useState(false);
+  useEffect(() => {
+    if (!twinOpen) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.fullscreenElement) setTwinOpen(false); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [twinOpen]);
   const sourceIds = useSourceIds();
   if (!assetId || !feature) return <Card title="Asset"><Empty>Select an asset on the map.</Empty></Card>;
   const p = feature.properties;
@@ -68,7 +75,7 @@ export function AssetPanel({ step }: { step?: Step }) {
       <Button className="mt-2 w-full" variant="outline" onClick={() => askAi(`What is the state of ${p.asset_code} at hour ${hour + 1}, what does it depend on, and is anything abnormal?`)}>
         <MessageSquareText size={14} /> Ask Central AI about this asset</Button>
       <p className="mt-3 text-xs text-ink-3">Positions are provisional waypoints, not surveyed.</p>
-      {twinOpen && kind && step && (
+      {twinOpen && kind && step && createPortal(
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-6" role="dialog" aria-modal="true" aria-label={`${TWIN_TITLE[kind]} digital twin`} onClick={() => setTwinOpen(false)}>
           <div className="w-full max-w-[1400px] rounded-lg border border-line-strong bg-panel p-4 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
@@ -77,7 +84,9 @@ export function AssetPanel({ step }: { step?: Step }) {
             </div>
             <Twin kind={kind} step={step} height={620} />
           </div>
-        </div>
+        </div>,
+        // Portal: an ancestor's backdrop-filter / transform would otherwise trap this fixed dialog inside the panel.
+        document.body,
       )}
     </Card>
   );

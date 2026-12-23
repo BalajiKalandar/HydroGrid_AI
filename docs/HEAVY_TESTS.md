@@ -257,7 +257,48 @@ These are logged during development and run after U11. During development, only 
     `[role="slider"]` hour control and the full nav labels; fix any other selector drift they reveal.
   - Compare `docs/ui-upgrade/screenshots/after/` with `before/` for regressions in content (not style).
 
-## Intelligent Audio heavy tests (A0–A7, pending)
+## 2026-12-23 heavy batch after A0–A7 (HEAD 7d97f29)
+
+**Regression suites** (not affected by audio):
+
+| Suite | Result |
+|---|---|
+| H1 | 283 passed |
+| H2 | 23/23 |
+| Contracts | 12/12 |
+| H3 | 43/43 |
+| tsc | 0 errors |
+| H4 | 12 screenshots, 0 issues |
+| H5 | 11 pass; A10 fails only because the dev stack has an LLM configured |
+| H6 | 13/13 |
+
+- **Build:**
+  - Main chunk 477 kB raw / 146 kB gzip, about +16 kB gzip from the audio core being loaded eagerly. Making it lazy is still to do.
+  - The old shared 3D chunk now builds under the name `SpatialAudio`.
+- **Cleanup warning:** `down -v --rmi local` on hydrogrid-fresh also deletes the shared `hydrogrid/db:16-3.7-pgvector0.8.0` image. Rebuild it afterwards with `docker build -t hydrogrid/db:16-3.7-pgvector0.8.0 -f infrastructure/docker/db.Dockerfile infrastructure/docker`, or use `--rmi` with care.
+
+**Audio, browser automation on HG-001** (HG-003 does not exist in this database; SCN-006 and SCN-010 runs were created for the test):
+- **AUD-T2:** 10 scenarios × 6 screens. Pass, except that the distribution transformers hummed during a grid outage (fixed below).
+- **AUD-T3:** 25/25.
+- **AUD-T4:** pass.
+  - 1 AudioContext and at most 8 loops over 20 navigation cycles.
+  - **Not audio:** the app-wide DOM grows by about 3,800 nodes and 200 listeners per navigation cycle (2.1k → 78.7k nodes, heap 48 → 99 MB). Needs a separate investigation.
+- **AUD-T6:** GIS, site and twin owners correct, and pan and gain follow the camera.
+  - The asset-panel twin dialog was trapped by an ancestor's backdrop-filter (fixed).
+  - "Spatial off" left a stale owner (fixed).
+  - GIS camera movement was not driveable over CDP.
+- **AUD-T7:** audio cost within noise (playing muted vs enabled, 36 % vs 48 % task CPU in one run, 32 % vs 31 % in the other).
+- **AUD-T8:** 24/28. Esc focus loss, the clipped 390 px popover and the translucent popover are all fixed.
+- **Speech:** read aloud and stop pass with local voices.
+- **Fixes after the batch:**
+  - Grid outage silences every transformer.
+  - A detection at hour 0 can sound.
+  - The twin dialog is rendered in a portal and closes with Esc.
+  - The popover is opaque, full width on mobile, and returns focus on Esc.
+  - Regression tests added (audio 13/13).
+- **Still open:** AUD-T1 listening pass and AUD-T5 voice quality (need a human), Firefox/Edge, and the acknowledge failure path.
+
+## Intelligent Audio heavy tests (A0–A7, plan)
 
 Done during development:
 - `pnpm exec tsc -b`.

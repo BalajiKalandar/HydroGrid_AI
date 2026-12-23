@@ -47,7 +47,8 @@ export class AlarmTracker {
     if (i.scopeKey !== this.scopeKey) this.resetScope(i.scopeKey, i.session);
     else if (i.session !== this.session) { this.session = i.session; this.announced.clear(); this.recovered.clear(); }
     if (i.origin !== 'playback' || !i.playing || i.to <= i.from || i.to - i.from > MAX_COALESCE_STEPS) return [];
-    const inWindow = (s: number) => s > i.from && s <= i.to;
+    // Playback starting at hour 0 also covers detections at hour 0 (there is no earlier step to cross from).
+    const inWindow = (s: number) => (s > i.from || (i.from === 0 && s === 0)) && s <= i.to;
     const actions: AlarmAction[] = [];
 
     const fresh = i.alarms

@@ -34,6 +34,11 @@ test('alarms sound only on forward playback at the detection hour, once per sess
   assert.deepEqual(adv(t, 4, 5, a), [], 'dedup survives a backward seek');
 });
 
+test('a detection at hour 0 sounds when playback starts from hour 0', () => {
+  assert.equal(adv(new AlarmTracker(), 0, 1, [alarm('a', 0)]).length, 1);
+  assert.deepEqual(adv(new AlarmTracker(), 1, 2, [alarm('a', 0)]), []);
+});
+
 test('seek, loop, presentation and paused steps never replay history', () => {
   for (const origin of ['seek', 'loop', 'presentation', 'replay'] as const) assert.deepEqual(adv(new AlarmTracker(), 4, 5, [alarm('a', 5)], { origin }), [], origin);
   assert.deepEqual(adv(new AlarmTracker(), 4, 5, [alarm('a', 5)], { playing: false }), []);
@@ -110,6 +115,9 @@ test('mix plan: silent when paused/hidden; DR-001 pumps only with served power; 
   const outage = acousticSnapshot('r', fixtures.grid_outage, norms);
   assert.deepEqual(planLoops(outage, { screen: 'overview', playing: false, visible: true }), []);
   assert.deepEqual(planLoops(outage, { screen: 'overview', playing: true, visible: false }), []);
+  // Grid outage = safe shutdown without islanding: every transformer is de-energised, not only the main one.
+  assert.ok(outage.transformers.every(t => !t.energised), 'all transformers silent during a grid outage');
+  assert.ok(!planLoops(outage, { screen: 'electrical', playing: true, visible: true }).some(l => l.id.startsWith('transformer:')));
   for (const s of steps) {
     const snap = acousticSnapshot('r', s, norms);
     const plan = planLoops(snap, { screen: 'overview', playing: true, visible: true });

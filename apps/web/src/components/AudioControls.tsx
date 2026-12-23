@@ -97,7 +97,7 @@ export function AudioMenu() {
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); ref.current?.querySelector<HTMLButtonElement>('button[aria-haspopup]')?.focus(); } };
     document.addEventListener('mousedown', away); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
   }, [open]);
@@ -107,7 +107,7 @@ export function AudioMenu() {
       <IconButton label={`Audio: ${STATUS_TEXT[status]}. Open audio controls (M mutes)`} icon={icon} active={status === 'enabled'} onClick={() => setOpen(o => !o)}
         aria-expanded={open} aria-haspopup="dialog" data-audio-status={status} />
       {open && (
-        <div role="dialog" aria-label="Audio controls" className="glass-strong absolute right-0 top-full z-50 mt-2 w-[340px] max-w-[calc(100vw-1rem)] space-y-3 rounded-xl border border-line p-3 shadow-2xl">
+        <div role="dialog" aria-label="Audio controls" className="fixed inset-x-2 top-14 z-50 max-h-[calc(100vh-4.5rem)] overflow-y-auto bg-panel sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[340px] space-y-3 rounded-xl border border-line p-3 shadow-2xl">
           <div className="flex items-center justify-between gap-2"><EnableButton />
             {speaking && <button className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] text-ink-2 hover:border-accent" onClick={() => emitAudio({ type: 'speech.stop' })}><Square size={11} />Stop speech</button>}</div>
           <StatusLine />

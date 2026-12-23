@@ -138,6 +138,7 @@ export class AudioManager implements AudioSink {
     this.master.gain.setTargetAtTime(this.enabled ? sliderGain(p.master) : 0, t, 0.05);
     for (const { id } of AUDIO_CATEGORIES) this.bus.get(id)!.gain.setTargetAtTime(p.categories[id].on ? sliderGain(p.categories[id].volume) : 0, t, 0.05);
     if (!p.thunder) this.stopThunder();
+    if (!p.spatial) { this.spatial = null; useAudioRuntime.getState().set({ spatial: 'off' }); }
     this.applySpatial();
   }
 

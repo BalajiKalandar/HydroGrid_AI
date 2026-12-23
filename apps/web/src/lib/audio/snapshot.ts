@@ -74,7 +74,7 @@ export function acousticSnapshot(runId: string, step: Step, norms: RunNorms, des
     turbines: h.units.map(u => ({ code: u.code, load: Math.min(1, u.load), running: u.status === 'running' && u.power_w > 0 })),
     penstock: Math.min(1, h.penstock_load),
     inverter: rel(sol.ac_w, plantAc),
-    transformers: [sub.main, ...sub.distribution].map(t => ({ code: t.code, loading: Math.min(1.2, Math.max(0, t.loading)), energised: !t.out })),
+    transformers: [sub.main, ...sub.distribution].map(t => ({ code: t.code, loading: Math.min(1.2, Math.max(0, t.loading)), energised: !t.out && !sub.gridOutage })),
     returnPumps: p.pumps.map(u => ({ code: u.code, load: Math.min(1, u.load), running: u.status === 'running' && u.power_w > 0 && u.flow_m3_s > 0 })),
     distributionPumping: rel(pumping(step), norms.pumping),
     delivery: rel(sumDelivered(step), norms.delivered),
