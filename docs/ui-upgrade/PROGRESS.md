@@ -258,3 +258,28 @@ creative direction.
   - Area measurement.
   - AR/WebXR export.
   - Sensor-history charts: the AssetPanel shows the available sensor list; history stays on the phase screens.
+
+## U9: presentation and jury mode (done)
+
+- **`components/Presentation.tsx`.** Start it from the header (presentation icon) or the command palette ("Start
+  presentation mode"). It goes fullscreen and hides the navigation. Esc exits; PageUp/PageDown or Alt+←/→ change
+  chapter.
+- **Seven chapters.** Each picks a real persisted run of the active project, preferring a run without what-if events,
+  and opens the relevant screen. The hour of interest comes from that run's own data:
+
+  | Chapter | Run | Hour of interest | Screen |
+  |---|---|---|---|
+  | 1 Normal operation | SCN-001 | Peak solar | Overview |
+  | 2 Monsoon | SCN-002 | Peak rainfall | Watershed |
+  | 3 High solar and return pumping | SCN-004 | Peak pump power | Generation |
+  | 4 Leak detection | SCN-009 | First **detector** leak alarm `detected_step`; never the injected truth | Water |
+  | 5 Grid outage | SCN-010 | First hour with the scenario's `grid_outage` event | Electrical |
+  | 6 Evidence-grounded AI | Leak run | Same as chapter 4 | Central AI; questions are asked live by the presenter |
+  | 7 Scenario comparison | Latest saved comparison | — | Operations lab |
+
+- **Large KPI tiles** are computed from the step at the shown hour, and the run ID and "calculated, synthetic" are
+  always visible.
+- **Missing runs are stated, not faked.** For example, HG-001 currently has **no SCN-010 run**, so chapter 5 says to
+  prepare the demo or run SCN-010.
+- **Automatic tour:** plays each chapter's run from its hour for 20 s, then advances.
+- **Narration hook:** `presentation.chapter` audio event. No narration plays.

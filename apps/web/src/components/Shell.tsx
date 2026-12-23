@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { audioAvailable } from '../lib/audioEvents.ts';
-import { Clock, Command, CornerDownLeft, Expand, FolderKanban, Gauge, Hash, Keyboard, Moon, Pause, Play, Search, Settings, Shrink, SlidersHorizontal, Sun, Volume2, VolumeX, Zap, type LucideIcon } from 'lucide-react';
+import { usePresentation } from './Presentation.tsx';
+import { Presentation as PresentIcon, Clock, Command, CornerDownLeft, Expand, FolderKanban, Gauge, Hash, Keyboard, Moon, Pause, Play, Search, Settings, Shrink, SlidersHorizontal, Sun, Volume2, VolumeX, Zap, type LucideIcon } from 'lucide-react';
 import { useAnomalies, useAssets, useProjects, useReady, useRuns, useSteps } from '../api.ts';
 import { useApp, type ScreenId } from '../store.ts';
 import { activeAt } from '../lib/health.ts';
@@ -94,6 +95,7 @@ export function HeaderTools() {
       <IconButton label="Audio: not available yet (Intelligent Audio A0–A7 is a separate release)" icon={VolumeX} disabled />
       <IconButton label={`Theme: ${THEMES.find(t => t.id === theme)?.label}. Switch to ${THEMES.find(t => t.id === nextTheme[theme])?.label}`}
         icon={theme === 'light' ? Sun : theme === 'contrast' ? Gauge : Moon} onClick={() => set({ theme: nextTheme[theme] })} />
+      <IconButton label="Presentation mode: guided tour over real runs" icon={PresentIcon} onClick={() => usePresentation.getState().set(true)} />
       <IconButton label="Settings and help" icon={Settings} onClick={() => setSettings(true)} />
       <IconButton className="hidden sm:grid" label={full ? 'Exit fullscreen' : 'Fullscreen'} icon={full ? Shrink : Expand}
         onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => undefined)} />
@@ -132,6 +134,7 @@ export function CommandPalette({ screens }: { screens: NavScreen[] }) {
       { id: 'cmd:first', group: 'Commands', label: 'Restart timeline from hour 1', icon: Clock, run: () => app.setStep(0) },
       ...THEMES.filter(t => t.id !== prefs.theme).map(t => ({ id: `theme:${t.id}`, group: 'Commands', label: `Theme: ${t.label}`, hint: t.hint, icon: t.id === 'light' ? Sun : t.id === 'contrast' ? Gauge : Moon, run: () => prefs.set({ theme: t.id }), keywords: 'appearance dark light contrast' })),
       { id: 'cmd:motion', group: 'Commands', label: prefs.motion === 'reduced' ? 'Allow motion' : 'Reduce motion', icon: Zap, run: () => prefs.set({ motion: prefs.motion === 'reduced' ? 'system' : 'reduced' }), keywords: 'animation accessibility' },
+      { id: 'cmd:present', group: 'Commands', label: 'Start presentation mode', icon: PresentIcon, run: () => usePresentation.getState().set(true), keywords: 'jury demo tour guided' },
       { id: 'cmd:intro', group: 'Commands', label: 'Replay cinematic intro', icon: Play, run: () => useShell.getState().setIntro(true), keywords: 'introduction globe tour' },
       { id: 'cmd:settings', group: 'Commands', label: 'Settings, quality and help', icon: SlidersHorizontal, run: () => setSettings(true), keywords: 'preferences keyboard shortcuts' },
       { id: 'cmd:nav', group: 'Commands', label: app.navCollapsed ? 'Expand navigation' : 'Collapse navigation', icon: Command, run: () => app.toggleNav() },

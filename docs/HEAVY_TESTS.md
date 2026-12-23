@@ -232,3 +232,11 @@ These are logged during development and run after U11. During development, only 
   - Annotations persist per project and asset and are absent in another project.
   - On a non-HG-001 project, the hierarchy shows only that project's registry, with project asset IDs.
   - WebGL context-loss recovery when switching quickly between Explorer and the phase site blocks.
+- **UI-T18, presentation mode:**
+  - Every chapter opens the right screen, run and hour. Cross-check the hour against the hourly CSV: max rainfall,
+    max pump power, the anomaly `detected_step`.
+  - A missing scenario shows the message.
+  - The automatic tour cycles and stops on exit.
+  - Esc restores the navigation and exits fullscreen.
+  - A project without demo runs shows the missing messages for every chapter.
+  - Prepare SCN-010 (and SCN-006) runs on a disposable DB to see chapter 5 with data.

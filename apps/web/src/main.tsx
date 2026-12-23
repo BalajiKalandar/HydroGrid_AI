@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useMemo, useState, type ComponentType } from 'react';
 import { useAudioBridge } from './lib/audioBridge.ts';
+import { PresentationMode, usePresentation } from './components/Presentation.tsx';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Bot, Box, ChevronDown, ChevronsLeft, ChevronsRight, Droplets, FolderKanban, Globe, LifeBuoy, ListChecks, Network, Scale, Settings2, ShieldCheck, Upload, Waves, Zap, type LucideIcon } from 'lucide-react';
@@ -94,6 +95,7 @@ function App() {
   const steps = useSteps(runId);
   useGlobalKeys(steps.data?.length ?? 0);
   useAudioBridge();
+  const presenting = usePresentation(s => s.on);
   const [studioOpen, setStudioOpen] = useState(true);
   const unacked = (anomalies.data ?? []).filter(a => !acks.data?.some(k => k.anomaly_id === a.anomaly_id)).length;
   const alarmsByPhase = useMemo(() => {
@@ -127,7 +129,7 @@ function App() {
         </div>
       </header>
       <div className="flex min-h-0 flex-1">
-        <nav className={`glass hidden shrink-0 flex-col border-r border-line transition-[width] duration-300 md:flex ${navCollapsed ? 'w-16' : 'w-64'}`} aria-label="Screens">
+        <nav className={`glass hidden shrink-0 flex-col border-r border-line transition-[width] duration-300 ${presenting ? '' : 'md:flex'} ${navCollapsed ? 'w-16' : 'w-64'}`} aria-label="Screens">
           <div className="flex-1 overflow-y-auto px-2 py-3">
             {MAIN.slice(0, 1).map(d => <NavButton key={d.id} def={d} active={screen === d.id} collapsed={navCollapsed} onGo={() => setScreen(d.id)} />)}
             <div className="mb-0.5">
@@ -165,6 +167,7 @@ function App() {
       <MobileNav items={MOBILE} current={screen} onGo={setScreen} />
       <CommandPalette screens={SCREENS} />
       <SettingsDrawer />
+      <PresentationMode />
       {showIntro && <Suspense fallback={null}><Intro onDone={() => { setIntro(false); setPrefs({ introSeen: true }); }} /></Suspense>}
     </div>
   );

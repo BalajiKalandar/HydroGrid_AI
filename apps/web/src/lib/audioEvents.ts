@@ -14,6 +14,8 @@ export type AudioEvent =
   | { type: 'alarm.raised'; severity: 'minor' | 'moderate' | 'major' | 'critical'; asset_code: string; category: string }
   | { type: 'alarm.acknowledged'; anomaly_id: string }
   | { type: 'intro.stage'; stage: string }
+  /** Presentation chapter change: narration hook for A0–A7 (no narration plays today). */
+  | { type: 'presentation.chapter'; chapter: string; title: string }
   | { type: 'ai.state'; state: AiState }
   /** Read-aloud request for an assistant answer. Reserved for A0–A7: nothing speaks today. */
   | { type: 'speech.request'; answer_id: string; text: string };
