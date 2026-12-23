@@ -109,3 +109,37 @@ throwaway ZT-020/ZT-021 projects, plus an isolated auth-enabled API (separate co
     plant's AC/DC capacity.
 - **Still open:** cancelling a comparison while it is inside the engine stage. Cancellation is checked between stages,
   and the cancel arrived during `validation`.
+
+## UI upgrade (U0–U11): pending tests
+
+These are logged during development and run after U11. During development, only `tsc` and quick screenshot checks run.
+
+- **UI-T1, themes:**
+  - All 12 screens in cinematic, light and contrast themes; look for unreadable text, especially remapped `-300`
+    shades and chart chrome.
+  - Theme persistence across reload.
+  - The theme cross-fade is skipped with reduced motion.
+- **UI-T2, command palette:**
+  - Ctrl+K opens it; Esc closes it and returns focus.
+  - Arrow and Enter navigation.
+  - "hour N" clamps to the run length.
+  - A project switch through the palette clears run, step and asset.
+  - The asset jump opens the right phase with the asset selected.
+- **UI-T3, timeline:**
+  - Scrubbing by pointer and touch.
+  - Shift+drag range selection, loop playback and clearing the range.
+  - Keyboard slider and global keys (Space, ←/→, Home/End) are ignored while typing in inputs.
+  - Rain, alarm and event markers match the run's steps and anomalies on SCN-002, SCN-007 and a what-if run.
+  - The speed control works at 8×.
+- **UI-T4, accessibility:**
+  - Keyboard-only walk through the navigation, drawer and palette.
+  - Skip link, focus outlines and screen-reader names (axe scan).
+  - Contrast ratios in all three themes.
+- **UI-T5, responsive layout:** 390, 768, 1024, 1366, 1600 and 2560 px widths; mobile bottom navigation; header
+  wrapping and run selector scroll on mobile.
+- **UI-T6, quality and motion presets:**
+  - The low and offline presets remove the blur.
+  - Offline forces external tiles off.
+  - Reduced motion stops pulse, ring and rise animations.
+- **UI-T7, regression:** the full pytest, API, web and contracts suites; the production build; the PS-H6 browser
+  walk-through updated for the new navigation labels.

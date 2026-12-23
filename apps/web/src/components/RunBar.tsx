@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Pause, Play, Plus, SkipBack, SkipForward, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Plus, Trash2, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from './Auth.tsx';
-import { deleteRun, errorText, useAnomalies, useCreateRun, usePlantRatings, useRuns, useScenarios, useSteps } from '../api.ts';
+import { deleteRun, errorText, useCreateRun, usePlantRatings, useRuns, useScenarios } from '../api.ts';
 import { useApp } from '../store.ts';
-import { activeAt } from '../lib/health.ts';
 import { EVENT_CATALOG, eventLabel, eventProblems, LEAK_MAX_M3_S, MAX_CUSTOM_EVENTS, newEvent, withType, type CustomEvent, type EventType } from '../lib/customEvents.ts';
 import { istLabel, MODE_LABEL } from '../lib/format.ts';
 import { MODE_COLOR } from '../lib/palette.ts';
@@ -12,7 +11,6 @@ import type { Mode } from '../lib/types.ts';
 import { Button } from './ui.tsx';
 
 const MODES: Mode[] = ['water_priority', 'grid_priority', 'hybrid', 'manual'];
-const SPEEDS = [0.5, 1, 2, 4];
 
 /** Run selector, new-run form and the shared step timeline used by every screen. */
 export function RunBar() {
@@ -25,10 +23,10 @@ export function RunBar() {
   const current = runs.data?.find(r => r.simulation_run_id === runId);
   return (
     <div className="flex items-center gap-2">
-      <div className="hidden text-right text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-3 xl:block">Simulation<br />run</div>
+      
       <div className="relative flex items-center">
         {current && <span className="pointer-events-none absolute left-2 h-2 w-2 rounded-full" style={{ background: MODE_COLOR[current.dispatch_mode] }} aria-hidden />}
-        <select className="max-w-md py-1.5 pl-6 pr-2 text-[13px]" value={runId ?? ''}
+        <select className="max-w-[17rem] py-1.5 pl-6 pr-2 text-[13px]" value={runId ?? ''}
           onChange={e => setRun(e.target.value || undefined)} aria-label="Simulation run">
           {!runs.data?.length && <option value="">No runs yet</option>}
           {runs.data?.map(r => (
@@ -45,7 +43,7 @@ export function RunBar() {
             try { await deleteRun(current.simulation_run_id); setRun(undefined); await client.invalidateQueries({ queryKey: ['runs'] }); }
             catch (err) { window.alert(errorText(err)); }
           }}><Trash2 size={14} /></button>)}
-      <Button onClick={() => setOpen(!open)}><Plus size={14} /> New run</Button>
+      <Button className="shrink-0 whitespace-nowrap" onClick={() => setOpen(!open)}><Plus size={14} /> New run</Button>
       {open && <NewRunForm onDone={() => setOpen(false)} />}
     </div>
   );
@@ -157,66 +155,5 @@ export function EventBuilder({ events, setEvents, hours }: { events: CustomEvent
         <Plus size={14} /> Add event{events.length ? ` (${events.length}/${MAX_CUSTOM_EVENTS})` : ''}
       </Button>
     </fieldset>
-  );
-}
-
-/** Shared playback timeline: one hour per step, daylight band, injected-event and detector-alarm marks. */
-export function StepTimeline() {
-  const { runId, step, setStep, playing, setPlaying, speed, setSpeed } = useApp();
-  const steps = useSteps(runId);
-  const anomalies = useAnomalies(runId);
-  const count = steps.data?.length ?? 0;
-  useEffect(() => {
-    if (!playing || !count) return;
-    const timer = setInterval(() => {
-      const current = useApp.getState().step;
-      if (current >= count - 1) setPlaying(false); else setStep(current + 1);
-    }, 600 / speed);
-    return () => clearInterval(timer);
-  }, [playing, count, setStep, setPlaying, speed]);
-  const track = useMemo(() => (steps.data ?? []).map((s, i) => ({
-    daylight: s.poa_w_m2 > 0,
-    alarm: activeAt(anomalies.data ?? [], i).length > 0,
-    midnight: s.hour_ist === 0,
-  })), [steps.data, anomalies.data]);
-  const s = steps.data?.[Math.min(step, count - 1)];
-  if (!count) return null;
-  const at = Math.min(step, count - 1);
-  return (
-    <div className="z-20 flex shrink-0 items-center gap-3 border-t border-line bg-panel px-4 py-2">
-      <div className="flex items-center gap-0.5">
-        <button className="rounded p-1 text-ink-2 hover:bg-panel-3 hover:text-ink" aria-label="First hour" onClick={() => setStep(0)}><SkipBack size={15} /></button>
-        <button className="rounded p-1 text-ink-2 hover:bg-panel-3 hover:text-ink" aria-label="Previous hour" onClick={() => setStep(Math.max(0, step - 1))}><ChevronLeft size={18} /></button>
-        <button aria-label={playing ? 'Pause' : 'Play'} className="mx-1 grid h-8 w-8 place-items-center rounded-full bg-accent-strong text-white hover:bg-sky-400" onClick={() => {
-          if (step >= count - 1) setStep(0);
-          setPlaying(!playing);
-        }}>{playing ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}</button>
-        <button className="rounded p-1 text-ink-2 hover:bg-panel-3 hover:text-ink" aria-label="Next hour" onClick={() => setStep(Math.min(count - 1, step + 1))}><ChevronRight size={18} /></button>
-        <button className="rounded p-1 text-ink-2 hover:bg-panel-3 hover:text-ink" aria-label="Last hour" onClick={() => setStep(count - 1)}><SkipForward size={15} /></button>
-      </div>
-      <select className="px-1 py-0.5 text-xs" value={speed} onChange={e => setSpeed(Number(e.target.value))} aria-label="Playback speed">
-        {SPEEDS.map(v => <option key={v} value={v}>{v}×</option>)}
-      </select>
-      <div className="relative flex-1 px-2">
-        {/* Track aligned with the slider: daylight (simulated POA > 0), detector alarms, midnight ticks. */}
-        <div className="mx-[7px] mb-1 flex h-2.5 overflow-hidden rounded-sm" aria-hidden>
-          {track.map((t, i) => (
-            <div key={i} onClick={() => setStep(i)} title={`Hour ${i + 1}`}
-              className={`relative flex-1 cursor-pointer ${t.alarm ? 'bg-red-500/70' : t.daylight ? 'bg-amber-300/25' : 'bg-panel-3'} ${i === at ? 'outline outline-1 outline-accent' : ''}`}>
-              {t.midnight && <span className="absolute inset-y-0 left-0 w-px bg-ink-3" />}
-            </div>
-          ))}
-        </div>
-        <input type="range" min={0} max={count - 1} value={at} onChange={e => setStep(Number(e.target.value))} className="block w-full" aria-label="Simulation hour" />
-      </div>
-      <div className="w-72 text-right leading-tight">
-        <div className="text-[13px] font-semibold tabular-nums text-ink">Hour {at + 1}<span className="text-ink-3">/{count}</span></div>
-        <div className="text-[11px] tabular-nums text-ink-3">{s ? `${istLabel(s.timestamp_utc)} → ${istLabel(s.interval_end_utc)}` : ''}</div>
-      </div>
-      <div className="hidden items-center gap-3 text-[10px] text-ink-3 2xl:flex">
-        <span className="flex items-center gap-1"><i className="h-2 w-3 rounded-sm bg-amber-300/25" />daylight</span>
-        <span className="flex items-center gap-1"><i className="h-2 w-3 rounded-sm bg-red-500/70" />alarm</span>
-      </div>
-    </div>
   );
 }

@@ -1,75 +1,201 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
 
 /*
- * HydroGrid industrial digital-twin theme (dark control-room).
- * Surfaces and inks are semantic tokens; series colours live in lib/palette.ts and were validated
- * (dataviz validator, dark mode) against the panel surface #111b26.
+ * HydroGrid design tokens (U1). Three themes share one set of semantic tokens:
+ *   cinematic (default, deep-ocean dark) · light (professional) · contrast (control room, maximum legibility).
+ * Tailwind utilities read these variables, so a theme switch restyles every screen without component changes.
+ * Status colours keep their meaning in every theme and always ship with an icon or label.
  */
 @theme {
-  --color-canvas: #0a1018;
-  --color-panel: #111b26;
-  --color-panel-2: #172331;
-  --color-panel-3: #1e2c3c;
-  --color-line: #233243;
-  --color-line-strong: #33475c;
-  --color-ink: #e6edf3;
-  --color-ink-2: #a3b3c3;
-  --color-ink-3: #6f8296;
-  --color-accent: #38bdf8;
-  --color-accent-strong: #0ea5e9;
+  --color-canvas: #050b14;
+  --color-panel: #0b1524;
+  --color-panel-2: #10202f;
+  --color-panel-3: #142b3d;
+  --color-line: #1b3043;
+  --color-line-strong: #2a455d;
+  --color-ink: #f1f5f9;
+  --color-ink-2: #a5b4c6;
+  --color-ink-3: #7c8da3;
+  --color-accent: #22d3ee;
+  --color-accent-strong: #0891b2;
+  --color-hydro: #38bdf8;
+  --color-renew: #34d399;
+  --color-solar: #fbbf24;
+  --color-intel: #a78bfa;
   --color-ok: #22c55e;
   --color-warn: #fbb315;
   --color-serious: #f18a59;
-  --color-crit: #ef4444;
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  --color-crit: #f43f5e;
+  --font-sans: "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk Variable", "Space Grotesk", "Inter Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
 }
 
-:root { color-scheme: dark; }
+:root {
+  color-scheme: dark;
+  --glass: rgb(11 21 36 / 0.72);
+  --glass-strong: rgb(9 17 30 / 0.9);
+  --glass-edge: rgb(148 197 255 / 0.14);
+  --glow: rgb(34 211 238 / 0.35);
+  --shadow-panel: 0 10px 30px -12px rgb(0 0 0 / 0.6), 0 1px 0 0 rgb(255 255 255 / 0.03) inset;
+  --grid-line: rgb(34 211 238 / 0.03);
+  --canvas-gradient: radial-gradient(1200px 600px at 10% -10%, rgb(34 211 238 / 0.08), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgb(167 139 250 / 0.07), transparent 55%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-canvas: #eef3f8;
+  --color-panel: #ffffff;
+  --color-panel-2: #f4f7fb;
+  --color-panel-3: #e6edf5;
+  --color-line: #d8e1eb;
+  --color-line-strong: #b9c7d6;
+  --color-ink: #0b1524;
+  --color-ink-2: #3c4f66;
+  --color-ink-3: #5d7088;
+  --color-accent: #0891b2;
+  --color-accent-strong: #0e7490;
+  --glass: rgb(255 255 255 / 0.78);
+  --glass-strong: rgb(255 255 255 / 0.94);
+  --glass-edge: rgb(15 40 70 / 0.12);
+  --glow: rgb(8 145 178 / 0.25);
+  --shadow-panel: 0 8px 24px -14px rgb(15 40 70 / 0.35);
+  --grid-line: rgb(8 145 178 / 0.05);
+  --canvas-gradient: radial-gradient(1200px 600px at 10% -10%, rgb(8 145 178 / 0.07), transparent 60%);
+}
+
+:root[data-theme="light"] {
+  /* Pale status/series text shades are written for dark panels; on white they become the darker shade of the same hue. */
+  --color-sky-200: #075985; --color-sky-300: #0369a1; --color-sky-400: #0284c7;
+  --color-cyan-200: #155e75; --color-cyan-300: #0e7490; --color-cyan-400: #0891b2;
+  --color-red-200: #991b1b; --color-red-300: #b91c1c; --color-red-400: #dc2626;
+  --color-rose-300: #be123c; --color-orange-300: #c2410c;
+  --color-amber-100: #78350f; --color-amber-200: #92400e; --color-amber-300: #b45309;
+  --color-emerald-200: #065f46; --color-emerald-300: #047857; --color-green-300: #15803d;
+  --color-violet-200: #5b21b6; --color-violet-300: #6d28d9; --color-slate-300: #334155;
+}
+
+:root[data-theme="contrast"] {
+  --color-canvas: #000000;
+  --color-panel: #05080d;
+  --color-panel-2: #0a0f17;
+  --color-panel-3: #121a26;
+  --color-line: #3b4d63;
+  --color-line-strong: #6b819c;
+  --color-ink: #ffffff;
+  --color-ink-2: #dbe4ee;
+  --color-ink-3: #b4c2d2;
+  --color-accent: #5eead4;
+  --color-accent-strong: #0d9488;
+  --glass: rgb(5 8 13 / 0.97);
+  --glass-strong: #05080d;
+  --glass-edge: rgb(255 255 255 / 0.35);
+  --glow: transparent;
+  --shadow-panel: none;
+  --grid-line: transparent;
+  --canvas-gradient: none;
+}
+
 html, body, #root { height: 100%; }
+html { transition: background-color 0.3s ease; }
 body {
   margin: 0;
   background: var(--color-canvas);
+  background-image: var(--canvas-gradient);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 14px;
+  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
 }
+/* Theme switches cross-fade surfaces instead of flashing (skipped with reduced motion). */
+:root.theme-switching *, :root.theme-switching *::before, :root.theme-switching *::after {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, fill 0.35s ease !important;
+}
+
+h1, h2, .font-display { font-family: var(--font-display); letter-spacing: -0.01em; }
+.tabular-nums, .num { font-variant-numeric: tabular-nums; }
 
 /* Thin, quiet scrollbars that match the panels. */
 * { scrollbar-width: thin; scrollbar-color: var(--color-line-strong) transparent; }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
 *::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 8px; }
 
-/* Native form controls in the dark theme. */
-select, input[type="text"], input:not([type]), input[type="number"], textarea {
+/* Native form controls follow the theme. */
+select, input[type="text"], input[type="search"], input[type="password"], input:not([type]), input[type="number"], textarea {
   background: var(--color-panel-2);
   color: var(--color-ink);
   border: 1px solid var(--color-line-strong);
-  border-radius: 6px;
+  border-radius: 8px;
 }
-select:focus, input:focus, textarea:focus, button:focus-visible {
+select:focus, input:focus, textarea:focus, button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 1px;
 }
 option { background: var(--color-panel-2); color: var(--color-ink); }
-input[type="range"] { accent-color: var(--color-accent); }
-input[type="checkbox"] { accent-color: var(--color-accent); }
+input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent); }
+
+/* Glass surfaces: translucent panel + hairline gradient edge + depth. Contrast theme makes them opaque. */
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: var(--shadow-panel);
+}
+.glass-strong { background: var(--glass-strong); backdrop-filter: blur(18px) saturate(150%); box-shadow: var(--shadow-panel); }
+.edge { position: relative; }
+.edge::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(140deg, var(--glass-edge), transparent 40%, transparent 60%, var(--glass-edge));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.glow-accent { box-shadow: 0 0 0 1px var(--color-accent), 0 0 18px -2px var(--glow); }
+.text-gradient {
+  background: linear-gradient(100deg, var(--color-accent), var(--color-hydro) 45%, var(--color-renew));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
 
 /* Subtle engineering grid behind the workspace. */
 .workspace-grid {
-  background-image:
-    linear-gradient(rgba(56, 189, 248, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.025) 1px, transparent 1px);
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size: 32px 32px;
+}
+
+/* Skeleton shimmer for loading states. */
+@keyframes hg-shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, var(--color-panel-2) 25%, var(--color-panel-3) 50%, var(--color-panel-2) 75%);
+  background-size: 200% 100%; animation: hg-shimmer 1.6s linear infinite; border-radius: 8px;
 }
 
 /* Live indicator pulse (used sparingly: alarms and "playing"). */
 @keyframes hg-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 .hg-pulse { animation: hg-pulse 1.4s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .hg-pulse { animation: none; } }
+@keyframes hg-ring { 0% { box-shadow: 0 0 0 0 rgb(244 63 94 / 0.55); } 100% { box-shadow: 0 0 0 10px rgb(244 63 94 / 0); } }
+.hg-ring { animation: hg-ring 1.6s ease-out infinite; }
+@keyframes hg-ring-accent { 0% { box-shadow: 0 0 0 0 var(--glow); } 100% { box-shadow: 0 0 0 9px transparent; } }
+.hg-ring-accent { animation: hg-ring-accent 1.8s ease-out infinite; }
+@keyframes hg-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.hg-rise { animation: hg-rise 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
-/* Cesium chrome in the dark theme. */
+/* Reduced motion: user setting (html.reduce-motion) or the OS preference stops decorative animation. */
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .hg-pulse, .hg-ring, .hg-ring-accent, .hg-rise, .skeleton { animation: none; }
+}
+
+/* Low and offline quality presets drop the costly backdrop blur. */
+:root[data-quality="low"] .glass, :root[data-quality="low"] .glass-strong,
+:root[data-quality="offline"] .glass, :root[data-quality="offline"] .glass-strong { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--color-panel); }
+
+/* Cesium chrome follows the theme. */
 .cesium-viewer-toolbar { top: 8px; right: 8px; }
 .cesium-button { background: var(--color-panel-2); border-color: var(--color-line-strong); color: var(--color-ink); }
 .cesium-button:hover { background: var(--color-panel-3); border-color: var(--color-accent); box-shadow: none; }
+.cesium-widget-credits { font-size: 10px !important; opacity: 0.85; }

@@ -7,7 +7,8 @@ import {
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import { Table2 } from 'lucide-react';
-import { CHROME } from '../lib/palette.ts';
+import { CHROMES } from '../lib/palette.ts';
+import { usePrefs } from '../lib/preferences.ts';
 import { useApp } from '../store.ts';
 
 export interface SeriesSpec {
@@ -21,7 +22,6 @@ export interface SeriesSpec {
 echarts.use([LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, AxisPointerComponent, CanvasRenderer]);
 type ChartOption = echarts.ComposeOption<LineSeriesOption | BarSeriesOption | GridComponentOption | LegendComponentOption | TooltipComponentOption | MarkLineComponentOption>;
 
-const axisText = { color: CHROME.ink3, fontSize: 10 };
 const fmt = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? (Math.abs(v) >= 1000 ? v.toLocaleString('en-IN', { maximumFractionDigits: 0 }) : v.toFixed(Math.abs(v) >= 100 ? 1 : 3)) : '—');
 
 /**
@@ -34,6 +34,9 @@ export function TimeChart({ labels, series, step, yName, y2Name, height = 240, t
 }) {
   const [table, setTable] = useState(false);
   const setStep = useApp(s => s.setStep);
+  const theme = usePrefs(s => s.theme);
+  const CHROME = CHROMES[theme];
+  const axisText = { color: CHROME.ink3, fontSize: 10 };
   const split = series.some(s => s.axis === 1);
   const total = split ? Math.round(height * 1.45) : height;
   const option = useMemo<ChartOption>(() => {
@@ -65,9 +68,9 @@ export function TimeChart({ labels, series, step, yName, y2Name, height = 240, t
       textStyle: { fontFamily: 'Inter, Segoe UI, system-ui, sans-serif' },
       grid: grids,
       legend: { top: 0, left: 0, right: 28, type: wrapLegend ? 'plain' : 'scroll', icon: 'roundRect', itemWidth: 10, itemHeight: 4, itemGap: 14,
-        textStyle: { color: CHROME.ink2, fontSize: 11 }, pageTextStyle: { color: CHROME.ink2 }, inactiveColor: '#3b4b5c' },
+        textStyle: { color: CHROME.ink2, fontSize: 11 }, pageTextStyle: { color: CHROME.ink2 }, inactiveColor: CHROME.inactive },
       tooltip: {
-        trigger: 'axis', backgroundColor: '#0d1520', borderColor: CHROME.axis, textStyle: { color: CHROME.ink, fontSize: 12 },
+        trigger: 'axis', backgroundColor: CHROME.tooltip, borderColor: CHROME.axis, textStyle: { color: CHROME.ink, fontSize: 12 },
         axisPointer: { type: 'line', lineStyle: { color: CHROME.cursor, width: 1, opacity: 0.5 }, link: [{ xAxisIndex: 'all' }] },
         valueFormatter: v => fmt(v),
       },
@@ -95,7 +98,7 @@ export function TimeChart({ labels, series, step, yName, y2Name, height = 240, t
         };
       }),
     };
-  }, [labels, series, step, yName, y2Name, thresholds, split, total]);
+  }, [labels, series, step, yName, y2Name, thresholds, split, total, theme]);
   return (
     <div className="relative">
       <button type="button" onClick={() => setTable(!table)} aria-pressed={table} title={table ? 'Show chart' : 'Show data table'}
