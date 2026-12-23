@@ -1,3 +1,4 @@
+import { usePrefs } from './preferences.ts';
 import { useEffect, useState, type RefObject } from 'react';
 
 /**
@@ -33,5 +34,7 @@ export function useReducedMotion(): boolean {
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
-  return reduced;
+  // The Settings motion preference overrides the OS setting in either direction.
+  const pref = usePrefs(p => p.motion);
+  return pref === 'reduced' ? true : pref === 'full' ? false : reduced;
 }

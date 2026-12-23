@@ -80,3 +80,40 @@ creative direction.
 - **Not done:**
   - Ion World Terrain is deliberately not offered: it would replace the project DEM.
   - Versions frozen before U2 show the flat fallback until they are re-frozen.
+
+## U3: immersive Overview and site block (done)
+
+- **Overview command centre:**
+  - Primary readings come first: upper storage, renewable generation, net grid exchange, water demand met and
+    electricity served. Secondary metrics are collapsible.
+  - The stage switches between the **3D site block** (default) and the **GIS map**, and has a fullscreen exploration
+    mode.
+  - A floating "This hour" panel can be dragged, collapsed or hidden.
+  - Clicking an active alarm selects its asset.
+  - The cross-phase dependency chain P1→P2→P3→P4 shows engine values at the selected hour and links to each phase.
+  - The forecast preview card points to Operations; no projection is shown unless it has been computed.
+- **Site block** (`components/SiteBlock.tsx` and `lib/siteModel.ts`):
+  - Terrain is the version DEM, with a flat slab when there is none. Strata walls give the physical-model look.
+    Reservoir footprints are lowered under the simulated level for display, and the UI says so.
+  - Water surfaces sit at the engine's end-of-hour levels and show spill text when spilling.
+  - Every asset is placed at its own registry geometry:
+    - Floating solar panels glow with the AC output.
+    - Turbines and pumps spin and colour by unit state.
+    - Penstock and return-pipeline beads move with the simulated flow.
+    - Overhead lines come from registry electrical connections and glow with the flow.
+    - Towns light at night in proportion to load served.
+    - Agricultural fields, and deterministic vegetation.
+  - Rain falls only when the step has rainfall, with density by mm and quality preset.
+  - The sun follows `hour_ist` and irradiance; lighting can be overridden.
+  - Camera: Iso, top, front and side presets; perspective or orthographic.
+  - Views: cross-section clipping, underground mode (translucent terrain, buried pipes), exploded view, labels with
+    source IDs.
+  - Hover shows live values; click selects the asset everywhere.
+  - Bloom by quality preset. Rendering stops when off screen; reduced motion renders on demand.
+  - Glyphs are illustrative and scaled with block size, labelled as such. There are no HG-001 constants: slot suffixes
+    (RES001/RES002) map to the upper and lower reservoirs for every project.
+- `useReducedMotion` now honours the Settings motion preference.
+- **Known issues:**
+  - drei `Html` logs "synchronously unmount a root" warnings in the dev StrictMode build. Check in the production build
+    (UI-T12).
+  - The lower reservoir label can overlap the facility cluster labels on HG-001.

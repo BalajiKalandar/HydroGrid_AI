@@ -165,3 +165,14 @@ These are logged during development and run after U11. During development, only 
   - Snapshot PNG is not blank (requires `v.render()` before `toDataURL`).
   - North-up in 2D and 3D.
   - The cursor readout stays within the DEM bounds.
+- **UI-T12, site block:**
+  - Console is clean in the production build (`vite build` plus preview); check the drei Html warnings.
+  - FPS at each quality preset.
+  - Rendering pauses when off screen.
+  - HG-001, HG-002 (same geometry as HG-001), HG-003 (own geometry and DEM) and a project without a DEM (flat slab
+    notice).
+  - Unit spin matches `hydro_unit_power_w` and `pump_unit_flow_m3_s`.
+  - Rain appears only on hours with rainfall.
+  - Selection syncs with the asset panel and the GIS.
+  - Cross-section, underground and exploded views, and orthographic presets.
+  - Fullscreen stage plus the floating panel drag, collapse and hide.
