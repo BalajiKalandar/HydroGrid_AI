@@ -321,7 +321,7 @@ const servedFrac = (s?: Step) => { if (!s) return 1; const d = Object.values(s.l
 type Handlers = { onClick: (e: ThreeEvent<MouseEvent>) => void; onPointerOver: (e: ThreeEvent<PointerEvent>) => void; onPointerOut: () => void };
 
 /** Illustrative shape per asset type; motion and glow follow the engine state of that unit at this hour. */
-function AssetGlyph({ type, code, color, step, isDay }: { type: string; code: string; color: string; step?: Step; isDay: boolean }) {
+export function AssetGlyph({ type, code, color, step, isDay }: { type: string; code: string; color: string; step?: Step; isDay: boolean }) {
   const spin = useRef<THREE.Group>(null);
   const unit = Number(code.match(/(\d{3})$/)?.[1] ?? 1) - 1;
   const running = type === 'turbine' ? (step?.hydro_unit_power_w?.[unit] ?? 0) > 0 : type === 'pump' ? (step?.pump_unit_flow_m3_s?.[unit] ?? 0) > 0 : false;

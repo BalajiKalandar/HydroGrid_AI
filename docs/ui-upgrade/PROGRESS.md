@@ -234,3 +234,27 @@ creative direction.
     - emits `alarm.raised` only on a forward single-hour advance during playback, at most once per alarm per run.
       Scrubbing or jumping never replays historical alarms.
     - Visual alarms do not depend on it.
+
+## U8: universal asset explorer (done)
+
+- **New screen "Asset Explorer"** (`screens/AssetExplorer.tsx`), in the main navigation after the four phases. It was
+  added only now that it works.
+  - **Hierarchy:** phase → asset type → asset, with filtering by project asset ID, slot code, name or type. A per-phase
+    layer checkbox hides that phase's connected assets in the viewer.
+  - **Viewer** (`components/AssetViewer.tsx`, lazy):
+    - Shows the selected asset on a pedestal, with up to 14 directly connected registry assets arranged around it.
+      Dashed links are labelled with the connection type and direction.
+    - Glyphs are the illustrative site-block glyphs. Unit running state follows the selected hour.
+    - Controls: orbit, pan and zoom; iso/top/front/side presets; solid or wireframe; transparent materials; lighting
+      presets (studio, day, night); section plane; exploded spacing; isolate; two-point distance measurement (labelled
+      **model units**, not engineering dimensions); PNG screenshot; fullscreen.
+    - Clicking a neighbour opens it.
+  - **Inspector:** the existing `AssetPanel` (engine readings at the hour, registry design parameters, ports and
+    connections, sensors, alarms, inspection, decisions, Ask Central AI).
+  - **Side-by-side comparison:** registry fields of two assets. Missing parameters show as blanks, never estimates.
+  - **Annotations:** a per-project, per-asset note kept in localStorage only. It is never sent to the server or the AI.
+- **Not implemented, because no supporting data exists:**
+  - GLB/glTF models (no licensed asset models in the repo).
+  - Area measurement.
+  - AR/WebXR export.
+  - Sensor-history charts: the AssetPanel shows the available sensor list; history stays on the phase screens.

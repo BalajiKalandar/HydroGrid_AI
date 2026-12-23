@@ -222,3 +222,13 @@ These are logged during development and run after U11. During development, only 
     - no `alarm.raised` on scrub or jump;
     - one event per alarm during playback;
     - `scope.change` on switching.
+- **UI-T17, asset explorer:**
+  - Hierarchy filter, and layer toggles hide neighbours.
+  - Clicking a neighbour in 3D re-centres on it; the inspector and the other screens follow.
+  - Wireframe, transparent, lighting, section, exploded and isolate.
+  - Measurement shows model units.
+  - Screenshot downloads a PNG.
+  - Compare table blanks for missing parameters.
+  - Annotations persist per project and asset and are absent in another project.
+  - On a non-HG-001 project, the hierarchy shows only that project's registry, with project asset IDs.
+  - WebGL context-loss recovery when switching quickly between Explorer and the phase site blocks.

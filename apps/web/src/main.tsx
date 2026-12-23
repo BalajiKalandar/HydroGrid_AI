@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useMemo, useState, type ComponentType } from 're
 import { useAudioBridge } from './lib/audioBridge.ts';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Bot, ChevronDown, ChevronsLeft, ChevronsRight, Droplets, FolderKanban, Globe, LifeBuoy, ListChecks, Network, Scale, Settings2, ShieldCheck, Upload, Waves, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, Box, ChevronDown, ChevronsLeft, ChevronsRight, Droplets, FolderKanban, Globe, LifeBuoy, ListChecks, Network, Scale, Settings2, ShieldCheck, Upload, Waves, Zap, type LucideIcon } from 'lucide-react';
 import './style.css';
 import { useApp, type ScreenId } from './store.ts';
 import { useAcknowledgements, useAnomalies, useSteps } from './api.ts';
@@ -28,6 +28,7 @@ const Electrical = screen(() => import('./screens/Electrical.tsx'), 'Electrical'
 const Water = screen(() => import('./screens/Water.tsx'), 'Water');
 const Operations = screen(() => import('./screens/Operations.tsx'), 'Operations');
 const CentralAI = screen(() => import('./screens/CentralAI.tsx'), 'CentralAI');
+const Explorer = screen(() => import('./screens/AssetExplorer.tsx'), 'AssetExplorer');
 const studio = () => import('./screens/ProjectStudio.tsx');
 const Projects = screen(studio, 'Projects');
 const Workspace = screen(studio, 'DataWorkspace');
@@ -38,7 +39,7 @@ const Jobs = screen(studio, 'Jobs');
 type LazyScreen = ReturnType<typeof screen>;
 interface ScreenDef extends NavScreen { view: LazyScreen; studio?: boolean }
 // Main navigation (U1 information architecture). Project Studio folds its five tools under one entry; the four phases
-// keep their engineering names; Settings and Help opens the drawer. Asset Explorer joins when U8 makes it functional.
+// keep their engineering names; Settings and Help opens the drawer. Asset Explorer (U8) sits after the phases.
 const STUDIO: ScreenDef[] = [
   { id: 'projects', label: 'Projects', caption: 'Create · duplicate · switch', icon: FolderKanban, view: Projects, studio: true },
   { id: 'workspace', label: 'Data Workspace', caption: 'Templates · uploads', icon: Upload, view: Workspace, studio: true },
@@ -52,6 +53,7 @@ const MAIN: ScreenDef[] = [
   { id: 'generation', label: 'Hybrid Power Generation', caption: 'P2 · hydro · floating solar', icon: Zap, view: Generation, phase: 2 },
   { id: 'electrical', label: 'Electrical Transmission', caption: 'P3 · substation · grid', icon: Network, view: Electrical, phase: 3 },
   { id: 'water', label: 'Water Distribution and Pumped Storage', caption: 'P4 · supply · return pumping', icon: Waves, view: Water, phase: 4 },
+  { id: 'explorer', label: 'Asset Explorer', caption: 'Hierarchy · 3D · inspector', icon: Box, view: Explorer },
   { id: 'operations', label: 'Operations and Simulation', caption: 'Dispatch · comparisons · forecast', icon: Scale, view: Operations },
   { id: 'ai', label: 'Central AI', caption: 'Evidence assistant', icon: Bot, view: CentralAI },
 ];

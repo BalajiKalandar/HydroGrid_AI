@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type ScreenId = 'overview' | 'watershed' | 'generation' | 'electrical' | 'water' | 'operations' | 'ai'
+export type ScreenId = 'overview' | 'watershed' | 'generation' | 'electrical' | 'water' | 'explorer' | 'operations' | 'ai'
   | 'projects' | 'workspace' | 'validation' | 'twin' | 'jobs';
 
 /** Built-in HG-001 project and its single version (migration 0010). */
