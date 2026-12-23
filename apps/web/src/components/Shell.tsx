@@ -13,8 +13,8 @@ export interface NavScreen { id: ScreenId; label: string; caption: string; icon:
 const PHASE_SCREEN: Record<number, ScreenId> = { 1: 'watershed', 2: 'generation', 3: 'electrical', 4: 'water' };
 
 /** Shell-level UI flags (palette and settings drawer) shared by the header, the keyboard handler and the mobile nav. */
-export const useShell = create<{ palette: boolean; settings: boolean; setPalette: (v: boolean) => void; setSettings: (v: boolean) => void }>(set => ({
-  palette: false, settings: false, setPalette: palette => set({ palette }), setSettings: settings => set({ settings }),
+export const useShell = create<{ palette: boolean; settings: boolean; intro: boolean; setPalette: (v: boolean) => void; setSettings: (v: boolean) => void; setIntro: (v: boolean) => void }>(set => ({
+  palette: false, settings: false, intro: false, setPalette: palette => set({ palette }), setSettings: settings => set({ settings }), setIntro: intro => set({ intro }),
 }));
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
@@ -131,6 +131,7 @@ export function CommandPalette({ screens }: { screens: NavScreen[] }) {
       { id: 'cmd:first', group: 'Commands', label: 'Restart timeline from hour 1', icon: Clock, run: () => app.setStep(0) },
       ...THEMES.filter(t => t.id !== prefs.theme).map(t => ({ id: `theme:${t.id}`, group: 'Commands', label: `Theme: ${t.label}`, hint: t.hint, icon: t.id === 'light' ? Sun : t.id === 'contrast' ? Gauge : Moon, run: () => prefs.set({ theme: t.id }), keywords: 'appearance dark light contrast' })),
       { id: 'cmd:motion', group: 'Commands', label: prefs.motion === 'reduced' ? 'Allow motion' : 'Reduce motion', icon: Zap, run: () => prefs.set({ motion: prefs.motion === 'reduced' ? 'system' : 'reduced' }), keywords: 'animation accessibility' },
+      { id: 'cmd:intro', group: 'Commands', label: 'Replay cinematic intro', icon: Play, run: () => useShell.getState().setIntro(true), keywords: 'introduction globe tour' },
       { id: 'cmd:settings', group: 'Commands', label: 'Settings, quality and help', icon: SlidersHorizontal, run: () => setSettings(true), keywords: 'preferences keyboard shortcuts' },
       { id: 'cmd:nav', group: 'Commands', label: app.navCollapsed ? 'Expand navigation' : 'Collapse navigation', icon: Command, run: () => app.toggleNav() },
     );
@@ -208,6 +209,10 @@ export function SettingsDrawer() {
           <p className="mt-1.5 text-xs text-ink-3">Reduced motion stops decorative animation, camera flights and particles. Simulation playback still steps hour by hour.</p></Section>
         <Section title="Rendering quality"><Segmented label="Rendering quality" value={prefs.quality} options={QUALITIES} onChange={q => prefs.set({ quality: q, ...(q === 'offline' ? { externalMaps: false } : {}) })} />
           <p className="mt-1.5 text-xs text-ink-3">{QUALITIES.find(q => q.id === prefs.quality)?.hint}.</p></Section>
+        <Section title="Introduction">
+          <button className="rounded-lg border border-line-strong px-3 py-1.5 text-xs text-ink-2 hover:border-accent hover:text-ink" onClick={() => { close(); useShell.getState().setIntro(true); }}>Replay cinematic intro</button>
+          <p className="mt-1.5 text-xs text-ink-3">Shown once on first visit; it never blocks the workspace (Skip, Esc or Enter).</p>
+        </Section>
         <Section title="Map tiles">
           <label className="flex items-start gap-2.5 text-ink-2">
             <input type="checkbox" className="mt-1" checked={prefs.externalMaps} disabled={prefs.quality === 'offline'} onChange={e => prefs.set({ externalMaps: e.target.checked })} />

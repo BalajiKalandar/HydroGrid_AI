@@ -117,3 +117,24 @@ creative direction.
   - drei `Html` logs "synchronously unmount a root" warnings in the dev StrictMode build. Check in the production build
     (UI-T12).
   - The lower reservoir label can overlap the facility cluster labels on HG-001.
+
+## U4: cinematic introduction and environment (done)
+
+- **Intro** (`components/Intro.tsx`, lazy):
+  - Sequence: logo with an orbiting particle → Earth (Cesium globe with **Natural Earth II bundled with CesiumJS**,
+    served locally, no network) → India → the **active project's own location**, from the registry centroid and extent
+    with a beam from orbit → the version DEM hillshade → phases P1–P4 revealed in order with captions → hand-over.
+  - The progress bar counts **real** requests: registry, terrain, runs and steps. The intro waits for data before
+    handing over, but Skip, Esc or Enter is always available.
+  - It plays once (`introSeen`). Replay it from Settings or the command palette ("Replay cinematic intro").
+  - With reduced motion there is no flight: a static card continues as soon as the data is loaded.
+- **Basemap gallery:** "Natural Earth" added (local, offline, world scale).
+- **Environment in the site block:**
+  - Sun position and colour follow `hour_ist`; daylight only where the engine's POA > 0.
+  - Rain streak density comes from `rainfall_mm`.
+  - Haze thickens with rainfall.
+  - At night, settlement lights scale with load served.
+  - Spill text appears on reservoirs when the engine spills.
+- **Not implemented:**
+  - Lightning, thunder and wind effects. The engine has no wind field, and illustrative weather is not invented.
+  - Waterfall particles at spillways.

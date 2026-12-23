@@ -8,7 +8,7 @@ import { useAcknowledgements, useAnomalies, useSteps } from './api.ts';
 import { RunBar } from './components/RunBar.tsx';
 import { Timeline } from './components/Timeline.tsx';
 import { CommandPalette, HeaderContext, HeaderTools, MobileNav, SettingsDrawer, useGlobalKeys, useShell, type NavScreen } from './components/Shell.tsx';
-import { applyPrefs } from './lib/preferences.ts';
+import { applyPrefs, usePrefs } from './lib/preferences.ts';
 import { AuthGate, UserChip } from './components/Auth.tsx';
 import { activeAt } from './lib/health.ts';
 import { PHASE_COLOR } from './lib/palette.ts';
@@ -57,6 +57,7 @@ const MAIN: ScreenDef[] = [
 const SCREENS = [...MAIN, ...STUDIO];
 const MOBILE = MAIN.filter(s => ['overview', 'watershed', 'generation', 'electrical', 'water'].includes(s.id));
 const preload = (id: ScreenId) => void SCREENS.find(s => s.id === id)?.view.preload();
+const Intro = lazy(() => import('./components/Intro.tsx'));
 
 function NavButton({ def, active, collapsed, alarms, onGo, child = false }: { def: NavScreen; active: boolean; collapsed: boolean; alarms?: number; onGo: () => void; child?: boolean }) {
   const { id, label, caption, icon: Icon, phase } = def;
@@ -82,6 +83,9 @@ function NavButton({ def, active, collapsed, alarms, onGo, child = false }: { de
 function App() {
   const { screen, setScreen, navCollapsed, toggleNav, runId, step } = useApp();
   const setSettings = useShell(s => s.setSettings);
+  const introReplay = useShell(s => s.intro), setIntro = useShell(s => s.setIntro);
+  const introSeen = usePrefs(s => s.introSeen), setPrefs = usePrefs(s => s.set);
+  const showIntro = introReplay || !introSeen;
   const anomalies = useAnomalies(runId);
   const acks = useAcknowledgements(runId);
   const steps = useSteps(runId);
@@ -157,6 +161,7 @@ function App() {
       <MobileNav items={MOBILE} current={screen} onGo={setScreen} />
       <CommandPalette screens={SCREENS} />
       <SettingsDrawer />
+      {showIntro && <Suspense fallback={null}><Intro onDone={() => { setIntro(false); setPrefs({ introSeen: true }); }} /></Suspense>}
     </div>
   );
 }

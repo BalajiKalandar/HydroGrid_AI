@@ -176,3 +176,12 @@ These are logged during development and run after U11. During development, only 
   - Selection syncs with the asset panel and the GIS.
   - Cross-section, underground and exploded views, and orthographic presets.
   - Fullscreen stage plus the floating panel drag, collapse and hide.
+- **UI-T13, intro:**
+  - First visit plays the intro; the second visit does not.
+  - Replay works from Settings and from the palette.
+  - Skip, Esc and Enter each leave at any stage.
+  - Reduced motion shows the static card.
+  - The intro hands over only after 4/4 loads.
+  - Offline (network blocked except the app): the globe still renders from the bundled Natural Earth.
+  - A project at another location flies to that location.
+  - A project without a version or DEM does not crash.

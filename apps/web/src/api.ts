@@ -263,6 +263,12 @@ export interface Job { job_id: string; project_id: string; version_id: string; k
 export const useCatalogue = () => useQuery({ queryKey: ['pds-catalogue'], staleTime: Infinity, queryFn: () => api<Catalogue>('/api/pds/catalogue') });
 export const packageUrl = (kind: string) => `${BASE}/api/pds/packages/${kind}`;
 export const useProjects = (archived = false) => useQuery({ queryKey: ['projects', archived], queryFn: () => api<ProjectListItem[]>(`/api/projects${archived ? '?archived=true' : ''}`) });
+/** "<code> · <name>" of the active project, for captions (undefined while loading). */
+export function useActiveProjectName() {
+  const projectId = useApp(s => s.projectId);
+  const p = useProject(projectId);
+  return p.data ? `${p.data.project_code} · ${p.data.name}` : undefined;
+}
 export const useProject = (id?: string) => useQuery({ queryKey: ['project', id], enabled: !!id, queryFn: () => api<ProjectDetail>(`/api/projects/${id}`) });
 export const useVersion = (id?: string) => useQuery({ queryKey: ['version', id], enabled: !!id, staleTime: Infinity, queryFn: () => api<VersionDetail>(`/api/versions/${id}`) });
 export const useJobs = (projectId?: string) => useQuery({ queryKey: ['jobs', projectId], enabled: !!projectId, refetchInterval: q =>

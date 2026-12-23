@@ -19,6 +19,9 @@ const xyz = (url: string, credit: string, maximumLevel = 18, subdomains?: string
 
 export const BASEMAPS: Basemap[] = [
   { id: 'engineering', label: 'Engineering', hint: 'Local only: themed ground and the version DEM hillshade', external: false, credit: 'HydroGrid (local)', swatch: 'linear-gradient(135deg,#0c1520,#16324a)' },
+  { id: 'globe', label: 'Natural Earth', hint: 'Bundled with CesiumJS (local, offline); world scale only', external: false, swatch: 'linear-gradient(135deg,#1d3b5c,#4f6b3a,#8a7a55)',
+    credit: 'Natural Earth II (public domain), bundled with CesiumJS',
+    make: () => Cesium.TileMapServiceImageryProvider.fromUrl(Cesium.buildModuleUrl('Assets/Textures/NaturalEarthII')) },
   { id: 'imagery', label: 'Satellite imagery', hint: 'Esri World Imagery', external: true, swatch: 'linear-gradient(135deg,#1f3b2c,#5a6b3e,#2b4a5c)',
     credit: 'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community',
     make: xyz('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', 'Esri World Imagery', 19) },

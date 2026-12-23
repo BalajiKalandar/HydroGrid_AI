@@ -138,6 +138,8 @@ function Scene(p: SceneProps) {
   const q = { ...p, S: Math.max(1, span / 70) };
   return (
     <>
+      {/* Atmospheric haze: thickens with the step's rainfall (simulated forcing), darker at night. */}
+      <fog attach="fog" args={[isDay ? '#16324a' : '#050a16', span * 1.3, span * Math.max(1.6, 4.2 - Math.min(2.4, (p.step?.rainfall_mm ?? 0) * 0.35))]} />
       <OrbitControls ref={controls} makeDefault enableDamping maxPolarAngle={Math.PI * 0.49} minDistance={span * 0.15} maxDistance={span * 4} />
       <ambientLight intensity={isDay ? 0.55 : 0.12} color={isDay ? '#dbeafe' : '#334a7a'} />
       <hemisphereLight args={[isDay ? '#bfe3ff' : '#1b2a4a', '#3b2a1a', isDay ? 0.55 : 0.15]} />
