@@ -89,3 +89,65 @@ Finding: the discretisation error on L0 is about as large as the surrogate's 1 p
 - **Relative comparisons on one mesh level** (the hill-chart shape, the location of the best-efficiency point, and optimiser deltas against the baseline evaluated with the same surrogate) are much less affected than absolute values. Their mesh sensitivity is not yet quantified.
 
 L2 (2,500 iterations) is queued after the DOE. With three levels, the GCI and observed order are added here. If the order is not in the asymptotic range, the result is reported as such rather than extrapolated.
+
+## Mesh study: three levels, observed order and GCI (2026-12-24)
+
+L2 `r-4b0baf60dc37` (157,170 cells, 2,500 iterations) is accepted. The three levels use the same design point
+(Q = 13 m³/s, 375 rpm). L0 is the iteratively converged 3,000-iteration run `r-7d4c04cc491a`. The refinement ratios
+are r21 = 1.405 (L2/L1) and r32 = 1.390 (L1/L0), from the cube root of the cell ratio. The method is Celik et al.
+(2008), with a safety factor of 1.25.
+
+| Quantity | L0 | L1 | L2 | e32/e21 | Observed order p | Richardson estimate | GCI (L2) |
+|---|---|---|---|---|---|---|---|
+| Runner efficiency | 0.9133 | 0.9223 | 0.9283 | 1.49 | 1.29 | 0.939 | 1.47 % |
+| Runner head (m) | 56.03 | 56.19 | 56.28 | 1.70 | 1.69 | 56.40 | 0.26 % |
+| Torque (kN·m) | 165.88 | 167.99 | 169.37 | 1.53 | 1.37 | 171.70 | 1.72 % |
+| Cavitation margin (kPa) | 40.3 | 34.1 | 29.7 | 1.42 | 1.15 | 20.6 | 38 % |
+
+Findings:
+
+- **Monotonic convergence.** For all four quantities 0 < e21/e32 < 1. However, the observed order (1.15–1.69) is below
+  the scheme's nominal second order, so the solutions are **not yet in the asymptotic range**. The Richardson
+  estimates are indicative only, not mesh-independent values.
+- **Efficiency.** L0 sits about 2.6 pp below the Richardson estimate and about 1.5 pp below L2. Absolute L0
+  efficiencies (which the DOE and the surrogate use) therefore carry a low bias larger than the 1 pp surrogate target.
+  This confirms the earlier statement: compare relative values on one mesh level, not absolute values across levels.
+- **Cavitation margin.** The margin keeps falling with refinement (40 → 34 → 30 kPa) and its GCI is 38 %. The L0
+  screening margin is **optimistic** and must not be used as a cavitation clearance. A finer level is needed before
+  any statement on cavitation.
+
+## Model training on the full DOE (2026-12-24)
+
+The DOE produced 32 cases: 20 accepted and 12 rejected (the rejections are low-flow, part-load stability failures).
+The region split (sha256 `e856…5929`) gives 9 train, 7 validation and 4 test cases.
+
+**Scalar surrogate `gpr-b32068a6d974`: NOT deployable.** It is a GPR (Matern 5/2 ARD plus white noise). The targets
+were declared before any test result was seen.
+
+| Test split (4 cases) | Result | Target | |
+|---|---|---|---|
+| Efficiency MAE / max | 2.10 pp / 3.35 pp | ≤ 1 pp | missed |
+| Power mean relative error | 2.9 % | ≤ 2 % | missed |
+| Torque mean relative error | 2.9 % | ≤ 3 % | met |
+| 90 % interval coverage | 4 / 4 | | |
+| Baseline (piecewise-linear) efficiency MAE | 13.3 pp | must beat | beaten |
+
+On validation the efficiency MAE is 1.03 pp. The test error is a consistent +2.1 pp bias at mid openings (the worst
+case is Q 9.8 m³/s, opening 0.60). With only 9 training points the part-load region is under-sampled. The surrogate
+is therefore not used by the optimiser or the engine provider. The next step is more DOE cases in the 0.45–0.65
+opening band; the test split is not to be re-drawn.
+
+**Field model `pod-be908d7c7e83`: deployable.** It is POD (4 modes, 99.97 % energy) plus GPR on the blade-to-blade
+static-pressure planes, trained on 16 cases (train and validation) and tested on the same 4 test cases.
+
+| Metric | Result | Target |
+|---|---|---|
+| Test NRMSE (mean / max) | 0.79 % / 1.09 % | ≤ 5 % |
+| Train-mean-field baseline NRMSE | 29 % | must beat |
+| Projection floor (best possible with 4 modes) | 0.64 % | |
+
+The field model reproduces **L0** pressure fields. The mesh bias above applies to it unchanged. Its outputs are
+labelled `ai_field_estimate`.
+
+**Not done in this session:** optimiser and allocation studies, because they need a deployable scalar surrogate.
+The CFD verification of a candidate, the reference pack and the C0–C10 report are also still to do.
