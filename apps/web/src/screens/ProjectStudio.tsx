@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, CheckCircle2, Copy, Download, FileUp, FolderKanban, ListChecks, Lock, Play, RotateCcw, Settings2, ShieldCheck, Trash2, X } from 'lucide-react';
 import {
   datasetPreview, errorText, openVersionReport, packageUrl, projectApi, submitJob, uploadProjectFile, useCatalogue, useJob, useJobs, useProject, useProjects, useScenarios,
   useScope, useVersion, type Finding, type ProjectListItem, type Job, type LayerCounts, type ProjectDetail, type RequiredAssumption,
 } from '../api.ts';
-import { BUILTIN_PROJECT, useApp } from '../store.ts';
+import { BUILTIN_PROJECT, BUILTIN_VERSION, useApp } from '../store.ts';
 import { Badge, Button, Card, Drawer, Empty, KeyValues, PageHeader, Segmented, TABLE, type BadgeTone } from '../components/ui.tsx';
 import { LifecycleRing, ProjectThumb, StudioStepper, stagesFor } from '../components/StudioViz.tsx';
 import { emitAudio } from '../lib/audioEvents.ts';
@@ -67,6 +67,9 @@ export function ProjectSelector() {
   const setScope = useApp(s => s.setScope);
   const project = useProject(projectId);
   const current = projects.data?.find(p => p.project_id === projectId);
+  // A remembered project that the API no longer finds (deleted here or in another tab) falls back to the built-in HG-001 instead of
+  // leaving every screen empty.
+  useEffect(() => { if (project.isError && projectId !== BUILTIN_PROJECT) setScope(BUILTIN_PROJECT, BUILTIN_VERSION); }, [project.isError, projectId, setScope]);
   return (
     <div className="flex items-center gap-1.5">
       <select className="max-w-48 rounded-md border border-line bg-panel-2 px-2 py-1 text-xs text-ink" aria-label="Active project" value={projectId}
