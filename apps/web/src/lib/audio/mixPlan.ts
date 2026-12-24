@@ -10,7 +10,7 @@
  */
 import type { AcousticSnapshot } from './snapshot.ts';
 
-export type LoopKind = 'rain' | 'river' | 'spill' | 'reservoir' | 'turbine' | 'penstock' | 'inverter' | 'transformer' | 'pump' | 'delivery' | 'tank';
+export type LoopKind = 'rain' | 'river' | 'spill' | 'reservoir' | 'turbine' | 'penstock' | 'inverter' | 'transformer' | 'pump' | 'delivery' | 'tank' | 'waves';
 export interface PlannedLoop { id: string; kind: LoopKind; category: 'environment' | 'equipment'; level: number; asset?: string; phase: 1 | 2 | 3 | 4 }
 
 export const MAX_LOOPS = 8;

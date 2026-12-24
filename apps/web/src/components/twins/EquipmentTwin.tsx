@@ -18,6 +18,7 @@ import { TwinContext } from './primitives.tsx';
 import { useOnScreen, useReducedMotion } from '../../lib/visibility.ts';
 import { HydroScene } from './HydroScene.tsx';
 import { LIVE_PREVIEW, type TwinPreview } from './waterFx.tsx';
+import type { PlannedLoop } from '../../lib/audio/mixPlan.ts';
 import { SolarScene } from './SolarScene.tsx';
 import { SubstationScene } from './SubstationScene.tsx';
 import { PumpingScene } from './PumpingScene.tsx';
@@ -98,6 +99,13 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   const [showAll, setShowAll] = useState(false);
   const [preview, setPreview] = useState<TwinPreview>(LIVE_PREVIEW);
   useEffect(() => setPreview(LIVE_PREVIEW), [kind]);
+  // Illustrative water ambience for the preview (waves on the solar twin, reservoir and spillways on the dam twin).
+  // The panel labels these previews visual-only; run state still drives every equipment loop.
+  useEffect(() => {
+    const m = getAudioManager();
+    m.setPreviewLoops(previewAmbience(kind, preview));
+    return () => m.setPreviewLoops([]);
+  }, [kind, preview]);
   const registry = useRef(new Map<string, THREE.Object3D>());
   const register = useCallback((code: string, obj: THREE.Object3D | null) => { if (obj) registry.current.set(code, obj); else registry.current.delete(code); }, []);
   const fly = useRef<FlyGoal | null>(null);
@@ -379,4 +387,21 @@ function formatObs(v: number, unit: string) {
   if (unit === 'fraction') return `${(v * 100).toFixed(1)} %`;
   if (unit === 'm3') return `${(v / 1e6).toFixed(2)} MCM`;
   return `${Number(v.toFixed(Math.abs(v) >= 100 ? 1 : 3))} ${unit.replace('m3', 'm³').replace('degC', '°C')}`;
+}
+
+const WAVE_LEVEL = { calm: 0.15, moderate: 0.45, rough: 1 } as const;
+/** Preview ambience: what the previewed water would sound like (illustrative; not run state). */
+function previewAmbience(kind: TwinKind, p: TwinPreview): PlannedLoop[] {
+  const out: PlannedLoop[] = [];
+  const add = (id: string, loopKind: PlannedLoop['kind'], level: number, phase: PlannedLoop['phase']) => out.push({ id, kind: loopKind, category: 'environment', level, phase });
+  if (kind === 'solar') {
+    add('waves', 'waves', WAVE_LEVEL[p.waves], 2);
+    if (p.level === 'high') add('reservoir', 'reservoir', 0.35, 1);
+  }
+  if (kind === 'hydro') {
+    if (p.level === 'high') { add('reservoir', 'reservoir', 0.6, 1); add('waves', 'waves', 0.3, 1); }
+    if (p.level === 'low') add('reservoir', 'reservoir', 0.18, 1);
+    if (p.spill) { add('spill', 'spill', 1, 1); add('river', 'river', 0.75, 1); }
+  }
+  return out;
 }

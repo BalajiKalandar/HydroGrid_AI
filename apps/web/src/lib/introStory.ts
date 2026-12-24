@@ -87,3 +87,11 @@ export function levels(t: number) {
     storm: (1 - smooth(runoff * 2)) * (t > 0 ? 1 : 0),
   };
 }
+
+/** Playback speed of the intro from the page URL (?introSpeed=2), 0.5–3, default 1. Picture and score share the clock. */
+export function introSpeed(): number {
+  try {
+    const v = Number(new URLSearchParams(window.location.search).get('introSpeed'));
+    return Number.isFinite(v) && v >= 0.5 && v <= 3 ? v : 1;
+  } catch { return 1; }
+}

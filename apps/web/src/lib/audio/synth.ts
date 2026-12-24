@@ -67,6 +67,23 @@ export function createLoop(ctx: AudioContext, kind: LoopKind, out: AudioNode, no
       set = l => ramp(lp.frequency, 1200 + l * 3200);
       break;
     }
+    case 'waves': {
+      // Wind-driven waves on open water: a low swell body, a breaking wash on each crest and fine lapping. The swell
+      // rate, depth and brightness rise with the sea state (level 0 calm … 1 rough).
+      const body = gain(0.4), lp = filt('lowpass', 500), wash = gain(0.02), bp = filt('bandpass', 2200, 0.6), lap = gain(0.05);
+      chain(src(noise.brown), lp, body, out);
+      chain(src(noise.pink), bp, wash, out);
+      chain(src(noise.white), filt('highpass', 4000), filt('lowpass', 9000), lap, out);
+      const swell = osc('sine', 0.16), depthBody = gain(0.25), depthWash = gain(0.02);
+      swell.connect(depthBody).connect(body.gain); swell.connect(depthWash).connect(wash.gain);
+      const chop = osc('sine', 1.3), depthLap = gain(0.02); chop.connect(depthLap).connect(lap.gain);
+      set = l => {
+        ramp(swell.frequency, 0.12 + l * 0.3); ramp(lp.frequency, 380 + l * 1100); ramp(body.gain, 0.3 + l * 0.45); ramp(depthBody.gain, 0.12 + l * 0.4);
+        ramp(wash.gain, 0.01 + l * 0.22); ramp(depthWash.gain, 0.01 + l * 0.22); ramp(bp.frequency, 1500 + l * 1800);
+        ramp(lap.gain, 0.03 + l * 0.05); ramp(chop.frequency, 0.9 + l * 1.6); ramp(depthLap.gain, 0.01 + l * 0.04);
+      };
+      break;
+    }
     case 'reservoir': {
       const g = gain(0.6);
       chain(src(noise.brown), filt('lowpass', 320), g, out); lfo(0.07, 0.35, g.gain);

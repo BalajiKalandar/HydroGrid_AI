@@ -9,7 +9,8 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
-import { CHAPTERS, cameraAt, chapterAt, clamp01, levels, progress, smooth, type ChapterId } from '../../lib/introStory.ts';
+import { CHAPTERS, cameraAt, chapterAt, clamp01, levels, progress, smooth, type ChapterId, introSpeed } from '../../lib/introStory.ts';
+const SPEED = introSpeed();
 
 type Clock = MutableRefObject<number>;
 const ClockCtx = createContext<Clock>({ current: 0 });
@@ -550,7 +551,7 @@ function World({ chapter, counts, particles, layer }: { chapter: number; counts:
 function Driver({ clock, playing, total, onChapter, onEnd }: { clock: Clock; playing: boolean; total: number; onChapter: (i: number) => void; onEnd: () => void }) {
   const last = useRef(-1), ended = useRef(false);
   useFrame((_, dt) => {
-    if (playing) clock.current = Math.min(total, clock.current + Math.min(dt, 0.05));
+    if (playing) clock.current = Math.min(total, clock.current + Math.min(dt, 0.05) * SPEED);
     const c = chapterAt(clock.current);
     if (c !== last.current) { last.current = c; onChapter(c); }
     if (clock.current >= total && !ended.current) { ended.current = true; onEnd(); }

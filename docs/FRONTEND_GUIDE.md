@@ -119,7 +119,10 @@ Notes on the checks:
   (`hydrogrid.gis.projectView.<projectId>`); the confirmation offers Reset. To keep tile loading light, the 3D camera
   is clamped between 250 m and max(25 km, 8 × the project radius). Low quality requests coarser tiles
   (`maximumScreenSpaceError` 4), and the tile cache holds 400 tiles (150 on Low). Switching 2D/3D no longer re-flies to
-  the selected asset; only a new selection does.
+  the selected asset; only a new selection does. From 2D, one click is enough: the scene-mode effect flies the pending
+  project view after `morphTo3D`, so the default fit no longer overrides it. A `ResizeObserver` resizes the Cesium
+  canvas whenever its container changes (maximise, fullscreen, side panels), because the render loop is
+  request-driven and would otherwise keep the old width.
 - **Map basemaps (U4 policy).** The default is local and offline: the project's engineering terrain and the Natural
   Earth II imagery bundled with CesiumJS. External providers (Esri imagery, hybrid, topographic, streets, terrain and gray canvases; EOX s2cloudless; OpenTopoMap; OSM; CARTO Dark Matter, Positron and Voyager) are
   opt-in: the user must accept a consent notice first, they are disabled in Offline mode, and each shows its own
@@ -146,6 +149,8 @@ Notes on the checks:
   - The first visit always plays it. Afterwards **Settings → Introduction → Play the 3D intro on every reload**
     (`prefs.introEveryLoad`, off by default) decides; *Replay intro now* is always available.
   - Reduced motion, no WebGL or a render error falls back to the 2D loop (`components/IntroLoop.tsx`).
+  - `?introSpeed=<0.5–3>` in the URL plays the 3D story faster or slower (default 1). It is meant for recorded
+    demos; the soundtrack keeps its own timing.
   - Hooks: `[data-intro="3d"]`, `[data-intro-chapter]`, `[data-intro-card]`, `[aria-label="Intro chapters"]`,
     `[data-setting="intro-every-load"]`.
 - **Intelligent Audio (A0–A7).** The rules are in [AUDIO_GUIDE.md](AUDIO_GUIDE.md) and the

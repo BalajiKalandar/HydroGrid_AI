@@ -80,6 +80,11 @@ measurements.
     - `components/AudioControls.tsx`;
     - `components/SpatialAudio.tsx` (R3F probe and anchors);
     - the GIS adapter in `GisMap.tsx`.
+- **Twin water previews:** while a 3D equipment twin shows a water preview (solar Calm / Moderate / Rough, hydro
+  High / Low / Spill), `EquipmentTwin.tsx` calls `AudioManager.setPreviewLoops()` with ambience that matches the
+  picture: the `waves` loop scaled by wave state, reservoir lapping, or spill plus river. These loops are illustrative,
+  not run data; they follow the normal mute, master volume and hidden-tab rules, and are cleared when the preview
+  closes. The solar twin keeps a wave loop while open (the array floats on water); hydro previews fall silent in Live.
 - **Events:** emit through `emitAudio` from `lib/audioEvents.ts`. Never play sound from a component. Notify only on confirmed results (API success), never on clicks.
 - **Tests:** `node --test src/lib/audio/audio.test.ts` (part of `pnpm test`).
 - **Diagnostics:** in dev, `globalThis.__hydrogridAudioManager.diagnostics()` returns context state, loop ids, transients, repeats, spatial owner and speech busy. It contains no text content.

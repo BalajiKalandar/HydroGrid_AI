@@ -186,7 +186,11 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
     void v.dataSources.add(tools);
     toolSource.current = tools;
     viewer.current = v;
-    return () => { cancelAnimationFrame(frame); handler.destroy(); v.destroy(); viewer.current = null; toolSource.current = null; };
+    // Maximize / fullscreen / window resize: re-measure the canvas at once. Cesium otherwise re-measures only inside its
+    // render loop, which is paused while the map is considered off-screen, leaving the old width and an empty band.
+    const ro = new ResizeObserver(() => { if (!v.isDestroyed()) { v.resize(); v.scene.requestRender(); } });
+    ro.observe(container.current!);
+    return () => { ro.disconnect(); cancelAnimationFrame(frame); handler.destroy(); v.destroy(); viewer.current = null; toolSource.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -297,8 +301,8 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
       links.current.push({ entity, source, target, type: c.connection_type, positions, lengthKm });
     }
     clampZoom(v, view);
-    if (pendingProjectView.current && view === '3d') { pendingProjectView.current = false; flyProjectView(v, readView(viewKey), 0); }
-    else fit(v, view);
+    // A pending project view is flown by the scene-mode effect after the morph, so it is not overridden here.
+    if (!(pendingProjectView.current && view === '3d')) fit(v, view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [features, graph.data, view, exaggeration, byCode, codeById, reliefBase]);
 
@@ -361,7 +365,12 @@ export function GisMap({ features, step, selectedId, onSelect, alarms = [], heig
     const v = viewer.current;
     if (!v) return;
     setHover(undefined);
-    if (view === '3d' && v.scene.mode !== Cesium.SceneMode.SCENE3D) { v.scene.morphTo3D(0); fit(v, '3d'); }
+    if (view === '3d') {
+      const morph = v.scene.mode !== Cesium.SceneMode.SCENE3D;
+      if (morph) v.scene.morphTo3D(0);
+      if (pendingProjectView.current) { pendingProjectView.current = false; flyProjectView(v, readView(viewKey), 0); }
+      else if (morph) fit(v, '3d');
+    }
     if (view === '2d' && v.scene.mode !== Cesium.SceneMode.SCENE2D) { v.scene.morphTo2D(0); fit(v, '2d'); }
   }, [view]);
 

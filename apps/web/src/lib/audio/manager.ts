@@ -39,6 +39,8 @@ export class AudioManager implements AudioSink {
   private bus = new Map<AudioCategory, GainNode>();
   private noise: NoiseBank | null = null;
   private loops = new Map<string, Loop>();
+  /** Illustrative ambience for a twin's visual water preview (owner-initiated, labelled; never run state). */
+  private previewLoops: PlannedLoop[] = [];
   private transients = new Set<Transient>();
   private lastTone = new Map<string, number>();
   private repeats = new Map<string, { alarm: AlarmRef; count: number }>();
@@ -174,7 +176,7 @@ export class AudioManager implements AudioSink {
   // ---------------------------------------------------------------- continuous loops
   private refreshLoops() {
     if (!this.enabled || !this.ctx || !this.noise) return;
-    const plan = planLoops(this.snapshot, { screen: this.screen, playing: this.playing, visible: !this.hidden });
+    const plan = [...planLoops(this.snapshot, { screen: this.screen, playing: this.playing, visible: !this.hidden }), ...(this.hidden ? [] : this.previewLoops)];
     const want = new Map(plan.map(l => [l.id, l]));
     for (const id of [...this.loops.keys()]) if (!want.has(id)) this.stopLoop(id, 1.2);
     for (const l of plan) {
@@ -231,6 +233,12 @@ export class AudioManager implements AudioSink {
     schedule();
   }
   private stopThunder() { if (this.thunderTimer !== null) { clearTimeout(this.thunderTimer); this.thunderTimer = null; } }
+
+  /** Twin water preview ambience (waves, reservoir, spill). Plays while visible, independent of the timeline. */
+  setPreviewLoops(loops: PlannedLoop[]) {
+    this.previewLoops = loops.map(l => ({ ...l, id: `preview:${l.id}` }));
+    this.refreshLoops();
+  }
 
   // ---------------------------------------------------------------- spatial
   /** GIS / 3D adapters publish per-asset pan and gain (throttled by the caller). Last fresh visible owner wins. */
