@@ -29,10 +29,11 @@ export interface SiteBlockProps {
 }
 
 type CamPreset = 'iso' | 'top' | 'front' | 'side';
-/** HydroGrid "survey model" look: pale clay relief with contour lines, graphite cut faces, indigo cut line. */
-const RELIEF = ['#7d868e', '#979ea3', '#b0b3b0', '#c7c6bd', '#dbd8cd', '#ece9e0'];
-const CUT_TOP = new THREE.Color('#353b45'), CUT_BOTTOM = new THREE.Color('#101215');
-const CUT_LINE = '#8ea2ff';
+/** Natural landscape look (illustrative, not land-cover data): green valley floor → grassland → dry upland → rock,
+ *  rock on steep slopes, soil strata on the cut faces. */
+const RELIEF = ['#3a6a2b', '#457a32', '#538639', '#638c3f', '#748f47', '#86904f'];
+const STRATA = ['#4a6b2c', '#5b4330', '#76573a', '#8b7a62', '#6b625a', '#47423e'].map(c => new THREE.Color(c));
+const CUT_LINE = '#d6e4c3';
 
 export default function SiteBlock(props: SiteBlockProps) {
   const { features, step, terrain, height = 600 } = props;
@@ -210,9 +211,9 @@ function Scene(p: SceneProps) {
       <fog attach="fog" args={[isDay ? '#1c2026' : '#07080b', span * 1.3, span * Math.max(1.6, 4.2 - Math.min(2.4, (p.step?.rainfall_mm ?? 0) * 0.35))]} />
       <OrbitControls ref={controls} makeDefault enableDamping maxPolarAngle={Math.PI * 0.49} minDistance={span * 0.15} maxDistance={span * 4} />
       <FocusFly p={p} controls={controls} />
-      <ambientLight intensity={isDay ? 0.55 : 0.12} color={isDay ? '#dbeafe' : '#334a7a'} />
-      <hemisphereLight args={[isDay ? '#bfe3ff' : '#1b2a4a', '#3b2a1a', isDay ? 0.55 : 0.15]} />
-      <directionalLight position={isDay ? sunPos : [span * -0.6, span, span * 0.4]} intensity={isDay ? 1.9 * Math.max(0.25, sunAngle.elevation) + 0.4 : 0.25} color={isDay ? (sunAngle.elevation < 0.3 ? '#ffc58a' : '#fff6e5') : '#8aa4ff'}
+      <ambientLight intensity={isDay ? 0.55 : 0.5} color={isDay ? '#e8f0ff' : '#8090b4'} />
+      <hemisphereLight args={[isDay ? '#cfe8ff' : '#3a4a6e', '#4a3a26', isDay ? 0.6 : 0.3]} />
+      <directionalLight position={isDay ? sunPos : [span * -0.6, span, span * 0.4]} intensity={isDay ? 1.9 * Math.max(0.25, sunAngle.elevation) + 0.4 : 0.7} color={isDay ? (sunAngle.elevation < 0.3 ? '#ffc58a' : '#fff6e5') : '#a9b8e0'}
         castShadow={p.shadows} shadow-bias={-0.0004} shadow-normalBias={0.04} shadow-mapSize={[2048, 2048]} shadow-camera-left={-span} shadow-camera-right={span} shadow-camera-top={span} shadow-camera-bottom={-span} shadow-camera-far={span * 4} />
       <Terrain {...q} />
       <Water {...q} />
@@ -241,7 +242,7 @@ function Terrain({ frame, sample, underground, labels }: SceneProps) {
       const t = Math.min(0.999, Math.max(0, (z - sample.minM) / span)) * (ramp.length - 1);
       const i = Math.floor(t);
       c.copy(ramp[i]).lerp(ramp[i + 1], t - i);
-      if (!sample.valid[k]) c.set('#3a4652');
+      if (!sample.valid[k]) c.set('#6b6358');
       colors.set([c.r, c.g, c.b], k * 3);
     }
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -255,7 +256,7 @@ function Terrain({ frame, sample, underground, labels }: SceneProps) {
         const top = toY(frame, sample.heights[idx(t)]);
         const [x, zz] = xz(t);
         const levels = [top, top - 0.35, top - 1.2, (top + bottom) / 2, bottom + 1.2, bottom];
-        levels.forEach((y, l) => { verts.push(x, y, zz); tmp.copy(CUT_TOP).lerp(CUT_BOTTOM, l / (levels.length - 1)); cols.push(tmp.r, tmp.g, tmp.b); });
+        levels.forEach((y, l) => { verts.push(x, y, zz); tmp.copy(STRATA[l]); cols.push(tmp.r, tmp.g, tmp.b); });
       }
       const L = 6;
       for (let t = 0; t < n - 1; t++) for (let l = 0; l < L - 1; l++) {
@@ -292,15 +293,25 @@ function Terrain({ frame, sample, underground, labels }: SceneProps) {
   }, [frame, sample]);
   const contours = useCallback((shader: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }) => {
     shader.uniforms.uHgInterval = { value: interval.units };
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHgY;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHgY = position.y;');
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHgY;\nuniform float uHgInterval;')
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHgY;\nvarying vec3 vHgP;\nvarying float vHgUp;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHgY = position.y;\nvHgP = position;\nvHgUp = normal.y;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+        varying float vHgY;\nvarying vec3 vHgP;\nvarying float vHgUp;\nuniform float uHgInterval;
+        float hgHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float hgNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hgHash(i), hgHash(i + vec2(1, 0)), f.x), mix(hgHash(i + vec2(0, 1)), hgHash(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // Vegetation mottle and bare rock on steep slopes (illustrative surface, not land-cover data).
+        float hgN = hgNoise(vHgP.xz * 0.9) * 0.6 + hgNoise(vHgP.xz * 4.0) * 0.4;
+        diffuseColor.rgb *= 0.82 + hgN * 0.32;
+        float hgSteep = smoothstep(0.55, 0.82, 1.0 - clamp(vHgUp, 0.0, 1.0));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.42, 0.38) * (0.85 + hgN * 0.3), hgSteep);`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         float hgC = vHgY / uHgInterval;
         float hgW = fwidth(hgC);
         float hgMinor = 1.0 - smoothstep(0.0, hgW * 1.1, abs(fract(hgC - 0.5) - 0.5));
         float hgMajor = 1.0 - smoothstep(0.0, hgW * 1.6, abs(fract(hgC / 5.0 - 0.5) - 0.5) * 5.0);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.20, 0.23, 0.30), clamp(hgMinor * 0.35 + hgMajor * 0.55, 0.0, 0.7));`);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.55, clamp(hgMinor * 0.22 + hgMajor * 0.4, 0.0, 0.5));`);
   }, [interval.units]);
   const W = frame.width / 2, D = frame.depth / 2, bottom = -frame.slabDepth;
   return (
@@ -310,8 +321,8 @@ function Terrain({ frame, sample, underground, labels }: SceneProps) {
           vertexColors roughness={0.92} metalness={0} transparent={underground} opacity={underground ? 0.28 : 1} depthWrite={!underground} side={THREE.DoubleSide} />
       </mesh>
       {walls.map((w, i) => <mesh key={i} geometry={w}><meshStandardMaterial vertexColors roughness={1} side={THREE.DoubleSide} transparent={underground} opacity={underground ? 0.35 : 1} /></mesh>)}
-      <mesh position={[0, bottom - 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[frame.width, frame.depth]} /><meshStandardMaterial color="#0e1013" side={THREE.DoubleSide} /></mesh>
-      <Line points={rim} color={CUT_LINE} lineWidth={1.4} transparent opacity={0.85} />
+      <mesh position={[0, bottom - 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[frame.width, frame.depth]} /><meshStandardMaterial color="#2f2a26" side={THREE.DoubleSide} /></mesh>
+      <Line points={rim} color={CUT_LINE} lineWidth={1.2} transparent opacity={0.45} />
       <Line points={[[-W, bottom, -D], [W, bottom, -D], [W, bottom, D], [-W, bottom, D], [-W, bottom, -D]]} color={CUT_LINE} lineWidth={1} transparent opacity={0.3} />
       {/* Blueprint floor: a measured grid under the model (one cell = 1 km). */}
       <gridHelper args={[Math.ceil(Math.max(frame.width, frame.depth) * 2.4 / 10) * 10, Math.ceil(Math.max(frame.width, frame.depth) * 2.4 / 10), '#3a4352', '#1d2129']} position={[0, bottom - 0.4, 0]} />
