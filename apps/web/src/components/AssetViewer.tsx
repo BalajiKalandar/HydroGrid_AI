@@ -72,7 +72,7 @@ export default function AssetViewer({ asset, neighbours, step, sourceIds, onSele
           <button className={tool(light !== 'studio')} onClick={() => setLight(light === 'studio' ? 'day' : light === 'day' ? 'night' : 'studio')} aria-label={`Lighting: ${light}`} title={`Lighting preset: ${light}`}><Lightbulb size={14} /></button>
           <button className={tool(measure)} onClick={() => setMeasure(!measure)} aria-pressed={measure} aria-label="Measure distance" title="Measure: click two points on the ground"><Ruler size={14} /></button>
           <button className={tool(false)} onClick={snapshot} aria-label="Screenshot" title="Save a PNG of this view"><Camera size={14} /></button>
-          <button className={tool(false)} onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void wrap.current?.requestFullscreen())} aria-label="Fullscreen" title="Fullscreen"><Maximize size={14} /></button>
+          <button className={tool(false)} onClick={() => (document.fullscreenElement === wrap.current ? void document.exitFullscreen() : void wrap.current?.requestFullscreen())} aria-label="Fullscreen" title="Fullscreen"><Maximize size={14} /></button>
         </div>
       </div>
       {list && <ComponentList title="Asset viewer" testId="asset" className="left-3 top-3" selected={asset.id} hovered={hoverId} onHover={setHover}

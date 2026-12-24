@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, ExternalLink, Maximize2, Minus, Plus, X, FileText, FileVideo, Film, FolderOpen, Globe2, Image as ImageIcon, RefreshCw, type LucideIcon } from 'lucide-react';
 import { presentationUrl, usePresentationFiles, type PresentationFile } from '../api.ts';
-import { Badge, Button, Card, Empty, PageHeader, Skeleton } from '../components/ui.tsx';
+import { Badge, Button, Card, Empty, PageHeader, Segmented, Skeleton } from '../components/ui.tsx';
+
+const LiveWall = lazy(() => import('./LiveWall.tsx').then(m => ({ default: m.LiveWall })));
+type View = 'files' | 'wall';
+const VIEW_KEY = 'hydrogrid.presentationView';
 
 /**
  * Presentation Files (Project Studio): poster, SRS, recorded demo and any other presentation material.
@@ -91,20 +95,25 @@ function ImageViewer({ f, onClose }: { f: PresentationFile; onClose: () => void 
 export function PresentationFiles() {
   const q = usePresentationFiles();
   const [viewing, setViewing] = useState<PresentationFile>();
+  const [view, setView] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'wall' ? 'wall' : 'files'));
+  const choose = (v: View) => { setView(v); localStorage.setItem(VIEW_KEY, v); };
   const files = [...(q.data?.files ?? [])].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.name.localeCompare(b.name));
   return (
     <div className="space-y-4">
-      <PageHeader title="Presentation Files" eyebrow="Project Studio">
-        <Button variant="outline" onClick={() => void q.refetch()} disabled={q.isFetching}><RefreshCw size={14} className={q.isFetching ? 'animate-spin' : ''} aria-hidden />Refresh</Button>
+      <PageHeader title={view === 'wall' ? 'Live wall' : 'Presentation Files'} eyebrow="Project Studio · Presentation">
+        <div className="w-64"><Segmented label="Presentation view" value={view} onChange={choose}
+          options={[{ id: 'files', label: 'Files', hint: 'Poster, SRS, recorded demo' }, { id: 'wall', label: 'Live wall', hint: 'Four live 3D views on one screen' }]} /></div>
+        {view === 'files' && <Button variant="outline" onClick={() => void q.refetch()} disabled={q.isFetching}><RefreshCw size={14} className={q.isFetching ? 'animate-spin' : ''} aria-hidden />Refresh</Button>}
       </PageHeader>
-      <Card icon={FolderOpen} title="Poster, SRS, recorded demo and other presentation material"
+      {view === 'wall' && <Suspense fallback={<Skeleton className="h-[70vh]" />}><LiveWall /></Suspense>}
+      {view === 'files' && <Card icon={FolderOpen} title="Poster, SRS, recorded demo and other presentation material"
         subtitle="View in the browser or download. To add a file, copy it into the project's demo_output folder and press Refresh: PNG, JPG, WebP, WebM, MP4, PDF, HTML, Markdown, text, Word, PowerPoint or Excel.">
         {q.isLoading && <Skeleton className="h-56" />}
         {q.isError && <Empty icon={Film}>The presentation list could not be loaded. Check that the API is running.</Empty>}
         {q.data && !q.data.enabled && <Empty icon={FolderOpen}>No presentation folder is mounted on the API (PRESENTATION_DIR).</Empty>}
         {q.data?.enabled && !files.length && <Empty icon={FolderOpen}>No presentation files yet. Copy files into demo_output and press Refresh.</Empty>}
         {files.length > 0 && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{files.map(f => <FileCard key={f.name} f={f} onView={setViewing} />)}</div>}
-      </Card>
+      </Card>}
       {viewing && createPortal(<ImageViewer f={viewing} onClose={() => setViewing(undefined)} />, document.body)}
     </div>
   );

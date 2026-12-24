@@ -217,3 +217,9 @@ caps it at the continuous limit (same question as R8).
 - **Presentation Files (Project Studio).** `screens/PresentationFiles.tsx`, nav id `presentation`. Lists `/api/presentation`
   (poster, SRS, recorded demo, speaker script and other material in the git-ignored `demo_output/` folder): videos play
   inline, images preview, every file has View and Download. Read-only; add files by copying them into the folder.
+- **Live wall (Presentation → Live wall).** `screens/LiveWall.tsx`: dam and hydropower, floating solar, pooling substation
+  and Asset Explorer in a 2 × 2 grid sized to the screen, all on the shared run timeline. Global Play/Pause all, Restart,
+  1×/2×/4×, Loop (restarts at hour 1) and Freeze/Resume all; per quadrant Freeze (pins that view, its alarms and side panel
+  to its hour via the twin's `hour` prop) and Fullscreen (presses the view's own fullscreen). "Fullscreen wall" puts all
+  four on the whole screen. Twins run `compact` there (3D only; their own fullscreen adds previews, panel and load strip).
+  Twin and Asset Viewer fullscreen toggles now check their own element, so they nest inside the wall's fullscreen.

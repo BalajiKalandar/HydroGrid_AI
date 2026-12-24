@@ -83,8 +83,10 @@ function Studio() {
  * shown comes from the selected engine step, registry ratings, simulated sensor observations or detector
  * alarms. Clicking a component selects that registry asset on every screen; double-clicking flies to it.
  */
-export default function EquipmentTwin({ kind, step, height = 420, panel = true }: { kind: TwinKind; step: Step; height?: number; panel?: boolean }) {
-  const { assetId, setAsset, runId, step: hour } = useApp();
+export default function EquipmentTwin({ kind, step, height = 420, panel = true, hour: pinned, compact = false }: { kind: TwinKind; step: Step; height?: number; panel?: boolean; hour?: number; compact?: boolean }) {
+  const { assetId, setAsset, runId, step: liveHour } = useApp();
+  // `hour` pins alarms and the side panel to the same hour as `step` (a frozen view); default follows playback.
+  const hour = pinned ?? liveHour;
   const assets = useAssets();
   const anomalies = useAnomalies(runId);
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
@@ -157,7 +159,7 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
   // Arrow keys pan the view while the canvas has focus.
   useEffect(() => { const c = controls.current; if (c && frame.current) c.listenToKeyEvents(frame.current); return () => c?.stopListenToKeyEvents(); }, []);
 
-  const toggleFull = () => (document.fullscreenElement ? void document.exitFullscreen() : void wrap.current?.requestFullscreen?.().catch(() => setNote('Fullscreen is not available in this browser.')));
+  const toggleFull = () => (document.fullscreenElement === wrap.current ? void document.exitFullscreen() : void wrap.current?.requestFullscreen?.().catch(() => setNote('Fullscreen is not available in this browser.')));
   const reset = () => goTo('iso');
   const listen = async () => {
     const m = getAudioManager();
@@ -263,16 +265,16 @@ export default function EquipmentTwin({ kind, step, height = 420, panel = true }
           {list && <ComponentList title={TWIN_TITLE[kind]} testId={kind} selected={selectedCode} hovered={hovered} onHover={setHovered} onPick={goToComponent}
             showAll={showAll} onShowAll={setShowAll}
             items={codes.map(code => ({ id: code, name: byCode.get(code)?.properties.name ?? code, tag: ids[code] ?? code.split('-').pop()!, alarm: alarms.has(code) }))} />}
-          {(kind === 'hydro' || kind === 'solar') && <WaterPreview kind={kind} value={preview} onChange={changePreview} />}
+          {(kind === 'hydro' || kind === 'solar') && (!compact || full) && <WaterPreview kind={kind} value={preview} onChange={changePreview} />}
           {note && <div className="pointer-events-none absolute left-1/2 top-12 max-w-[80%] -translate-x-1/2 rounded-md border border-line-strong bg-panel/95 px-3 py-1.5 text-[11px] text-ink-2 shadow-lg" role="status">{note}</div>}
-          <div className="pointer-events-none absolute bottom-2 left-2 right-2 text-[10px] text-ink-3">
+          <div className={`pointer-events-none absolute bottom-2 left-2 right-2 text-[10px] text-ink-3 ${compact && !full ? 'hidden' : ''}`}>
             Representative geometry, not to scale · drag to orbit, right-drag or arrows to pan, scroll to zoom toward the cursor · click selects, double-click flies to a component · speeds follow load / flow fraction of the registry rating (visual cue)
             {hovered && <span className="ml-2 font-mono text-accent">{ids[hovered] ?? hovered}</span>}
           </div>
         </div>
-        {(panel || full) && <div className={full ? 'min-h-0 overflow-y-auto' : ''}><TwinPanel kind={kind} step={step} focus={focus} /></div>}
+        {(panel || full) && <div className={full ? 'min-h-0 overflow-y-auto' : ''}><TwinPanel kind={kind} step={step} focus={focus} hour={hour} /></div>}
       </div>
-      <LoadStrip kind={kind} design={design} />
+      {(!compact || full) && <LoadStrip kind={kind} design={design} />}
     </div>
   );
 }
@@ -313,9 +315,9 @@ function WaterPreview({ kind, value, onChange }: { kind: 'hydro' | 'solar'; valu
   );
 }
 
-function TwinPanel({ kind, step, focus }: { kind: TwinKind; step: Step; focus: string }) {
+function TwinPanel({ kind, step, focus, hour }: { kind: TwinKind; step: Step; focus: string; hour: number }) {
   const sourceIds = useSourceIds();
-  const { runId, step: hour } = useApp();
+  const { runId } = useApp();
   const assets = useAssets();
   const anomalies = useAnomalies(runId);
   const readings = useObservations(runId, { asset_code: focus, step: hour });
