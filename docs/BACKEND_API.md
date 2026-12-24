@@ -451,3 +451,13 @@ Keep the frontend's independent stack until integration; no implicit repointing 
   - Asset codes keep `HG001-P{phase}-{SLOT}`, which is engine-internal; see ADR 0013.
 - **Unchanged.** `POST /api/runs` and `POST /api/comparisons` still run HG-001 synchronously. Other projects run through
   jobs.
+
+## Presentation files (2026-12-24)
+
+- `GET /api/presentation` → `{enabled, files: [{name, kind, content_type, size_bytes, modified_utc}]}`. Lists the files
+  directly inside `PRESENTATION_DIR` (compose: `./demo_output` mounted read-only at `/workspace/demo_output`; the folder is
+  git-ignored). Only these extensions are listed: png, jpg, jpeg, webp, webm, mp4, pdf, html, md, txt, docx, pptx, xlsx.
+  Hidden files, subfolders and names outside `^[\w ().-]{1,200}$` are skipped.
+- `GET /api/presentation/files/:name[?download=1]` serves a listed file inline (or as an attachment) with `nosniff` and
+  HTTP range support (video seeking). HTML is served with a `sandbox` CSP. Any other name returns 404. No write route:
+  files are added by copying them into the folder. Viewer role when authentication is on (`?access_token=` accepted).

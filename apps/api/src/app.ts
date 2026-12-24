@@ -16,11 +16,13 @@ import { ensureKnowledgeIndex, reindexKnowledge } from "./services/knowledge.js"
 import { getChunk, listDocuments, searchKnowledge, UNTRUSTED_NOTE } from "./repositories/knowledge.js";
 import { conversationContext, getConversation, saveTurn } from "./repositories/assistant.js";
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import { BUILTIN_PROJECT, MAX_PROJECT_UPLOAD, ProjectError, approveAssumptions, archiveProject, createProject, deleteProject, datasetPreview, deleteDataset,
   duplicateProject, freezeVersion, getProject, getVersion, ingestFile, listProjects, revokeAssumption, scopedIntelligence, sourceIds, validateProject, versionCase,
   versionScenarios } from "./services/projects.js";
 import { cancelJob, createJob, getJob, listJobs, rerunJob } from "./services/jobs.js";
 import { reportCsv, reportHtml, versionReport } from "./services/reports.js";
+import { findPresentation, listPresentation } from "./services/presentation.js";
 import { HydroflowUnavailable, HydroflowUpstream, registerHydroflowRoutes } from "./services/hydroflow.js";
 import { changePassword, createUser, deleteUser, setRole, issueToken, listUsers, login, ROLES, verifyToken, type Principal, type Role } from "./services/auth.js";
 
@@ -138,6 +140,18 @@ export function createApp(deps: Deps, options: AppOptions = { allowDemoReset: fa
     if (!deps.uploads) throw new Unavailable("Object storage is not configured");
     res.set({ "content-type": u.content_type, "content-disposition": `attachment; filename="${u.filename.replace(/"/g, "")}"`,
       "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'" }).send(await deps.uploads.get(u.object_key));
+  }));
+  // Presentation files (poster, SRS, recorded demo): read-only from the local presentation folder.
+  app.get("/api/presentation", route(async (_req, res) => { res.json(await listPresentation()); }));
+  app.get("/api/presentation/files/:name", route(async (req, res) => {
+    const f = await findPresentation(String(req.params.name));
+    if (!f) throw new NotFound("Presentation file not found");
+    const name = path.basename(f.full).replace(/"/g, "");
+    const headers: Record<string, string> = { "x-content-type-options": "nosniff", "content-type": f.type,
+      "content-disposition": `${req.query.download === "1" ? "attachment" : "inline"}; filename="${name}"` };
+    if (f.kind === "page") headers["content-security-policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:";
+    res.set(headers);
+    await new Promise<void>((resolve, reject) => res.sendFile(f.full, { dotfiles: "deny", headers }, e => (e && !res.headersSent ? reject(e) : resolve())));
   }));
   // Any signed-in user may change their own password (POST is allowed for viewers on this route only).
   app.post("/api/auth/password", route(async (req, res) => {

@@ -39,7 +39,12 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:-}
       AUTH_BOOTSTRAP_USER: ${AUTH_BOOTSTRAP_USER:-}
       AUTH_BOOTSTRAP_PASSWORD: ${AUTH_BOOTSTRAP_PASSWORD:-}
+      # Presentation files (poster, SRS, recorded demo) listed and served read-only by /api/presentation.
+      PRESENTATION_DIR: /workspace/demo_output
     ports: ["127.0.0.1:3001:3001"]
+    volumes:
+      # Git-ignored local folder; drop presentation files here. Mounted read-only.
+      - ./demo_output:/workspace/demo_output:ro
     depends_on:
       db:
         condition: service_healthy

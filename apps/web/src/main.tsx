@@ -5,7 +5,7 @@ import { FpsMeter } from './components/FpsMeter.tsx';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LogoMark } from './components/Logo.tsx';
-import { Bot, Box, ChevronDown, ChevronsLeft, ChevronsRight, Droplets, FolderKanban, Globe, LifeBuoy, ListChecks, Network, Scale, Settings2, ShieldCheck, Upload, Waves, Zap, type LucideIcon } from 'lucide-react';
+import { Bot, Box, ChevronDown, ChevronsLeft, ChevronsRight, Droplets, FolderKanban, Globe, LifeBuoy, ListChecks, Network, Presentation, Scale, Settings2, ShieldCheck, Upload, Waves, Zap, type LucideIcon } from 'lucide-react';
 import './style.css';
 import { useApp, type ScreenId } from './store.ts';
 import { useAcknowledgements, useAnomalies, useSteps } from './api.ts';
@@ -38,6 +38,7 @@ const Workspace = screen(studio, 'DataWorkspace');
 const Validation = screen(studio, 'DataValidation');
 const Twin = screen(studio, 'TwinConfiguration');
 const Jobs = screen(studio, 'Jobs');
+const PresentationFilesView = screen(() => import('./screens/PresentationFiles.tsx'), 'PresentationFiles');
 
 type LazyScreen = ReturnType<typeof screen>;
 interface ScreenDef extends NavScreen { view: LazyScreen; studio?: boolean }
@@ -49,6 +50,7 @@ const STUDIO: ScreenDef[] = [
   { id: 'validation', label: 'Data Validation', caption: 'Six layers · assumptions', icon: ShieldCheck, view: Validation, studio: true },
   { id: 'twin', label: 'Twin Configuration', caption: 'Versions · assets', icon: Settings2, view: Twin, studio: true },
   { id: 'jobs', label: 'Simulation Jobs', caption: 'Queue · logs · cancel', icon: ListChecks, view: Jobs, studio: true },
+  { id: 'presentation', label: 'Presentation Files', caption: 'Poster · SRS · demo video', icon: Presentation, view: PresentationFilesView, studio: true },
 ];
 const MAIN: ScreenDef[] = [
   { id: 'overview', label: 'Overview', caption: 'Integrated digital twin', icon: Globe, view: Overview },

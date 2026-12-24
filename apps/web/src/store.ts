@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 export type ScreenId = 'overview' | 'watershed' | 'generation' | 'electrical' | 'water' | 'explorer' | 'operations' | 'ai'
-  | 'projects' | 'workspace' | 'validation' | 'twin' | 'jobs';
+  | 'projects' | 'workspace' | 'validation' | 'twin' | 'jobs' | 'presentation';
 
 /** Built-in HG-001 project and its single version (migration 0010). */
 export const BUILTIN_PROJECT = '6f1c9d2e-0001-5000-8000-000000000001';

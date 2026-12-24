@@ -213,3 +213,7 @@ Notes on the checks:
 
 Also visible in the UI and worth knowing: SCN-008 shows TRF002 above 100 % in the AC check while the dispatch ledger
 caps it at the continuous limit (same question as R8).
+
+- **Presentation Files (Project Studio).** `screens/PresentationFiles.tsx`, nav id `presentation`. Lists `/api/presentation`
+  (poster, SRS, recorded demo, speaker script and other material in the git-ignored `demo_output/` folder): videos play
+  inline, images preview, every file has View and Download. Read-only; add files by copying them into the folder.

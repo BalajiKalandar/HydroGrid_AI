@@ -139,6 +139,11 @@ export const imageUrl = (contentUrl: string) => {
   const token = getSession()?.token;  // <img> cannot send headers; GET routes accept access_token
   return `${BASE}${contentUrl}${token ? `${contentUrl.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}` : ''}`;
 };
+export type PresentationFile = { name: string; kind: 'image' | 'video' | 'pdf' | 'page' | 'document'; content_type: string; size_bytes: number; modified_utc: string };
+export const usePresentationFiles = () => useQuery({ queryKey: ['presentation'], staleTime: 30_000,
+  queryFn: () => api<{ enabled: boolean; files: PresentationFile[] }>('/api/presentation') });
+/** View or download URL of a presentation file (token in the query: video, img and links cannot send headers). */
+export const presentationUrl = (name: string, download = false) => imageUrl(`/api/presentation/files/${encodeURIComponent(name)}${download ? '?download=1' : ''}`);
 export type UploadItem = { upload_id: string; filename: string; kind: string; content_type: string; size_bytes: number; sha256: string;
   summary: Record<string, unknown>; provenance: 'uploaded_unverified'; uploaded_by: string; created_at: string; indexed_chunks?: number };
 export type UploadHit = { upload_id: string; filename: string; kind: string; ordinal: number; body: string; score: number };
