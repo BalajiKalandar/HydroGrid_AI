@@ -4,7 +4,8 @@ import { Line, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@rea
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { Label3D, LabelLayerProvider, LabelOverlay, LabelProjector } from './Labels3D.tsx';
-import { Boxes, Eye, Layers3, ListTree, Moon, Rotate3d, ScanLine, Square, Sun, Tag, TreePine } from 'lucide-react';
+import { Boxes, Eye, Layers3, ListTree, LocateFixed, Moon, Rotate3d, ScanLine, Square, Sun, Tag, TreePine } from 'lucide-react';
+import { SiteFlora } from './SiteFlora.tsx';
 import { ComponentList } from './ComponentList.tsx';
 import type { AssetFeature, Step } from '../lib/types.ts';
 import type { VersionTerrain } from '../lib/terrain.ts';
@@ -31,8 +32,8 @@ export interface SiteBlockProps {
 type CamPreset = 'iso' | 'top' | 'front' | 'side';
 /** Natural landscape look (illustrative, not land-cover data): green valley floor → grassland → dry upland → rock,
  *  rock on steep slopes, soil strata on the cut faces. */
-const RELIEF = ['#3a6a2b', '#457a32', '#538639', '#638c3f', '#748f47', '#86904f'];
-const STRATA = ['#4a6b2c', '#5b4330', '#76573a', '#8b7a62', '#6b625a', '#47423e'].map(c => new THREE.Color(c));
+const RELIEF = ['#4c8a32', '#57963a', '#62a040', '#6fa545', '#80a84c', '#91a956'];
+const STRATA = ['#5a8a34', '#6e4f33', '#8a6440', '#9a7a55', '#7a6650', '#55473a'].map(c => new THREE.Color(c));
 const CUT_LINE = '#d6e4c3';
 
 export default function SiteBlock(props: SiteBlockProps) {
@@ -47,7 +48,8 @@ export default function SiteBlock(props: SiteBlockProps) {
   const [underground, setUnderground] = useState(false);
   const [exploded, setExploded] = useState(false);
   const [labels, setLabels] = useState(true);
-  const [trees, setTrees] = useState(false);
+  const [trees, setTrees] = useState(true);
+  const [projectView, setProjectView] = useState(0);
   const [night, setNight] = useState<'sim' | 'day' | 'night'>('sim');
   const [list, setList] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -83,7 +85,7 @@ export default function SiteBlock(props: SiteBlockProps) {
           : <PerspectiveCamera makeDefault fov={36} near={0.5} far={span * 12} position={[span * 0.9, span * 0.7, span * 0.95]} />}
         <SpatialAudio owner="site" refDistance={span * 0.35} maxDistance={span * 4}>
           <Scene {...props} frame={frame} sample={sample} reservoirs={reservoirs} isDay={isDay} sunAngle={sun} clip={clip} underground={underground}
-            exploded={exploded} labels={labels} trees={trees} particles={budget.particles} reduced={reduced} preset={preset} shadows={budget.shadows}
+            exploded={exploded} labels={labels} trees={trees} particles={budget.particles} reduced={reduced} preset={preset} shadows={budget.shadows} projectView={projectView}
             hoverId={hoverId} setHover={setHover} showAll={list && showAll} focus={focus} />
         </SpatialAudio>
         {budget.bloom && !reduced && <EffectComposer multisampling={0}><Bloom intensity={isDay ? 0.35 : 0.9} luminanceThreshold={0.72} mipmapBlur /></EffectComposer>}
@@ -99,6 +101,8 @@ export default function SiteBlock(props: SiteBlockProps) {
             <button key={p} className={`${tool(preset === p)} w-auto px-2 text-[11px] font-medium capitalize`} onClick={() => setPreset(p)} aria-pressed={preset === p} title={`${p} view`}>{p === 'iso' ? 'Iso' : p}</button>
           ))}
           <button className={tool(ortho)} onClick={() => setOrtho(!ortho)} aria-pressed={ortho} aria-label="Orthographic camera" title="Orthographic / perspective"><Square size={14} /></button>
+          <button className={`${tool(false)} border-accent text-accent`} onClick={() => setProjectView(n => n + 1)} aria-label="Project view" data-project-view
+            title="Project view: frame the whole project site (reservoirs, plants, substation and supply)"><LocateFixed size={15} /></button>
         </div>
         <div className="flex gap-1.5">
           <button className={tool(underground)} onClick={() => setUnderground(!underground)} aria-pressed={underground} aria-label="Underground utility view" title="Underground: translucent terrain, buried pipelines"><Eye size={14} /></button>
@@ -133,6 +137,8 @@ export default function SiteBlock(props: SiteBlockProps) {
 interface SceneProps extends SiteBlockProps {
   frame: SiteFrame; sample: TerrainSample; reservoirs: { f: AssetFeature; ring: Ring; level: number }[]; isDay: boolean; sunAngle: ReturnType<typeof sunAt>;
   clip: number; underground: boolean; exploded: boolean; labels: boolean; trees?: boolean; particles: number; reduced: boolean; preset: CamPreset; shadows: boolean;
+  /** Increments to fly the camera to the whole-project framing. */
+  projectView?: number;
   /** Illustrative glyph scale: equipment is drawn larger than life so it stays readable on a multi-kilometre block. */
   S?: number;
   /** Component list: shared hover, "highlight all" and fly-to request. */
@@ -177,6 +183,44 @@ function FocusFly({ p, controls }: { p: SceneProps; controls: RefObject<Componen
   return null;
 }
 
+/** Flies to an oblique framing of every project asset (catchments excluded), fitted to the camera's field of view. */
+function ProjectFly({ p, controls }: { p: SceneProps; controls: RefObject<ComponentRef<typeof OrbitControls> | null> }) {
+  const { camera, invalidate, size } = useThree();
+  const goal = useRef<{ target: THREE.Vector3; position: THREE.Vector3; t: number } | null>(null);
+  useEffect(() => {
+    if (!p.projectView || !controls.current) return;
+    const pts: THREE.Vector3[] = [];
+    for (const f of p.features) {
+      // Facilities and reservoirs only: catchments, settlement zones and long lines would pull the framing out to the block edges.
+      const t = f.properties.asset_type, g = f.geometry;
+      if (t === 'catchment' || t === 'consumer' || g.type === 'LineString') continue;
+      const coords = (g.type === 'Point' ? [g.coordinates] : g.type === 'Polygon' ? g.coordinates[0] : []) as number[][];
+      for (const c of coords) { const [x, z] = toXZ(p.frame, c[0], c[1]); pts.push(new THREE.Vector3(x, toY(p.frame, surfaceAt(p.frame, p.sample, c[0], c[1])), z)); }
+    }
+    if (!pts.length) return;
+    const sphere = new THREE.Sphere().setFromPoints(pts);
+    const r = Math.max(sphere.radius, Math.max(p.frame.width, p.frame.depth) * 0.08);
+    const vfov = camera instanceof THREE.PerspectiveCamera ? THREE.MathUtils.degToRad(camera.fov) : Math.PI / 5;
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * (size.width / Math.max(1, size.height)));
+    const dist = Math.max(controls.current.minDistance * 1.05, (r * 1.25) / Math.tan(Math.min(vfov, hfov) / 2));
+    const dir = new THREE.Vector3(0.62, 0.62, 0.78).normalize();
+    goal.current = { target: sphere.center.clone(), position: sphere.center.clone().add(dir.multiplyScalar(dist)), t: p.reduced ? 1 : 0 };
+    invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.projectView]);
+  useFrame((_, dt) => {
+    const g = goal.current, c = controls.current;
+    if (!g || !c) return;
+    g.t = Math.min(1, g.t + dt / 1.1);
+    const k = g.t >= 1 ? 1 : 1 - Math.pow(1 - g.t, 3) * 0.9;
+    c.target.lerp(g.target, k);
+    camera.position.lerp(g.position, k);
+    c.update();
+    if (g.t >= 1) goal.current = null; else invalidate();
+  });
+  return null;
+}
+
 function Scene(p: SceneProps) {
   const { frame, sample, isDay, sunAngle, clip, preset } = p;
   const { gl, camera, invalidate } = useThree();
@@ -211,6 +255,7 @@ function Scene(p: SceneProps) {
       <fog attach="fog" args={[isDay ? '#1c2026' : '#07080b', span * 1.3, span * Math.max(1.6, 4.2 - Math.min(2.4, (p.step?.rainfall_mm ?? 0) * 0.35))]} />
       <OrbitControls ref={controls} makeDefault enableDamping maxPolarAngle={Math.PI * 0.49} minDistance={span * 0.15} maxDistance={span * 4} />
       <FocusFly p={p} controls={controls} />
+      <ProjectFly p={p} controls={controls} />
       <ambientLight intensity={isDay ? 0.55 : 0.5} color={isDay ? '#e8f0ff' : '#8090b4'} />
       <hemisphereLight args={[isDay ? '#cfe8ff' : '#3a4a6e', '#4a3a26', isDay ? 0.6 : 0.3]} />
       <directionalLight position={isDay ? sunPos : [span * -0.6, span, span * 0.4]} intensity={isDay ? 1.9 * Math.max(0.25, sunAngle.elevation) + 0.4 : 0.7} color={isDay ? (sunAngle.elevation < 0.3 ? '#ffc58a' : '#fff6e5') : '#a9b8e0'}
@@ -219,7 +264,7 @@ function Scene(p: SceneProps) {
       <Water {...q} />
       <group position={[0, lift, 0]}><Infrastructure {...q} /></group>
       <group position={[0, lift * 2, 0]}><PowerLines {...q} /></group>
-      {p.trees && <Vegetation {...q} />}
+      {p.trees && <SiteFlora frame={p.frame} sample={p.sample} features={p.features} reservoirs={p.reservoirs} particles={p.particles} S={q.S} />}
       <Rain {...q} />
     </>
   );
@@ -609,33 +654,6 @@ function PowerLines({ frame, sample, features, connections, step, focusPhase, S 
       ))}
     </group>
   );
-}
-
-/** Instanced trees on land between the waterline and the ridge, outside reservoirs and settlements (deterministic). */
-function Vegetation({ frame, sample, reservoirs, features, particles, S = 1 }: SceneProps) {
-  const mesh = useRef<THREE.InstancedMesh>(null);
-  const count = Math.round(1600 * particles);
-  const pts = useMemo(() => {
-    const r = rng(42), out: [number, number, number][] = [];
-    const zones = features.filter(f => f.properties.asset_type === 'consumer' && f.geometry.type === 'Polygon').map(f => (f.geometry as { coordinates: number[][][] }).coordinates[0] as Ring);
-    for (let tries = 0; out.length < count && tries < count * 6; tries++) {
-      const lon = frame.west + (frame.east - frame.west) * r(), lat = frame.south + (frame.north - frame.south) * r();
-      if (reservoirs.some(x => pointInRing(lon, lat, x.ring)) || zones.some(z => pointInRing(lon, lat, z))) continue;
-      const zM = surfaceAt(frame, sample, lon, lat);
-      const t = (zM - sample.minM) / Math.max(1, sample.maxM - sample.minM);
-      if (t > 0.85 || r() > 0.8 - t * 0.5) continue;
-      const [x, z] = toXZ(frame, lon, lat);
-      out.push([x, toY(frame, zM), z]);
-    }
-    return out;
-  }, [frame, sample, reservoirs, features, count]);
-  useLayoutEffect(() => {
-    const m = mesh.current; if (!m) return;
-    const o = new THREE.Object3D(), r = rng(7);
-    pts.forEach(([x, y, z], i) => { const s = (0.18 + r() * 0.22) * Math.sqrt(S); o.position.set(x, y + s * 1.2, z); o.scale.set(s, s * 2.6, s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
-    m.instanceMatrix.needsUpdate = true;
-  }, [pts, S]);
-  return <instancedMesh ref={mesh} args={[undefined, undefined, pts.length]} castShadow><coneGeometry args={[1, 1, 6]} /><meshStandardMaterial color="#1f5132" roughness={0.9} /></instancedMesh>;
 }
 
 /** Rain streaks only when the engine step has rainfall; density scales with rainfall_mm and the quality preset. */

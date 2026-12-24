@@ -139,6 +139,12 @@ Notes on the checks:
   graphite cut faces, indigo cut line, 1 km floor grid); sections are drawing-office style (hatching, ▽ level, dashed
   limits). The intro tells the closed water–energy loop, not a globe fly-in. Keep new screens in this language rather
   than copying third-party demos.
+- **Site block landscape and project view.** The terrain uses an illustrative natural palette (green relief, rock on
+  steep slopes, soil strata on the cut faces). `components/SiteFlora.tsx` adds deterministic, instanced dressing:
+  Indian tree species (mango, banyan, neem, teak, coconut palms by the water), shrubs, crop-field plots on flat low
+  ground and boulders on steep ground, kept clear of every asset. It is on by default (tree button toggles it) and is
+  decorative, not land-cover data. The target button (`[data-siteblock] [data-project-view]`) flies the camera to an
+  oblique framing of all facilities and reservoirs.
 - **Intro (3D story).**
   - `components/Intro.tsx` shows a title card ("Begin with sound" / "Begin silently"; it begins silently after 8 s),
     then the 3D story in `components/intro/IntroWorld.tsx` (lazy chunk): clouds → rain on the catchment → runoff to
